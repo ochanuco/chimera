@@ -25,7 +25,7 @@ redraw / deliver / dof / lens / photo / stage / trail / lighting / saturation（
 
 201（新規作成）は `{ id, request_id, seed, index, status, comfy_prompt_id: null, source_generation_id, generations: [] }`
 を返します。同一 idempotency key の再送は200で、当該 Job の `comfy_prompt_id` /
-ingest 済み `generations[]` を含みます（[worker-protocol.md](worker-protocol-resume.md#job)）。
+ingest 済み `generations[]` を含みます（[worker-protocol-resume.md](worker-protocol-resume.md#job)）。
 
 ### Update Job
 
@@ -113,14 +113,9 @@ Experiment run のいずれか）に抽出してその場で書き戻します�
 
 `render_facts` は以下の箇所に現れます:
 
--   `GET /api/v1/generations/{id}` の `comfy_job.render_facts`（同じレスポンスの
-    `comfy_job.graph` は投稿された prompt グラフ全体、`request.negative_prompt`
-    は所属 Request の先頭 Job の negative prompt — どちらも `/g/` の Workflow セクション
-    が「グラフから再現できる形」を組み立てる材料）
--   ExperimentRun（`GET /api/v1/experiments/{id}` の `runs[]` /
-    `GET /api/v1/experiments/{id}/runs` / `GET /api/v1/experiment-runs/{id}` /
-    MCP `get_experiment` / `get_run`）の `render_facts`。Run の結果 Request に
-    紐づく Job のうち、`job_index` が最小で graph を持つものから解決します
+-   `GET /api/v1/generations/{id}` の `comfy_job.render_facts`（同じレスポンスの`comfy_job.graph` は投稿された prompt グラフ全体、`request.negative_prompt`は所属 Request の先頭 Job の negative prompt — どちらも `/g/` の Workflow セクションが「グラフから再現できる形」を組み立てる材料です）
+-   ExperimentRun（`GET /api/v1/experiments/{id}` の `runs[]` / `GET /api/v1/experiments/{id}/runs` / `GET /api/v1/experiment-runs/{id}` / MCP `get_experiment` / `get_run`）の `render_facts`。Run の結果 Request に
+    紐づく Job のうち、`job_index` が最小で graph を持つものから解決します。
 
 Job status:
 
@@ -189,8 +184,8 @@ GET  /api/v1/stats?period=7d|14d|30d|90d|all&cold=include|exclude
 ```
 
 `PUT .../timings` は 1 試行の計測を (request_id, attempt, version) 単位で置き換えます（子行は削除して入れ直す冪等な upsert）。
-body の形と送るタイミングは [worker-protocol.md](worker-protocol-api.md#timings)、テーブルは
-[domain-model.md](domain-model-request.md#timings) です。Request が無ければ 404、スキーマ違反は 400 です。
+body の形と送るタイミングは [worker-protocol-api.md](worker-protocol-api.md#timings)、テーブルは
+[domain-model-request.md](domain-model-request.md#timings) です。Request が無ければ 404、スキーマ違反は 400 です。
 `worker_id` や status を requests 行と突き合わせることはしません（計測は最終 PATCH の後に届くため）。
 
 `POST /api/v1/timings/import-comfy-history` は ComfyUI の `/history` の生 JSON（`{ prompt_id: { status: { status_str, messages } } }`）
@@ -201,7 +196,7 @@ body の形と送るタイミングは [worker-protocol.md](worker-protocol-api.
 `unknown` / null）。応答は `{ imported_requests, imported_prompts, skipped_prompt_ids }` で、対応する Job が無い prompt_id は skipped に入ります。
 v2 の行とは version が違うので上書きしません。
 
-`GET /api/v1/stats` は [ui.md](ui-pages.md#統計stats) の `/stats` と同じ集計を JSON で返します。`period`（既定 `30d`、`requests.created_at` の窓）と
+`GET /api/v1/stats` は [ui-pages.md](ui-pages.md#統計stats) の `/stats` と同じ集計を JSON で返します。`period`（既定 `30d`、`requests.created_at` の窓）と
 `cold`（既定 `include`、`exclude` は `cold_load = 1` の試行を除く）が不正なら 400 です。
 
 ``` text
@@ -246,8 +241,7 @@ generate は request 単体のグループです。GUI ナビの queue pill 専�
 
 -   `workers` は [WorkerHub](#websocket) の `GET /state` をそのまま渡したもの。DO への
     fetch が失敗しても `workers: []` で 200 を返します
--   `groups` は最大20件。running を含むグループを先頭に、次いで `latest_at`（グループ内の
-    `claimed_at` / `finished_at` / `created_at` の最大値）降順
+-   `groups` は最大20件。running を含むグループを先頭に、次いで `latest_at`（グループ内の`claimed_at` / `finished_at` / `created_at` の最大値）の降順に並べます。
 -   `request` / `experiment` / `href` は解決できないとき（generate で `run_id` が無い行など）null。`request` は仕上げ元の
     Request で、`thumbnail_generation_short_id` はその最初の Generation、`href` はその `/g/{short_id}`
 -   generate かつ `run_id` があるグループは `experiment` に所属 Experiment の `id` / `short_id`
@@ -256,7 +250,7 @@ generate は request 単体のグループです。GUI ナビの queue pill 専�
 ## WebSocket
 
 段階3の push / 進捗中継（WorkerHub、Durable Object）。契約の正本は
-[worker-protocol.md](worker-protocol-hub.md#段階-3-workerhub)（メッセージの型、broadcast の規則、
+[worker-protocol-hub.md](worker-protocol-hub.md#段階-3-workerhub)（メッセージの型、broadcast の規則、
 alarm、再接続）です。
 
 ``` text

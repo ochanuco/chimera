@@ -245,15 +245,15 @@ redraw / deliver / dof / lens / photo / stage / trail / lighting / saturation（
 素材参照（Generation → Request）とは別の関係で、統合しません。
 
 kind `dof` は deliver の出力（`layer-*` の asset を持つ絵）だけを入力にし、層ごとにぼかして重ねた納品の絵を作ります
-（[worker-protocol.md](worker-protocol-payload-finish.md#dof)）。出力は `is_delivered` で、入力を `refines_generation_id` で指します。
+（[worker-protocol-payload-finish.md](worker-protocol-payload-finish.md#dof)）。出力は `is_delivered` で、入力を `refines_generation_id` で指します。
 kind `lens` は納品の絵（deliver・dof・lens の出力）を魚眼 / 逆魚眼で歪めた納品の絵を作ります
-（[worker-protocol.md](worker-protocol-payload-finish.md#lens)）。重ねる順は dof → lens で、lens の出力に dof はかけません。
+（[worker-protocol-payload-finish.md](worker-protocol-payload-finish.md#lens)）。重ねる順は dof → lens で、lens の出力に dof はかけません。
 kind `photo` は層 asset を持つ deliver の出力を、写真の Generation（写真ページで登録した import）の中に板として立て、奥行きで
-ぼかした納品の絵を作ります（[worker-protocol.md](worker-protocol-payload-finish.md#photo)）。写真の `depth` asset は写真の Generation に付きます。
+ぼかした納品の絵を作ります（[worker-protocol-payload-finish.md](worker-protocol-payload-finish.md#photo)）。写真の `depth` asset は写真の Generation に付きます。
 kind `saturation` は描いた絵（raw か描き直し）から人物をフチなしの透過で切り抜いて彩度を圧縮した納品の絵を作り、その出力の deliver は
-同じ強さの人物にフチを描きます。deliver の出力には、層ごとに彩度を圧縮した同じ層の納品の絵を作ります（[worker-protocol.md](worker-protocol-payload-finish.md#saturation)）。
+同じ強さの人物にフチを描きます。deliver の出力には、層ごとに彩度を圧縮した同じ層の納品の絵を作ります（[worker-protocol-payload-finish.md](worker-protocol-payload-finish.md#saturation)）。
 kind `stage` は deliver か saturation の出力を、ぼかさずに写真の中か背景の柄の上へ置き、kind `trail` は stage の出力に光の軌跡を描き、
-kind `lighting` はその層を背景の光に合わせます（[worker-protocol.md](worker-protocol-payload-finish.md#stage)、[trail](worker-protocol-payload-finish.md#trail)）。
+kind `lighting` はその層を背景の光に合わせます（[worker-protocol-payload-finish.md](worker-protocol-payload-finish.md#stage)、[trail](worker-protocol-payload-finish.md#trail)）。
 trail の出力は、軌跡の裏の区間を塗り込んだ `layer-backdrop` と、キャラの上に重ねる前の区間の `layer-front` を持ちます。いずれの出力も
 層 asset を持つ納品の絵で、dof の入力になります。重ねる順は saturation → deliver → stage → trail → lighting → dof → lens です。
 
@@ -272,7 +272,7 @@ created_at / updated_at
 フェーズは 1 描き直し（redraw の hires。古い行の canvas / light と、作れなくなった repair / masked_redraw もここに置く）、2 彩度（描いた絵の saturation）、
 3 フチ（deliver）、4 背景（stage）、5 軌跡（trail）、6 光（lighting）、7 ボケ（dof）です。`picks_json` のキーはフェーズ番号で、値は採用した Generation の id か、そのフェーズを飛ばした印です。
 採用は木のどこかの Generation を指すだけで、Generation 側には何も書きません。木の取得と保存の API は
-[api.md](api-generation-search.md#generation-tree) です。
+[api-generation-search.md](api-generation-search.md#generation-tree) です。
 
 ## Tag
 

@@ -57,8 +57,7 @@ Job の `graph` / `render_facts` を正とします。素材参照は `request_r
 -   Run の結果は `requests.run_id` が Run を指す done の generate Request です（1 Run に高々 1 件）。
 -   ExperimentRun 作成時、Experiment に `base_recipe` があり status が
     active / stabilized なら、Run の INSERT と同じトランザクションで
-    kind=generate の requests 行を自動起票します（1 Run につき1回、
-    `idempotency_key = run:{run_id}`）。Experiment に `base_generation_id`
+    kind=generate の requests 行を自動起票します（1 Run につき1回で、`idempotency_key = run:{run_id}` を使います）。Experiment に `base_generation_id`
     もあれば、この自動起票 payload には `references: [{ generation_id,
     purpose: "rebuild" }]` が付きます（未設定なら `references` キー自体を省きます）。
 
@@ -77,13 +76,13 @@ Job の `graph` / `render_facts` を正とします。素材参照は `request_r
     `step_ms_json` はサンプラーの step ごとの ms。
 
 同じ (request_id, attempt, version) の再送は、子行ごと削除して入れ直します。計測行が無い Request は集計時に v1（source `requests`）として
-`finished_at - claimed_at` を所要時間とみなします。受け口は [worker-protocol.md](worker-protocol-api.md#timings)、集計は [ui.md](ui-pages.md#統計stats) です。
+`finished_at - claimed_at` を所要時間とみなします。受け口は [worker-protocol-api.md](worker-protocol-api.md#timings)、集計は [ui-pages.md](ui-pages.md#統計stats) です。
 
 ## ComfyJob
 
 ComfyUI への実際の1リクエストです。
 
-現在の運用では、9枚生成時にキューへ9回投入されるため、
+現在の運用では、9枚生成時にキューへ9回投入されるため、次の関係になります。
 
 ``` text
 1 Request = 9 ComfyJobs
@@ -128,4 +127,4 @@ controlnet / seed / output のキャッシュ、`version` フィールドで抽�
 しません）。保存済みの `version` が現在の `RENDER_FACTS_VERSION`
 未満（v1キャッシュのように `version` フィールド自体が無い場合を含む）も
 同様に「未抽出」扱いとし、最初の読み取り時に再抽出して書き戻します。
-抽出ロジックとルールは `src/lib/render-facts.ts` / [api.md](api-request.md#comfyjob) 参照。
+抽出ロジックとルールは `src/lib/render-facts.ts` / [api-request.md](api-request.md#comfyjob) 参照。

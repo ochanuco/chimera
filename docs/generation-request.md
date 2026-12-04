@@ -17,7 +17,7 @@ ComfyUI → chimera へ resolution / Job / Generation を報告・ingest → Dis
 ```
 
 ExperimentRun の作成時には chimera 自身が同じ形の request.json を組み立てて積みます
-（[worker-protocol.md](worker-protocol-resume.md#experimentrun-由来の-generate)）。
+（[worker-protocol-resume.md](worker-protocol-resume.md#experimentrun-由来の-generate)）。
 
 語彙の正本は chagama の `validate_request`
 （`src/chagama/application/generate.py`）です。chimera が検証するのは封筒の形
@@ -61,44 +61,44 @@ preset の pin、Run の所属、`generation.patches` の文法（[patches](#pat
 }
 ```
 
-  キー               必須   内容
-  ------------------ ------ ------------------------------------------------------------
-  `schema_version`   必須   `1`
-  `request`          必須   人間の指示と枚数（[request](#request)）
-  `generation`       必須   何をどう描くか（[generation](#generation)）
-  `semantic`         必須   各 Generation に書き込む semantic（[semantic](#semantic)）
-  `references`       任意   生成材料にした過去 Generation（[references](#references)）
-  `refinement`       任意   受理して無視する（[refinement と story](#refinement-と-story)）
-  `story`            任意   受理して無視する（[refinement と story](#refinement-と-story)）
-  `experiment`       任意   ExperimentRun の実行（[experiment](#experiment)）
+| キー | 必須 | 内容 |
+|---|---|---|
+| `schema_version` | 必須 | `1` |
+| `request` | 必須 | 人間の指示と枚数（[request](#request)） |
+| `generation` | 必須 | 何をどう描くか（[generation](#generation)） |
+| `semantic` | 必須 | 各 Generation に書き込む semantic（[semantic](#semantic)） |
+| `references` | 任意 | 生成材料にした過去 Generation（[references](#references)） |
+| `refinement` | 任意 | 受理して無視する（[refinement と story](#refinement-と-story)） |
+| `story` | 任意 | 受理して無視する（[refinement と story](#refinement-と-story)） |
+| `experiment` | 任意 | ExperimentRun の実行（[experiment](#experiment)） |
 
 `references` / `refinement` / `story` / `experiment` は、キー省略と明示 `null` のどちらも
 「該当なし」として受理します。
 
 ## request
 
-  キー            型                 内容
-  --------------- ------------------ ---------------------------------------------------
-  `instruction`   string             人間の元指示。可能な限りそのまま保持する
-  `count`         integer >= 1       Job 数
-  `seeds`         integer[] / null   seed の明示（[Seeds](#seeds)）
+| キー | 型 | 内容 |
+|---|---|---|
+| `instruction` | string | 人間の元指示。可能な限りそのまま保持する |
+| `count` | integer >= 1 | Job 数 |
+| `seeds` | integer[] / null | seed の明示（[Seeds](#seeds)） |
 
 `instruction` は Request の `raw_instruction` になります。
 
 ## generation
 
-  キー                  型                 内容
-  --------------------- ------------------ ------------------------------------------------
-  `recipe`              string             recipe 名。graph モードでも必須
-  `parameters`          object             recipe の生成パラメータ。省略時は `{}`
-  `presets`             array / null       Preset の版の pin
-  `patches`             array / null       request 自身の差分
-  `prompt`              string             positive prompt の全文上書き
-  `negative_prompt`     string             negative prompt の全文上書き
-  `graph`               object / null      ComfyUI graph をそのまま渡す graph モード
-  `lint_waiver`         string / null      受領時 lint を飛ばす理由
-  `identity_override`   string / null      identity_tags の消失を許す理由
-  `canvas_override`     string / null      draft より大きいキャンバスを許す理由（MCP だけが読む）
+| キー | 型 | 内容 |
+|---|---|---|
+| `recipe` | string | recipe 名。graph モードでも必須 |
+| `parameters` | object | recipe の生成パラメータ。省略時は `{}` |
+| `presets` | array / null | Preset の版の pin |
+| `patches` | array / null | request 自身の差分 |
+| `prompt` | string | positive prompt の全文上書き |
+| `negative_prompt` | string | negative prompt の全文上書き |
+| `graph` | object / null | ComfyUI graph をそのまま渡す graph モード |
+| `lint_waiver` | string / null | 受領時 lint を飛ばす理由 |
+| `identity_override` | string / null | identity_tags の消失を許す理由 |
+| `canvas_override` | string / null | draft より大きいキャンバスを許す理由（MCP だけが読む） |
 
 ### parameters
 
@@ -163,11 +163,11 @@ Promotion・resolution の PUT・import は検査しません。
 全文上書きと差分の積み上げは適用順が定義できず、graph モードはそれ自体が仕様の全部なので、
 次の組み合わせは worker が拒否します。
 
-  キー                               併用できないもの
-  ---------------------------------- ---------------------------------------------------
-  `patches`                          `graph`、`prompt` / `negative_prompt`
-  `presets`                          `graph`、`prompt` / `negative_prompt`
-  `experiment.overrides.patches`     `generation.patches`、`graph`、`prompt` / `negative_prompt`
+| キー | 併用できないもの |
+|---|---|
+| `patches` | `graph`、`prompt` / `negative_prompt` |
+| `presets` | `graph`、`prompt` / `negative_prompt` |
+| `experiment.overrides.patches` | `generation.patches`、`graph`、`prompt` / `negative_prompt` |
 
 `presets` と `patches` は併用できます（派生 = 派生元 + 差分）。
 
@@ -207,12 +207,12 @@ pose / costume などを足し、`patches` があればそれも足します。
 
 0..m 件です。
 
-  キー              必須   内容
-  ----------------- ------ -------------------------------------------------
-  `generation_id`   必須   参照した Generation（UUID / short_id）
-  `purpose`         任意   参照の目的
-  `aspect`          任意   参照した側面
-  `instruction`     任意   何を採用したか
+| キー | 必須 | 内容 |
+|---|---|---|
+| `generation_id` | 必須 | 参照した Generation（UUID / short_id） |
+| `purpose` | 任意 | 参照の目的 |
+| `aspect` | 任意 | 参照した側面 |
+| `instruction` | 任意 | 何を採用したか |
 
 各要素は Request の素材参照（`request_references`）になります
 （[domain-model.md](domain-model.md)）。`purpose = rebuild` は素材参照ではなく、Job の `source_generation_id`（仕上げ元）で表します。
@@ -258,11 +258,11 @@ ExperimentRun を実行する request です。通常は Run 作成時に chimer
 }
 ```
 
-  キー              必須   内容
-  ----------------- ------ ------------------------------------------------------
-  `experiment_id`   必須   Experiment
-  `run_id`          必須   ExperimentRun
-  `overrides`       任意   Run の `overrides` をそのまま（`{}` か `{"patches": [...]}`）
+| キー | 必須 | 内容 |
+|---|---|---|
+| `experiment_id` | 必須 | Experiment |
+| `run_id` | 必須 | ExperimentRun |
+| `overrides` | 任意 | Run の `overrides` をそのまま（`{}` か `{"patches": [...]}`） |
 
 `overrides.patches` は `generation.patches` と同じ語彙で、worker はこれを request の
 patches として適用します。

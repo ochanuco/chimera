@@ -45,13 +45,13 @@ MCP の依頼系ツール（`create_request`、`derive_request`、`plain_render`
 `*_generation`）は、行を作った後、worker の反応を D1 で見てから返します。返答の `settled` は
 `{outcome, waited_ms}` で、`outcome` は次のどれかです。
 
-  outcome       意味
-  ------------- ----------------------------------------------------------------------
-  `failed`      worker が失敗にした。`request.error` に理由
-  `done`        完了した
-  `cancelled`   取り消された
-  `submitted`   worker が graph を組み、ComfyUI が受け取った（Job に `comfy_prompt_id` がある）
-  `pending`     待ち時間内にどれにも至らなかった。以後は `get_request` で追う
+| outcome | 意味 |
+|---|---|
+| `failed` | worker が失敗にした。`request.error` に理由 |
+| `done` | 完了した |
+| `cancelled` | 取り消された |
+| `submitted` | worker が graph を組み、ComfyUI が受け取った（Job に `comfy_prompt_id` がある） |
+| `pending` | 待ち時間内にどれにも至らなかった。以後は `get_request` で追う |
 
 patch の組み立て失敗のような入力の誤りは claim から 1 秒ほどで `failed` になるので、呼び出し元は
 積んだ返答でそれを知ります。deliver などの仕上げ系は Job を完了後に記録するので、`submitted` を
@@ -208,11 +208,11 @@ POST /api/v1/references
 Content-Type: multipart/form-data
 ```
 
-  field            型
-  ---------------- --------------------------------------------------------------------------
-  image            必須。png / jpeg / webp（先頭のバイト列で判定）、20 MiB まで
-  seed             任意。0 以上の整数の文字列。空文字は省略と同じ
-  idempotency_key  必須
+| field | 型 |
+|---|---|
+| image | 必須。png / jpeg / webp（先頭のバイト列で判定）、20 MiB まで |
+| seed | 任意。0 以上の整数の文字列。空文字は省略と同じ |
+| idempotency_key | 必須 |
 
 `kind = reference` の Request（`created_by = gui`、payload `{"recipe": "yukari", "seed"?: int}`）を作り、画像を
 R2 の `references/{request_id}` に置きます。順序は ingest と同じ D1 INSERT → R2 PUT です。Generation は作りません。
@@ -307,7 +307,7 @@ worker 機の epoch ミリ秒で、所要時間は送らず chimera が導出し
 
 計測行が無い Request は、集計側が `requests` 行の `finished_at - claimed_at` を v1（source `requests`）の所要時間として
 扱います（実体化はしません）。ComfyUI の `/history` スナップショットは
-`POST /api/v1/timings/import-comfy-history`（[api.md](api-request.md#timings)）で v1 / `comfy_history` として取り込みます。
+`POST /api/v1/timings/import-comfy-history`（[api-request.md](api-request.md#timings)）で v1 / `comfy_history` として取り込みます。
 
 ### result
 

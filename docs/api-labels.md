@@ -37,7 +37,7 @@ Management API自身はLLM APIを呼びません。
 
 ## Publication
 
-Generation 1件の1回分の納品（X への投稿）です（[domain-model.md](domain-model-generation.md#publication)）。
+Generation 1件の1回分の納品（X への投稿）です（[domain-model-generation.md](domain-model-generation.md#publication)）。
 1 Generation は複数の Publication を持てます。
 
 ``` text
@@ -94,14 +94,14 @@ POST /api/v1/generations/{id}/pose-reference   {idempotency_key?}
 ```
 
 GUI の Generation Detail の「基準にする」ボタンが呼ぶ窓口です
-（[ui.md](ui-generation-detail.md#generation-detail)、[domain-model.md](domain-model-preset.md#基準-render-の-pin)）。
+（[ui-generation-detail.md](ui-generation-detail.md#generation-detail)、[domain-model-preset.md](domain-model-preset.md#基準-render-の-pin)）。
 MCP `set_pose_reference` と違い `recipe` / `pose` を渡しません — この Generation を
 `resolveDerivationSource` で raw Generation の Request まで遡り、その `recipe` と drawn pose
 （`preset_versions_json` の pose pin、無ければ `parameters_json.pose`）から推測します。
 どちらも特定できなければ 409（`cannot infer which pose to pin`）です。
 
 `idempotency_key` を省略するとサーバーが生成します。推測した `recipe`/`pose` が決まった
-あとは MCP `set_pose_reference`（[domain-model.md](domain-model-preset.md#基準-render-の-pin)）と
+あとは MCP `set_pose_reference`（[domain-model-preset.md](domain-model-preset.md#基準-render-の-pin)）と
 同じ経路・同じ 409 ルール（rating good 必須、patches なし、prompt 非上書き等）を通ります。
 `created_by` は `'gui'` 固定です。レスポンスは `set_pose_reference` と同じ形
 （`created` / `recipe` / `kind` / `name` / `reference` / `source` / `superseded`）で、
@@ -113,7 +113,7 @@ MCP `set_pose_reference` と違い `recipe` / `pose` を渡しません — こ�
 POST /api/v1/style-check/{recipe}   {pose?, angle?, framing?}
 ```
 
-`/check`（[ui.md](ui-workbench.md#絵柄チェック)）の`pin 済みを全部描き直す`ボタン、各行の`今のコードで描き直す`ボタン、アングル / 画角の行列の
+`/check`（[ui-workbench.md](ui-workbench.md#絵柄チェック)）の`pin 済みを全部描き直す`ボタン、各行の`今のコードで描き直す`ボタン、アングル / 画角の行列の
 `列を描く` / `描く`ボタンが呼ぶ窓口です。
 body は省略でき、`pose` を渡すとそのポーズだけを対象にします。省略時の対象は、公開済みカタログの
 `recipe` のポーズとPresetだけに存在するポーズ（`src/lib/style-check.ts` の `listStyleCheckPoseNames`）のうち

@@ -319,7 +319,7 @@ Experiment の tag / bookmark は Tags / Bookmark 章の endpoint を使いま�
 ## PairwiseJudgment
 
 同じseedのbaseline run / arm runの生成結果を人間が盲検で対比較した結果です。
-Web GUIの `/experiments/{id}/ab` (A/B Judge View, [ui.md](ui-experiment.md#ab-judge-view)参照)
+Web GUIの `/experiments/{id}/ab` (A/B Judge View, [ui-experiment.md](ui-experiment.md#ab-judge-view)参照)
 から作られます。
 
 ### Create Judgment

@@ -14,10 +14,10 @@ reference、reference_render と、読み取り専用の repair、masked_redraw 
 }
 ```
 
-  payload        型
-  -------------- --------------------------------------------------------------------------
-  recipe         当てる recipe の名前
-  seed           0 以上の整数、省略可。古い行だけが持つ。worker は使わない
+| payload | 型 |
+|---|---|
+| recipe | 当てる recipe の名前 |
+| seed | 0 以上の整数、省略可。古い行だけが持つ。worker は使わない |
 
 payload の未知のキーは 400 です。参考画像は payload に持たず、R2 の `references/{request_id}` に置きます。
 GUI は [Create Reference](worker-protocol-api.md#create-reference) で Request と画像を一緒に作ります。`POST /api/v1/requests` でも
@@ -53,17 +53,13 @@ done の `result` は次の形です。`generation_ids` は常に空です。
 }
 ```
 
-  result         型
-  -------------- --------------------------------------------------------------------------
-  pose           常に `yukari_persona`。chimera は読まない
-  candidates     候補グループ（と追加の仕草の表）に属し score 0.05 以上のタグ全部と、それ未満でも kept か既定で採用するタグ。worker が常に外すタグは入らない
-                 `part` は当てる part、`score` は tagger の確率、`kept` は tagger の閾値を超えたか、`d1` は d1 に聞いたタグだけ
-                 yes の確率で、聞いていなければ null、`applied` は worker の既定で採用するか
-  applied        part 名 → 既定で採用するタグの配列（candidates の `applied: true` と同じ）。タグは重みを付けない素の名前（`from above`）
-  dropped        tagger が残したが採用しなかったタグの配列
-  figure         人物の姿勢。骨格が取れなければ null。`points`（骨格の座標）と `aspect`（参考画像の幅 / 高さ）に加え、人物を切り抜けたときは
-                 `cut`（切り抜いたモデル: `anime` か、写真向けの `photo`）と `silhouette` / `lineart` / `depth`（base64 PNG）を持つ。
-                 切り抜けなければ `cut` が null で、絵は持たない。GUI はこれで選べるポーズの写し方を決める
+| result | 型 |
+|---|---|
+| pose | 常に `yukari_persona`。chimera は読まない |
+| candidates | 候補グループ（と追加の仕草の表）に属し score 0.05 以上のタグ全部と、それ未満でも kept か既定で採用するタグ。worker が常に外すタグは入らない`part` は当てる part、`score` は tagger の確率、`kept` は tagger の閾値を超えたか、`d1` は d1 に聞いたタグだけyes の確率で、聞いていなければ null、`applied` は worker の既定で採用するか |
+| applied | part 名 → 既定で採用するタグの配列（candidates の `applied: true` と同じ）。タグは重みを付けない素の名前（`from above`） |
+| dropped | tagger が残したが採用しなかったタグの配列 |
+| figure | 人物の姿勢。骨格が取れなければ null。`points`（骨格の座標）と `aspect`（参考画像の幅 / 高さ）に加え、人物を切り抜けたときは`cut`（切り抜いたモデル: `anime` か、写真向けの `photo`）と `silhouette` / `lineart` / `depth`（base64 PNG）を持つ。切り抜けなければ `cut` が null で、絵は持たない。GUI はこれで選べるポーズの写し方を決める |
 
 chimera は candidates を [reference_render](#reference_render) の作成時の検査と GUI の表示に読みます。画像そのものとそのハッシュはどこにも記録しません。
 
@@ -94,12 +90,12 @@ worker は選ばれたタグから `yukari_persona` への part patch を組ん�
 }
 ```
 
-  payload                型
-  ---------------------- --------------------------------------------------------------------------
-  reference_request_id   元の reference の Request id（UUID）
-  pose                   常に `base`
-  seed                   0 以上の整数、省略可。積む generate の seed で、省略時は worker が乱数で決める
-  applied                part 名 → 当てるタグの配列。空の part は持たない
+| payload | 型 |
+|---|---|
+| reference_request_id | 元の reference の Request id（UUID） |
+| pose | 常に `base` |
+| seed | 0 以上の整数、省略可。積む generate の seed で、省略時は worker が乱数で決める |
+| applied | part 名 → 当てるタグの配列。空の part は持たない |
 
 作れるのは [Create Reference Render](worker-protocol-api.md#create-reference-render) だけで、`POST /api/v1/requests` と MCP `create_request` は 400 です。
 タグを元の解析結果と照らす検査がそこにしか無いためです。

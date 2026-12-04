@@ -38,7 +38,7 @@ Request の`raw_instruction` / `patches_json` / `parameters_json`を探します
 パラメータを繰り返す前に引けます。
 
 `model`と`phase`はカンマ区切りの複数指定（どれかに一致）です。`model`は`anima` / `il` / `moss` /
-`unknown`（`generations.model_family`が NULL、[domain-model.md](domain-model-generation.md#generation)）で、
+`unknown`（`generations.model_family`が NULL、[domain-model-generation.md](domain-model-generation.md#generation)）で、
 `phase`は`generate`（kind が generate / finalize）・`import`・`redraw`（redraw / repair /
 masked_redraw）・`deliver`・`saturation`・`stage`・`trail`・`lighting`・`dof`・`lens`・`photo`で、Generation の
 Request の`kind`に対応します。範囲外の値は400です。MCP `list_generations`は同名の配列入力
@@ -70,11 +70,11 @@ pin されていれば `{ "recipe": "...", "pose": "..." }`、無ければ `null
 `thumbnail_url` は `GET /g/{short_id}/preview`（長辺1024px以下のWebP。初回リクエスト時に
 元画像から生成しR2へ保存する。cutout asset を持つ Generation は元画像ではなく cutout から作り、透明を保つ）、`image_url` は `GET /g/{short_id}/image`（元画像そのもの）
 です。サムネイル用途は必ず前者を使います。古い Generation には original が lossless
-WebP のものがあり（[domain-model.md](domain-model-generation.md#original-の保持)）、その場合 `image_url` は
+WebP のものがあり（[domain-model-generation.md](domain-model-generation.md#original-の保持)）、その場合 `image_url` は
 `Content-Type: image/webp` を返します。画素は元の PNG と同一です。
 
 `original_purged_at` は保持期間ジョブがその original と asset を削除した時刻（[domain-model-generation.md「original の保持」](domain-model-generation.md#original-の保持)）
-（[domain-model.md](domain-model-generation.md#original-の保持)）。null なら未削除で、`image_url`
+（[domain-model-generation.md](domain-model-generation.md#original-の保持)）。null なら未削除で、`image_url`
 がそのまま使えます。非 null な Generation を `image_url` で読むと 410 です — `thumbnail_url`
 （preview）を使ってください。この欄は `image_url` を返すすべての Generation
 表現（Generation Search / Context / MCP の対応する出力）に付きます。
@@ -89,8 +89,8 @@ short_id のどちらかと一致する行のうち、最新の1件）です。�
 ```
 
 `result_short_id` は `status = done` のときだけ `result.generation_ids[0]` を short_id に
-解決した値で、それ以外は `null` です（GUIの進捗ピル、[ui.md](ui-gallery.md#gallery)）。ページ内の
-全件を1クエリで解決するため、`GET /g/{short_id}?partial=card`（[ui.md](ui-gallery.md#gallery)の
+解決した値で、それ以外は `null` です（GUIの進捗ピル、[ui-gallery.md](ui-gallery.md#gallery)）。ページ内の
+全件を1クエリで解決するため、`GET /g/{short_id}?partial=card`（[ui-gallery.md](ui-gallery.md#gallery)の
 Gallery live insertion カードフラグメント）も同じフィールドを同じ形で返します。
 
 `published=true|false` は Publication の有無で絞り込みます。
@@ -154,7 +154,7 @@ GET /api/v1/generations/{id}/tree
     `saturation` が 2 なのは入力（`pending` では `source_generation_id`）が納品の絵でないときだけで、納品の絵に重ねた `saturation` は `null`。
     作れなくなった `repair` / `masked_redraw` の既存の行は 1（描き直しの候補）。元絵と対応しない kind（`lens` / `photo` を含む）は `null`
 -   `options`: 作った Request の `payload.options`（元絵と options の無い kind は `null`）
--   `delivered`: 納品の絵か（`dof` / `lens` / `photo` / `stage` / `trail` / `lighting` の出力を含む。[worker-protocol.md](worker-protocol-payload-finish.md#dof)）
+-   `delivered`: 納品の絵か（`dof` / `lens` / `photo` / `stage` / `trail` / `lighting` の出力を含む。[worker-protocol-payload-finish.md](worker-protocol-payload-finish.md#dof)）
 -   `image_width` / `image_height` / `image_size`: 画像の寸法（px）とバイト数。未記録の行は `null`
 -   `nodes` は `created_at` の古い順
 -   `pending`: `status` が `queued` / `running` の redraw / deliver / dof / lens / photo / stage / trail / lighting / saturation で、`payload.generation_id` が
@@ -241,7 +241,7 @@ Generation Searchと同じ絞り込みquery（`tag` / `published` / `reference` 
 ```
 
 `slot`はJSTの壁時計で表した枠の開始時刻（`YYYY-MM-DDTHH:MM`、分は00 / 15 / 30 / 45）です。
-Galleryのタイムライン（[ui.md](ui-gallery.md#gallery-timeline)）が見出しの枚数とレールの位置に使います。
+Galleryのタイムライン（[ui-gallery.md](ui-gallery.md#gallery-timeline)）が見出しの枚数とレールの位置に使います。
 
 ### Gallery Slot Range
 
@@ -249,7 +249,7 @@ Galleryのタイムライン（[ui.md](ui-gallery.md#gallery-timeline)）が見�
 GET /gallery?partial=1&slot_from=2026-10-06T21:30&slot_to=2026-10-06T21:45
 ```
 
-Galleryのスケルトンを実カードで置き換えるためのUIルートです（[ui.md](ui-gallery.md#gallery-timeline)）。
+Galleryのスケルトンを実カードで置き換えるためのUIルートです（[ui-gallery.md](ui-gallery.md#gallery-timeline)）。
 `slot_from`（古い方の枠）から`slot_to`（新しい方の枠）まで、両端を含む枠のキー
 （[Generation Timeline](#generation-timeline)の`slot`と同じ形式）に`created_at`が入るGenerationを、
 見出しやリンクを付けず`.card`だけのHTMLとして新しい順に返します。`GET /gallery`と同じ絞り込み

@@ -31,7 +31,7 @@
 ### 絵
 
 cutout asset（描き直しの`cut: true`が付ける透明の切り抜き）を持つGenerationは、原寸の`GET /g/{short_id}/assets/cutout`を市松の上に出します。
-originalがpurge済み（[domain-model.md](domain-model-generation.md#original-の保持)）のGenerationは`GET /g/{short_id}/preview`（1024pxのpreview）を出します。
+originalがpurge済み（[domain-model-generation.md](domain-model-generation.md#original-の保持)）のGenerationは`GET /g/{short_id}/preview`（1024pxのpreview）を出します。
 
 絵の下には小さな`--text-dim`の1行（画像meta欄）だけを置き、次を` · `でつなぎます。
 
@@ -56,8 +56,8 @@ Generation Detailには生成要求を積む編集欄（描き直し・Repair・
 
 `⋯`はポップオーバー（`<details>`、外側のクリックか Escape で閉じる、`initPopoverClose`）で、基準の1項目を持ちます。
 このGenerationがposeの基準 renderとしてpinされていれば`基準 <pose名>`を、されていなければ`基準にする`ボタンを出します。
-ボタンは`POST /api/v1/generations/{id}/pose-reference`（[api.md](api-labels.md#pose-reference-pin)）でpinし、その場で表示を`基準 <pose名>`に書き換えます。
-recipe / poseはサーバーがGenerationの属するRequestから推測し、rating goodでないGenerationなどは拒否されます（[domain-model.md](domain-model-preset.md#基準-render-の-pin)）。
+ボタンは`POST /api/v1/generations/{id}/pose-reference`（[api-labels.md](api-labels.md#pose-reference-pin)）でpinし、その場で表示を`基準 <pose名>`に書き換えます。
+recipe / poseはサーバーがGenerationの属するRequestから推測し、rating goodでないGenerationなどは拒否されます（[domain-model-preset.md](domain-model-preset.md#基準-render-の-pin)）。
 
 その下の行は評価（bad / neutral / good を 1 つにつないだ部品、残りの幅）とブックマークのアイコンボタンです。
 ブックマークは線の図形で、済みは塗りです。
@@ -66,8 +66,7 @@ recipe / poseはサーバーがGenerationの属するRequestから推測し、ra
 
 続く表は、上から次の行です。値が無い行は出しません。
 
--   `描画`: このGenerationのComfyUI Jobの実行時間（`prompt_timings`の`execution_end_at - execution_start_at`、
-    [worker-protocol.md](worker-protocol-api.md#timings)）。計測行が無ければ、終わった（done / failed）Requestの`finished_at - claimed_at`で代えます。
+-   `描画`: このGenerationのComfyUI Jobの実行時間（`prompt_timings`の`execution_end_at - execution_start_at`。[worker-protocol-api.md](worker-protocol-api.md#timings)）。計測行が無ければ、終わった（done / failed）Requestの`finished_at - claimed_at`で代えます。
     どちらも無い（importなど）ときは行を出しません。後ろに`（待ち …）`として、Requestが積まれてから worker が取るまで
     （`claimed_at - created_at`）を添えます。書式は`42 秒` / `3 分 12 秒` / `1 時間 5 分`です。描画時間は Detail のページだけが引き、
     `GET /api/v1/generations/{id}`には載せません。
@@ -101,17 +100,16 @@ recipe / poseはサーバーがGenerationの属するRequestから推測し、ra
 
 #### 公開
 
-`公開`は、先頭に`投稿 URL`のテキスト入力（空でも記録できる）と`記録`ボタンの追加フォームを置きます。その下に、
-記録が1件以上あれば送信アイコン付きの`公開済み（N）`を、無ければ`未公開`を出し、記録済みのPublicationを
-`MM-DD HH:mm`（`--text-dim`）・URL（あればリンク、無ければ`URL なし`と埋め込み用のURL入力欄）・`×`削除ボタンの行として新しい順にすべて並べます。
+`公開`は、先頭に`投稿 URL`のテキスト入力（空でも記録できる）と`記録`ボタンの追加フォームを置きます。その下には、
+記録が1件以上あれば送信アイコン付きの`公開済み（N）`を出し、無ければ`未公開`を出します。記録済みのPublicationは
+日時`MM-DD HH:mm`（`--text-dim`）とURLと`×`削除ボタンの行として、新しい順にすべて並べます。URLは、あればリンクにし、無ければ`URL なし`と埋め込み用のURL入力欄を出します。
 長いURLは折り返します。追加・URL入力・削除のいずれも`/api/v1/generations/{id}/publications`・`/api/v1/publications/{id}`をfetchし、
 リロードなしで行を書き換えます。
 
 #### タグ追加
 
 `タグ`の行には付与済みタグのチップ（各チップに`×`削除ボタン）とタグ追加フォームを置きます。
-フォームは自由入力のテキスト欄で、入力のたびに200ms待って`GET /api/v1/tags?q=`（前方一致、
-最大20件）を引き、既存タグ名を`<datalist>`の候補として出します。未登録の名前を送ればそのタグを
+フォームは自由入力のテキスト欄で、入力のたびに`GET /api/v1/tags?q=`（前方一致）を引き、既存タグ名を`<datalist>`の候補として出します。未登録の名前を送ればそのタグを
 作って付与します。追加・削除ともリロードせずチップを書き換えます。
 
 ### 判定
@@ -154,14 +152,8 @@ short_id（`/g/`へのリンク、rating付き）、seed、基準側だったと
 （Jobのindex、出力のindexの昇順で先頭）を代表にし、カードに「via request」という補足を添えて、
 Generation自身の関係と区別します。まだGenerationを持たないRequest（queued / running）はカードにしません。
 
--   親: ①このGenerationが属するRequestの素材（バッジ `Reference`、素材のGenerationカード。
-    purpose/aspectを表示） ②このGenerationが仕上げた元のGeneration（`refines_generation_id`、バッジ
-    `Refinement`、Generationカード） ③このGenerationが属するRequestの結果にあたるRunの親Run
-    （`parent_run_id`が指すRun）の結果Request（バッジ `Experiment`、`run #親 → run #自分`を表示、「via request」）
--   子: ①このGenerationを素材に使ったRequest（バッジ `Reference`、Requestの代表Generationカード。
-    purpose/aspectを表示、「via request」） ②このGenerationを仕上げ元とするGeneration
-    （バッジ `Refinement`、Generationカード） ③このGenerationが属するRequestの結果にあたるRunを
-    `parent_run_id`とする子Runの結果Request（バッジ `Experiment`、`run #自分 → run #子`を表示、「via request」）
+-   親: ①このGenerationが属するRequestの素材（バッジ `Reference`、素材のGenerationカードに purpose/aspectを表示）②このGenerationが仕上げた元のGeneration（`refines_generation_id`、バッジ`Refinement`、Generationカード） ③このGenerationが属するRequestの結果にあたるRunの親Run（`parent_run_id`が指すRun）の結果Request（バッジ `Experiment`、`run #親 → run #自分`を表示、「via request」）
+-   子: ①このGenerationを素材に使ったRequest（バッジ `Reference`、Requestの代表Generationカード。purpose/aspectを表示、「via request」） ②このGenerationを仕上げ元とするGeneration（バッジ `Refinement`、Generationカード） ③このGenerationが属するRequestの結果にあたるRunを`parent_run_id`とする子Runの結果Request（バッジ `Experiment`、`run #自分 → run #子`を表示、「via request」）
 -   兄弟: 同じExperimentの他Run（親・子を除く、結果Requestを持つRunのみ）の結果Request
     （バッジ `Experiment`、「via request」）
 
@@ -172,7 +164,7 @@ Generation自身の関係と区別します。まだGenerationを持たないReq
 #### Workflow
 
 Workflowは`prompt と指示文`の中にあります。このGenerationの
-ComfyJobから抽出したrender_facts（[domain-model.md](domain-model-request.md#comfyjob)参照）
+ComfyJobから抽出したrender_facts（[domain-model-request.md](domain-model-request.md#comfyjob)参照）
 を使い、`/g/{short_id}` だけを見て（ほぼ）同じワークフローを再現できるだけの
 情報を読みやすいレイアウトで並べます:
 
@@ -233,7 +225,7 @@ kindは`描き直し` / `納品` / `ボケ` / `repair` / `masked redraw`（古�
 `failed`ならその`error`、worker が書いた`resolved_options`があればその要約を添えます。
 
 各行は`data-request-id` / `data-request-status`を持ち、`/api/v1/requests/ws`
-（段階3 WorkerHub、[worker-protocol.md](worker-protocol-hub.md#段階-3-workerhub)参照）に
+（段階3 WorkerHub、[worker-protocol-hub.md](worker-protocol-hub.md#段階-3-workerhub)参照）に
 繋いだライブ接続が接続直後の`snapshot`と以後の`progress` / `status`を受けて、行内の
 `.request-progress`に`phase step/total`（stepが無ければ`phase`のみ）を、`status`変化時は
 行のクラスと表示statusを書き換えます。`done` / `failed`への遷移時は該当requestと

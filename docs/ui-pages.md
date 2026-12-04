@@ -4,7 +4,7 @@
 
 ## 統計（/stats）
 
-生成時間と生成数の集計ページです。`GET /api/v1/stats`（[api.md](api-request.md#timings)）と同じ集計を SSR し、表と素の SVG の折れ線で出します
+生成時間と生成数の集計ページです。`GET /api/v1/stats`（[api-request.md](api-request.md#timings)）と同じ集計を SSR し、表と素の SVG の折れ線で出します
 （チャートライブラリは使いません）。ヘッダに期間リンク（7d / 14d / 30d / 90d / 全期間、既定 30d、`requests.created_at` の窓）と、
 cold load の含める / 除くトグル（`?period=&cold=include|exclude`、既定は含める）を置きます。
 
@@ -19,7 +19,7 @@ cold load の含める / 除くトグル（`?period=&cold=include|exclude`、既
 
 ## 写真（/photos）
 
-納品の絵をアクスタのように立てる背景の写真（[worker-protocol.md](worker-protocol-payload-finish.md#photo)）を登録するページです。ナビの「その他」から入ります。
+納品の絵をアクスタのように立てる背景の写真（[worker-protocol-payload-finish.md](worker-protocol-payload-finish.md#photo)）を登録するページです。ナビの「その他」から入ります。
 
 -   アップロード: ファイルを選ぶと、ブラウザが向き（EXIF）を直し、長辺 3072px まで縮めて PNG にしてから、既存の REST で
     `kind = import`（`status: done`、`created_by: gui`、`parameters: {kind: "photo"}`）の Request、Job 1 件、Generation 1 枚として登録します。

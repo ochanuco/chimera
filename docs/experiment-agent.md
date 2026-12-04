@@ -95,7 +95,7 @@ Run は作られた時点で「まだ実行されていない」状態で、`req
 実行の待機、実行中、失敗は Run ではなく requests 行の status が表します。
 
 worker の作業キューは requests テーブルです。
-Run 作成時に chimera が `kind = generate` の requests 行を自動起票し、worker はそれを claim します（[worker-protocol.md](worker-protocol-resume.md#experimentrun-由来の-generate)）。
+Run 作成時に chimera が `kind = generate` の requests 行を自動起票し、worker はそれを claim します（[worker-protocol-resume.md](worker-protocol-resume.md#experimentrun-由来の-generate)）。
 
 ``` text
 GET /api/v1/experiment-runs?pending=true
@@ -155,7 +155,12 @@ status が active / stabilized の Experiment を横断して、requests 行（s
 Generation を取る tool は、`generation_id` に UUID と short_id のどちらも受けます。
 
 手順の順序は initialize 応答の `instructions` で client に伝えます。
-正本は `src/mcp.ts` の `MCP_INSTRUCTIONS` で、`list_catalog` で pose 名を確かめる、名前のある look は `plain_render` で再現する、派生は現行の pin の Generation から `derive_request` で起こす、prompt は `prompt.positive.<part>` 単位で変える、という順です。
+正本は `src/mcp.ts` の `MCP_INSTRUCTIONS` で、次の順です。
+
+1. `list_catalog` で pose 名を確かめる。
+2. 名前のある look は `plain_render` で再現する。
+3. 派生は現行の pin の Generation から `derive_request` で起こす。
+4. prompt は `prompt.positive.<part>` 単位で変える。
 
 ## client 互換
 

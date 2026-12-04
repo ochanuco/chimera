@@ -36,7 +36,7 @@ worker は payload を `request.json` として書き出し `comfy-recipes gener
 
 chimera は requests 行を作るときに `generation.parameters` の pose / costume /
 expression を Preset の版へ解決し、`generation.presets` に焼き込みます
-（[domain-model.md](domain-model-preset.md#preset)）。
+（[domain-model-preset.md](domain-model-preset.md#preset)）。
 
 -   版を明示されなければ、その名前の最新の `active` 版を pin します。
 -   `presets` を明示して渡された場合、その pin は版ごと尊重し、pin されていない kind だけを
@@ -48,7 +48,7 @@ expression を Preset の版へ解決し、`generation.presets` に焼き込み�
     段階 A の import をまだ流していない recipe で generate が止まらないようにするためです。
 -   その `recipe` にその kind の行が1件も無ければ、その kind は pin せずに通します。
     import が作るのは pose だけで、costume / expression は catalog に名前の配列でしか
-    載らないので（[domain-model.md](domain-model-preset.md#preset)）、`parameters.costume` /
+    載らないので（[domain-model-preset.md](domain-model-preset.md#preset)）、`parameters.costume` /
     `parameters.expression` の上書きは pin されずに worker へそのまま渡ります。行が
     1件でもある kind で名前が無いときだけ上の 400 が効きます。
 -   `parameters.pose = yukari_persona` は pin せずに通します。[reference_render](worker-protocol-payload-reference.md#reference_render) が積む generate の
@@ -130,7 +130,7 @@ patch の target `prompt.positive.<part>` はそのパーツの text だけを�
 変えるときはパーツ target を使います。古い repair / masked_redraw の Generation の render_facts に
 残る prompt は、マスク領域用に顔・髪・フードのタグを落としたものなので、generate の prompt
 として流用しません。`GET /api/v1/generations/{id}` はその Generation に
-`comfy_job.prompt_not_reusable` を付けます（[api.md](api-generation.md#generation-context)）。
+`comfy_job.prompt_not_reusable` を付けます（[api-generation.md](api-generation.md#generation-context)）。
 
 ### identity の上書き
 
@@ -166,11 +166,11 @@ deliver の入力にできます。
 `generation_id` は UUID / short_id のどちらでもよく、`options` は必須です。`profile` は受けません。
 `method` は `"hires"` で、未知のキーと `canvas` / `light` などほかの method は 400 です。
 
-  options   型
-  --------- --------------------------------------------------------------------------------
-  hires     64 以上の integer、必須（worker に既定がない。標準 canvas（1024x1640）の長辺を hires にしたときの画素数を元絵の縦横比のまま満たす大きさ。2048 は縦長 1280x2048、正方形 約 1616 四方。ワークベンチは 2048 / 2560 / 3072 を出し、既定は 2048）
-  denoise   null \| number (0, 1]（同 seed の pass の denoise。null か省略は 0.45 で線まで描き直す、0.35 なら構図を保つ）
-  cut       boolean（省略は false。true は描き直しの出力を切り抜く。null は不可）
+| options | 型 |
+|---|---|
+| hires | 64 以上の integer、必須（worker に既定がない。標準 canvas（1024x1640）の長辺を hires にしたときの画素数を元絵の縦横比のまま満たす大きさ。2048 は縦長 1280x2048、正方形 約 1616 四方。ワークベンチは 2048 / 2560 / 3072 を出し、既定は 2048） |
+| denoise | null \| number (0, 1]（同 seed の pass の denoise。null か省略は 0.45 で線まで描き直す、0.35 なら構図を保つ） |
+| cut | boolean（省略は false。true は描き直しの出力を切り抜く。null は不可） |
 
 chimera が検証するのは型と必須キーだけで、画像に対する妥当性は worker が判定して
 `failed` にします。受けられる入力は次のとおりです。
@@ -211,16 +211,16 @@ chimera の WebUI フォームのプリセットもここから取っていま�
 受けるキーは次のとおりで、それ以外は 400 です。省略したキーは worker が base recipe の
 既定（catalog の `recipes[].deliver.defaults`）から解決します。
 
-  options        型
-  -------------- --------------------------------------------------------------------------
-  keep_scene     bool（背景・景色を残す）
-  transparent    null \| bool（`true` は背景なしで切り抜いた透過納品の明示形。`false` は `backdrop` が null でも背景を敷く）
-  backdrop       null \| string（catalog `backdrops` の模様名か `#RRGGBB`、または `"random"`（[worker-protocol-payload-finish.md「柄のランダム」](worker-protocol-payload-finish.md#柄のランダム)）。`null` は透過納品、ただし `transparent: false` なら除く。既定 `"dots"`）
-  outlines       null \| [{color: "#rrggbb", width}]（フチのリスト、内側から外側へ 0〜6 本。`width` は長辺に対する %で 0 < width <= 5。省略または `null` は catalog の `recipes[].deliver.outlines.default`、`[]` はフチなし）
-  stroke_light   null \| "even" \| "n".."nw"（一番外のフチの陰影。`"even"`（`null` も同じ）は一定の太さ、8 方位はフチを光源側で細く影側で太くし落ち影も付ける。陰影と押し出しは一番外のフチにかかり、落ち影も一番外のフチの外形に沿う。既定 `"n"`。`"none"` は 400 で、フチなしは `outlines: []`）
-  see_through    null \| number（1〜5、既定 1。green key の上に描かれた透け衣装越しに背景が透ける量を何倍にするか。合成にだけ効き、保存する `alpha` は変えない）
-  saturation     number（0〜1、既定は catalog の `recipes[].deliver.defaults.saturation`（yukari は 1）。切り抜いた人物の彩度を [saturation](worker-protocol-payload-finish.md#saturation) と同じ曲線で圧縮してからフチを描くので、フチは `outlines` の色そのままになる。0 は圧縮しない。`keep_scene` には効かない。0 より大きいときは納品の `parameters.saturation` に残る。入力が描いた絵の [saturation](worker-protocol-payload-finish.md#saturation) の出力なら、この値は使わずその `strength` で圧縮する）
-  light          null \| {scene, from?}（下記）
+| options | 型 |
+|---|---|
+| keep_scene | bool（背景・景色を残す） |
+| transparent | null \| bool（`true` は背景なしで切り抜いた透過納品の明示形。`false` は `backdrop` が null でも背景を敷く） |
+| backdrop | null \| string（catalog `backdrops` の模様名か `#RRGGBB`、または `"random"`（[worker-protocol-payload-finish.md「柄のランダム」](worker-protocol-payload-finish.md#柄のランダム)）。`null` は透過納品、ただし `transparent: false` なら除く。既定 `"dots"`） |
+| outlines | null \| [{color: "#rrggbb", width}]（フチのリスト、内側から外側へ 0〜6 本。`width` は長辺に対する %で 0 < width <= 5。省略または `null` は catalog の `recipes[].deliver.outlines.default`、`[]` はフチなし） |
+| stroke_light | null \| "even" \| "n".."nw"（一番外のフチの陰影。`"even"`（`null` も同じ）は一定の太さ、8 方位はフチを光源側で細く影側で太くし落ち影も付ける。陰影と押し出しは一番外のフチにかかり、落ち影も一番外のフチの外形に沿う。既定 `"n"`。`"none"` は 400 で、フチなしは `outlines: []`） |
+| see_through | null \| number（1〜5、既定 1。green key の上に描かれた透け衣装越しに背景が透ける量を何倍にするか。合成にだけ効き、保存する `alpha` は変えない） |
+| saturation | number（0〜1、既定は catalog の `recipes[].deliver.defaults.saturation`（yukari は 1）。切り抜いた人物の彩度を [saturation](worker-protocol-payload-finish.md#saturation) と同じ曲線で圧縮してからフチを描くので、フチは `outlines` の色そのままになる。0 は圧縮しない。`keep_scene` には効かない。0 より大きいときは納品の `parameters.saturation` に残る。入力が描いた絵の [saturation](worker-protocol-payload-finish.md#saturation) の出力なら、この値は使わずその `strength` で圧縮する） |
+| light | null \| `{scene, from?}`（下記） |
 
 `light` は光源です。`scene` は `"sunset"`（夕日）か `"moon"`（月明かり）で必須、`from` は光が来る向き
 （8 方位、省略は `"nw"`）です。`light` を省略すると、入力の絵の系譜（`refines_generation_id`）でいちばん近い
@@ -236,11 +236,11 @@ Generation（納品の Generation ではない）に付きます。最初の del
 deliver は出力の Generation に層の asset を付けます。いずれも出力と同じ寸法の PNG で、
 dof が読みます。
 
-  role            内容
-  --------------- --------------------------------------------------------------------
-  layer-figure    人物（前景色の推定後）。RGBA、alpha は切り抜き
-  layer-outline   フチと落ち影。RGBA。フチなしで影も無ければ全透明
-  layer-backdrop  背景。RGB。透過納品では付けない。`keep_scene` では元の場面
+| role | 内容 |
+|---|---|
+| layer-figure | 人物（前景色の推定後）。RGBA、alpha は切り抜き |
+| layer-outline | フチと落ち影。RGBA。フチなしで影も無ければ全透明 |
+| layer-backdrop | 背景。RGB。透過納品では付けない。`keep_scene` では元の場面 |
 
 出力は納品の Generation 1 枚で、入力の Generation を
 `refines_generation_id` で指します。入力にできるのは raw か描き直した絵と、それを入力にした [saturation](worker-protocol-payload-finish.md#saturation) の
@@ -267,7 +267,7 @@ GUI が積む deliver は `backdrop` / `outlines` に加えて、`紫縁` が `�
 ### deliver profile
 
 profile は deliver options をまとめて一発で選ぶための、chimera 自身が持つ kind `deliver` の Preset です
-（[domain-model.md](domain-model-preset.md#preset)）。word（上の dial 語彙）が chagama 側で定義されるのに対し、
+（[domain-model-preset.md](domain-model-preset.md#preset)）。word（上の dial 語彙）が chagama 側で定義されるのに対し、
 profile は「どの word / 数値をどう組み合わせるか」という、良かった結果から人間が育てる chimera 側の再利用単位です。
 
 `payload.profile` は `{ name, version? }`。chimera は requests 行を作るときに（`src/lib/presets.ts` の
@@ -347,7 +347,7 @@ release は既に段階 D と独立に入っています。
 する条件分岐を持っていて、catalog が publish できるのはそれを実行した後の prompt ペア
 だけです。それを chimera に保存すると `parameters.costume` の上書きが成立しなくなり、
 分岐そのものをデータにすると chimera が prompt の語彙を解釈することになります
-（[domain-model.md](domain-model-preset.md#preset)）。catalog は pose 名に加えて recipe ごとの
+（[domain-model-preset.md](domain-model-preset.md#preset)）。catalog は pose 名に加えて recipe ごとの
 `parameters` の可否、`patches` の語彙、model、canvas を運ぶ capability document でもあり、
 chimera が patch を検証するのにこれが要ります。
 

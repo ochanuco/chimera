@@ -59,16 +59,16 @@ hub → viewer:
 ```
 
 `generation` は Generation ingest (`POST /api/v1/jobs/{job_id}/generations`, worker-protocol.md
-の外、[api.md](api-generation.md#generation-ingest)) が新しい行を作ったときだけ送ります。同じ
+の外、[api-generation.md](api-generation.md#generation-ingest)) が新しい行を作ったときだけ送ります。同じ
 `(comfy_job_id, comfy_output_index)` の再送（200、既存行を返すだけ）では送りません。
 `refines_generation_short_id` はそのGenerationが`refines_generation_id`を持つときだけ
-non-nullです（[domain-model.md](domain-model-generation.md#generation)）。Gallery のカードを差し込むための
+non-nullです（[domain-model-generation.md](domain-model-generation.md#generation)）。Gallery のカードを差し込むための
 通知で、`snapshot`と違いDO storageにキャッシュを持たず、接続中のviewerへその場でbroadcast
 するだけです（接続前に届いたものは取りこぼします — Gallery は元々ページ読み込み時点の
 一覧を持っているので、取りこぼしても再読み込みで揃います）。
 
 `safety` は `PUT /api/v1/generations/{id}/safety` が判定を保存したあとに送ります
-（[api.md](api-labels.md#safety)）。判定は `generation` の通知より数秒遅れて届くので、Gallery が
+（[api-labels.md](api-labels.md#safety)）。判定は `generation` の通知より数秒遅れて届くので、Gallery が
 取得済みのカードのバッジを更新するための通知で、`generation` と同じくその場でbroadcastするだけです。
 
 未知の `type` は無視します。パースできないフレームも無視します。viewer から来たメッセージは
@@ -88,14 +88,10 @@ non-nullです（[domain-model.md](domain-model-generation.md#generation)）。G
 
 ### alarm（stale running の回収）
 
-`hello` の受信、または内部 `/notify` の呼び出しのたびに、alarm が未設定なら
-`ctx.storage.setAlarm(now + 60s)` します。`alarm()` は `requeueStaleRunning`
-（`src/lib/requests.ts`、`claimRequest` と共有する同一の SQL — `status = running` かつ
-`heartbeat_at` が5分より古い行を、`attempt < max_attempts` なら `queued` に、それ以外は
-`error = "heartbeat timeout"` で `failed` にする）を実行し、`queued` に戻った行は
-worker へ `queued` を、`failed` になった行は viewer へ `status` を broadcast してから、
-自身を `now + 60s` で再スケジュールします。段階 2 と同じ回収規則を、claim を待たずに
-定期的にも走らせるだけで、判定条件そのものは変えません。
+`hello` の受信か内部 `/notify` の呼び出しで alarm を設定し、alarm は自身を一定間隔で再設定します。
+`alarm()` は claim と同じ回収（`src/lib/requests.ts` の `requeueStaleRunning`）を実行し、heartbeat が途絶えた running 行を
+`queued` か `failed` に戻します。`queued` に戻った行は worker へ `queued` を、`failed` になった行は viewer へ `status` を broadcast します。
+段階 2 と同じ回収規則（[worker-protocol.md「状態遷移」](worker-protocol.md#状態遷移)）を claim を待たずに定期的にも走らせるもので、判定条件そのものは変えません。
 
 ### 再接続
 
@@ -115,21 +111,21 @@ WorkerHub に `queued` として通知されるので、起こす役は WorkerHu
 （docker01）の `POST /wake` を叩くのは WorkerHub だけです。
 状態機械は `src/lib/gpu-wake.ts`、配線は `src/worker-hub.ts` にあります。
 
-起床手順は DO の storage に 1 本だけ持ちます。
+起床手順は DO の storage に 1 本だけ持ちます。待ち時間と再送の間隔は `src/lib/gpu-wake.ts` の定数にあります。
 
 - 始まり: `status = queued` の `queued` 通知が届いたとき。`done` で作る `kind = import` は対象外です。
-  手順が進行中なら何もしないので、一斉投入でも `/wake` は 1 回です。直近 30 秒以内に worker を見ていれば始めません。
-- 送信: alarm が送ります（タイムアウト 5 秒）。200（online）も 202（起動を開始）も成功です。
-  成功後の 30 秒は送りません。30 秒経ってもまだ worker が来ていなければ、もう一度送ります。
-- 再送: 非 2xx（429・5xx を含む）とタイムアウトは、5 秒 → 10 秒 → 20 秒 …と倍にし、60 秒を上限に alarm で再送します。
+  手順が進行中なら何もしないので、一斉投入でも `/wake` は 1 回です。直前に worker を見ていれば始めません。
+- 送信: alarm が送ります。200（online）も 202（起動を開始）も成功です。
+  成功してしばらく経っても worker が来なければ、もう一度送ります。
+- 再送: 非 2xx（429・5xx を含む）とタイムアウトは、上限のある指数バックオフで alarm から再送します。
   429 に `Retry-After` があればそれに従います。
 - 終わり: worker の claim（`POST /requests/claim`。返す行が無い 204 も含む）か、WebSocket の接続・`hello` を観測した時点です。
   claim で stale 行を戻すときは `worker_seen` を先に届け、claim した worker のために起こさないようにします。
-- 諦め: 手順を始めてから 5 分を超えても worker が来なければ、ログに残して手順を捨てます。wol 側も offline を Discord に通知します。
-- 自己修復: alarm のたびに、手順が無く、queued 行が 2 分以上残り、running 行が無く、
-  直近 2 分に worker を見ていなければ、手順を始め直します。諦めてから 30 分は自己修復では始めません（新しい投入では始めます）。
+- 諦め: 手順を始めてから一定時間が過ぎても worker が来なければ、手順を捨てます。wol 側も offline を Discord に通知します。
+- 自己修復: alarm のたびに、手順が無く queued 行がしばらく残り、running 行が無く
+  最近 worker を見ていなければ、手順を始め直します。諦めた直後は自己修復では始めません（新しい投入では始めます）。
 
-DO の alarm は 1 つしか持てないので、stale running の回収（60 秒ごと）と起床の送信時刻のうち、早い方に合わせて設定します。
+DO の alarm は 1 つしか持てないので、stale running の回収と起床の送信時刻のうち、早い方に合わせて設定します。
 投入する側は起床の成否を待たず、失敗しても行の作成は成功します。
 
 wol API の origin は Worker の secret `WOL_BASE_URL` に持たせます。認証は Cloudflare Access の

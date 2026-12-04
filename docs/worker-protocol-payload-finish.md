@@ -18,17 +18,17 @@ dof、lens、photo、stage、lighting、trail、saturation の payload です。
 
 `generation_id` は UUID / short_id のどちらでもよく、`options` は必須です。受けるキーは次のとおりで、それ以外は 400 です。
 
-  options        型
-  -------------- --------------------------------------------------------------------------
-  focus          [x, y]、各 0〜1（入力画像の幅・高さに対する割合）。必須
-  f_number       1.4〜22、省略は 2.8（小さいほど強くぼける）
-  scope          {figure?, outline?, backdrop?}（ぼかす層。省略したキーは true。すべて false は 400）
-  viewfinder     "off"（省略時） \| "on" \| "both"
-  stand_at       写真に置いた絵だけ。[x, y] \| null（photo と同じ）
-  nearer         写真に置いた絵だけ。0〜1（photo と同じ）
-  tilt           写真に置いた絵だけ。-1〜1（photo と同じ）
-  bokeh          写真に置いた絵だけ。0〜1（photo と同じ）
-  focal_length   写真に置いた絵だけ。レンズ名（photo と同じ）
+| options | 型 |
+|---|---|
+| focus | [x, y]、各 0〜1（入力画像の幅・高さに対する割合）。必須 |
+| f_number | 1.4〜22、省略は 2.8（小さいほど強くぼける） |
+| scope | `{figure?, outline?, backdrop?}`（ぼかす層。省略したキーは true。すべて false は 400） |
+| viewfinder | "off"（省略時） \| "on" \| "both" |
+| stand_at | 写真に置いた絵だけ。[x, y] \| null（photo と同じ） |
+| nearer | 写真に置いた絵だけ。0〜1（photo と同じ） |
+| tilt | 写真に置いた絵だけ。-1〜1（photo と同じ） |
+| bokeh | 写真に置いた絵だけ。0〜1（photo と同じ） |
+| focal_length | 写真に置いた絵だけ。レンズ名（photo と同じ） |
 
 奥行きは入力の元絵（`refines_generation_id` を deliver の入力へたどった絵）の `depth` asset を使います。無いか古ければ
 worker が作って元絵に付けます（`cut` asset と同じ仕組み）。ボケは ComfyUI の graph で流し、背景 → フチ → 人物の順に、
@@ -65,12 +65,12 @@ dof → lens に固定します（lens は何回でも重ねられます）。
 
 `generation_id` は UUID / short_id のどちらでもよく、`options` は省略できます。受けるキーは次のとおりで、それ以外は 400 です。
 
-  options        型
-  -------------- --------------------------------------------------------------------------
-  center         [x, y]、各 0〜1（入力画像の幅・高さに対する割合）。省略は [0.5, 0.5]
-  strength       -1〜1、0 は 400。省略は 0.7。正は魚眼 / 膨らみ、負は逆魚眼 / すぼまり
-  shape          "fisheye"（省略時） \| "sphere"
-  radius         sphere のときだけ。0.05〜1（短辺に対する割合）、省略は 0.3。fisheye に付けると 400
+| options | 型 |
+|---|---|
+| center | [x, y]、各 0〜1（入力画像の幅・高さに対する割合）。省略は [0.5, 0.5] |
+| strength | -1〜1、0 は 400。省略は 0.7。正は魚眼 / 膨らみ、負は逆魚眼 / すぼまり |
+| shape | "fisheye"（省略時） \| "sphere" |
+| radius | sphere のときだけ。0.05〜1（短辺に対する割合）、省略は 0.3。fisheye に付けると 400 |
 
 歪みは ComfyUI の graph（`YukariLens`）で、納品の絵 1 枚をフチ・背景ごと曲げます。正の `strength` は入力を普通の
 （rectilinear な）写真とみなして等距離射影の魚眼へ写し直し、`center` のものが膨らんで周辺が縮みます（`center` から
@@ -107,18 +107,18 @@ worker 実行です。写真は [写真ページ](ui-pages.md#写真photos) で�
 `generation_id` は UUID / short_id のどちらでもよく、`options` は必須です。受けるキーは次のとおりで、それ以外は 400 です。
 座標はすべて写真の幅・高さに対する割合（0〜1）で、出力は写真と同じ大きさです。
 
-  options        型
-  -------------- --------------------------------------------------------------------------
-  photo          背景にする写真の Generation（UUID / short_id）。必須
-  place          [x, y]。板の下辺の中央（スタンドの台座）を置く位置。y は 1.5 まで（1 より大きいと台座が画面の下に出て足が切れ、板を大きく見せられる）。省略は [0.5, 0.95]
-  height         0.05〜1.5。板の高さ（写真の高さに対する割合）。省略は 0.7
-  stand_at       [x, y] \| null。この点の写真の奥行きに板を立てる（例: 看板と同じ距離）。null / 省略は板自身の台座の位置
-  nearer         0〜1。板をカメラ側へ寄せる量（正規化した奥行き）。省略は 0
-  bokeh          0〜1。ピントの外れた写真の明るい点（夜の街灯など）を丸い光の玉にする強さ。省略は 0
-  tilt           -1〜1。板を傾け、上端を台座よりこれだけ奥へ（負なら手前へ）。省略は 0
-  focus          "subject"（省略時、板。傾けたときは板の中ほど）\| [x, y]（その点。板の上ならその高さの板の奥行き）
-  f_number       1.4〜22、省略は 2.8
-  focal_length   撮るレンズのフルサイズ換算の焦点距離の名前（catalog の `photo.focal_length.values`）。省略は "85mm"
+| options | 型 |
+|---|---|
+| photo | 背景にする写真の Generation（UUID / short_id）。必須 |
+| place | [x, y]。板の下辺の中央（スタンドの台座）を置く位置。y は 1.5 まで（1 より大きいと台座が画面の下に出て足が切れ、板を大きく見せられる）。省略は [0.5, 0.95] |
+| height | 0.05〜1.5。板の高さ（写真の高さに対する割合）。省略は 0.7 |
+| stand_at | [x, y] \| null。この点の写真の奥行きに板を立てる（例: 看板と同じ距離）。null / 省略は板自身の台座の位置 |
+| nearer | 0〜1。板をカメラ側へ寄せる量（正規化した奥行き）。省略は 0 |
+| bokeh | 0〜1。ピントの外れた写真の明るい点（夜の街灯など）を丸い光の玉にする強さ。省略は 0 |
+| tilt | -1〜1。板を傾け、上端を台座よりこれだけ奥へ（負なら手前へ）。省略は 0 |
+| focus | "subject"（省略時、板。傾けたときは板の中ほど）\| [x, y]（その点。板の上ならその高さの板の奥行き） |
+| f_number | 1.4〜22、省略は 2.8 |
+| focal_length | 撮るレンズのフルサイズ換算の焦点距離の名前（catalog の `photo.focal_length.values`）。省略は "85mm" |
 
 入力にできるのは層 asset（`layer-figure` / `layer-outline`）を持つ deliver か saturation の出力と、切り抜き済みの描き直しの出力だけで、その背景（`layer-backdrop`）は写真に
 置き換わります。写真の奥行きは写真の Generation の `depth` asset を使い、無いか古ければ worker が作って写真に付けます
@@ -154,15 +154,15 @@ catalog は最上位の `photo` 節に各 option の既定と説明（`height` /
 `generation_id` は UUID / short_id のどちらでもよく、`options` は省略できます（既定の柄に置く）。受けるキーは次のとおりで、
 それ以外と、二組を混ぜたものは 400 です。`frame` は柄の組です。
 
-  options        型
-  -------------- --------------------------------------------------------------------------
-  photo          写真の Generation（UUID / short_id）。あれば写真に置く
-  place          photo のときだけ。[x, y]（photo kind と同じ）。省略は [0.5, 0.95]
-  height         photo のときだけ。0.05〜1.5（photo kind と同じ）。省略は 0.7
-  backdrop       photo が無いときだけ。背景の柄の名前（catalog の `backdrops`）か "#RRGGBB"、または "random"（下の「柄のランダム」）。省略は deliver の既定
-  shadow_from    photo が無いときだけ。"n" … "nw" \| null。影を落とす光の向き。null は影なし、省略は透過納品の光の向き（無ければシーンの光の向き）
-  light          photo が無いときだけ。{scene: "sunset" \| "moon", from?} \| null。背景を染めるシーン。省略は系譜の最も近い light redraw を引き継ぎ、null はなし
-  frame          photo が無いときだけ。キャラを背景の箱に入れる指定（下の「frame」）か "default"（下の「既定の枠」）。省略は箱なし
+| options | 型 |
+|---|---|
+| photo | 写真の Generation（UUID / short_id）。あれば写真に置く |
+| place | photo のときだけ。[x, y]（photo kind と同じ）。省略は [0.5, 0.95] |
+| height | photo のときだけ。0.05〜1.5（photo kind と同じ）。省略は 0.7 |
+| backdrop | photo が無いときだけ。背景の柄の名前（catalog の `backdrops`）か "#RRGGBB"、または "random"（下の「柄のランダム」）。省略は deliver の既定 |
+| shadow_from | photo が無いときだけ。"n" … "nw" \| null。影を落とす光の向き。null は影なし、省略は透過納品の光の向き（無ければシーンの光の向き） |
+| light | photo が無いときだけ。`{scene: "sunset" \| "moon", from?}` \| null。背景を染めるシーン。省略は系譜の最も近い light redraw を引き継ぎ、null はなし |
+| frame | photo が無いときだけ。キャラを背景の箱に入れる指定（下の「frame」）か "default"（下の「既定の枠」）。省略は箱なし |
 
 ### 柄のランダム
 
@@ -186,20 +186,16 @@ worker が catalog の `stage.frame` の既定で埋めます。影は `shadow_f
 柄に置くときだけ、キャラとフチを背景の中の箱に入れて、枠の外へ頭などをはみ出させられます。chimera は defaults を埋めず、
 省略したキーは worker が埋めます。座標はすべて、入力の納品の絵のキャンバスに対する分数（x は幅、y は高さ。範囲 -1〜2）です。
 
-  frame.         型
-  -------------- --------------------------------------------------------------------------
-  box            必須。[x0, y0, x1, y1]（x0 < x1、y0 < y1）。背景を描く箱
-  sides          {top, right, bottom, left}、各 "cut" \| "out" \| "behind"。省略した辺は top = "out"、ほかは "cut"
-  line           {color?: "#RRGGBB", width?: 0〜5, pattern?: "solid" \| "slash"} \| null。width は入力の絵の長辺に対する %。0 と null は線なし。
-                 pattern は線の柄（下の 3）
-  rim            {color?: "#RRGGBB", width?: 0〜5} \| null。line の内外に沿う縁。width は長辺に対する %（片側の幅）。0 と null は縁なし
-  paper          "#RRGGBB"。箱の外の色
-  canvas         [x0, y0, x1, y1]、各値は同じ座標か null。出力の範囲。null の辺は下の自動で、全部 null は省略と同じ。
-                 向かい合う辺が両方数のときだけ x0 < x1、y0 < y1
-  expand         boolean \| {top?, right?, bottom?, left?: boolean}。省略した辺は true。辺ごとに、自動の canvas を納品のキャンバスより
-                 外へ広げてよいか（下の 5）。数で固定した canvas の辺には効かない
-  strokes        [{mode: "erase" \| "restore", width: 0 超〜20, points: [[x, y], ...]}]。width はペン径（長辺に対する %）、
-                 points は 1〜2000 点（各座標 -1〜2）。最大 200 本、全体で 20000 点まで
+| frame. | 型 |
+|---|---|
+| box | 必須。[x0, y0, x1, y1]（x0 < x1、y0 < y1）。背景を描く箱 |
+| sides | {top, right, bottom, left}、各 "cut" \| "out" \| "behind"。省略した辺は top = "out"、ほかは "cut" |
+| line | `{color?: "#RRGGBB", width?: 0〜5, pattern?: "solid" \| "slash"}` \| null。width は入力の絵の長辺に対する %。0 と null は線なし。pattern は線の柄（下の 3） |
+| rim | `{color?: "#RRGGBB", width?: 0〜5}` \| null。line の内外に沿う縁。width は長辺に対する %（片側の幅）。0 と null は縁なし |
+| paper | "#RRGGBB"。箱の外の色 |
+| canvas | [x0, y0, x1, y1]、各値は同じ座標か null。出力の範囲。null の辺は下の自動で、全部 null は省略と同じ。向かい合う辺が両方数のときだけ x0 < x1、y0 < y1 |
+| expand | boolean \| `{top?, right?, bottom?, left?: boolean}`。省略した辺は true。辺ごとに、自動の canvas を納品のキャンバスより外へ広げてよいか（下の 5）。数で固定した canvas の辺には効かない |
+| strokes | [{mode: "erase" \| "restore", width: 0 超〜20, points: [[x, y], ...]}]。width はペン径（長辺に対する %）、points は 1〜2000 点（各座標 -1〜2）。最大 200 本、全体で 20000 点まで |
 
 `photo` と一緒には送れません（400）。範囲の逆転と点の総数は型では見えないので、chimera が組み合わせとして検査します。
 
@@ -210,7 +206,7 @@ worker が catalog の `stage.frame` の既定で埋めます。影は `shadow_f
     原点は左上なので、柄の細かさは box の長辺に比例します。
 3.  box の辺を中心に枠を描きます。枠は外側の rim・line・内側の rim の 3 本で、辺をまたいで中央に置きます。
     line の太さを w、rim の太さを r（どちらも width / 100 × 長辺の px）とし、B = w/2 + r とします。rim の色でリング
-    [box − B, box + B) を塗り、その上に line の色でリング [box − w/2, box + w/2) を塗ります。どちらも画素の中心で判定するハードエッジです。
+    `[box − B, box + B)` を塗り、その上に line の色でリング `[box − w/2, box + w/2)` を塗ります。どちらも画素の中心で判定するハードエッジです。
     line の pattern が "slash" なら、line のリングをまず paper の色で塗り、その上に line の色で「/」の 2 本組を描きます。
     出力の画素の中心 (c + 0.5, r + 0.5) について u = (x + y) / √2、phase = u mod (2.2w) とし、s1 = 0.2 × 2.2w、s2 = s1 + 0.34w、
     太さ t = 0.14w として、被覆率は s ∈ {s1, s2} の max(clip(min(phase − s, s + t − phase) + 0.5, 0, 1)) です。向きはどの辺でも「/」で、
@@ -220,7 +216,7 @@ worker が catalog の `stage.frame` の既定で埋めます。影は `shadow_f
         半平面は無限に続きます（下の辺を切ると、box の x の範囲の外でもその y より下は消えます）。縁はアンチエイリアスせず、
         画素の中心が残る側にあれば残します。"out" の辺は切らず、線に重なったキャラは線の上に描きます。
     -   "behind" の辺は、半平面の後に、その辺の枠の帯の下だけ m を 0 にします。帯は角まで含み、box の辺を px で x0, y0, x1, y1 とすると
-        top [x0−B, x1+B)×[y0−B, y0+B)、right [x1−B, x1+B)×[y0−B, y1+B)、bottom [x0−B, x1+B)×[y1−B, y1+B)、left [x0−B, x0+B)×[y0−B, y1+B) です
+        top `[x0−B, x1+B)×[y0−B, y0+B)`、right `[x1−B, x1+B)×[y0−B, y1+B)`、bottom `[x0−B, x1+B)×[y1−B, y1+B)`、left `[x0−B, x0+B)×[y0−B, y1+B)` です
         （画素の中心で判定）。帯の外のキャラは box の内外とも残るので、枠がキャラの上を通って見えます。B が 0 なら "out" と同じです。
     -   strokes を順に当てます。erase は m = m·(1−a)、restore は m = m + (1−m)·a です（a はアンチエイリアスしたペンの被覆率。丸い端と丸い継ぎ目）。
         mask の canvas に、erase を不透明の `destination-out`、restore を白の `source-over` で描くのと同じです。
@@ -252,11 +248,11 @@ stage で置いた絵のキャラとフチを、その背景の光に合わせ�
 }
 ```
 
-  options        型
-  -------------- --------------------------------------------------------------------------
-  direction      "n" … "nw" \| null。その側から陰影を付ける。null / 省略は露出と色味だけ
-  strength       0〜1、省略は 0.7
-  scene          "sunset" \| "moon" \| null。そのシーンの光で照らす。null / 省略はなし
+| options | 型 |
+|---|---|
+| direction | "n" … "nw" \| null。その側から陰影を付ける。null / 省略は露出と色味だけ |
+| strength | 0〜1、省略は 0.7 |
+| scene | "sunset" \| "moon" \| null。そのシーンの光で照らす。null / 省略はなし |
 
 板のまわり（長辺の 6% の帯）の背景を環境光として読み、キャラとフチの露出と色かぶりをそちらへ寄せます（linear で
 `(環境光の輝度 / 0.35) ^ (0.4 × strength)` 倍、0.35〜1.15 に収める。色かぶりは strength 1 で半分）。`direction` が
@@ -280,19 +276,19 @@ stage で置いた絵に、キャラに巻き付く光の軌跡を描く worker 
 }
 ```
 
-  options        型
-  -------------- --------------------------------------------------------------------------
-  template       string。catalog の `trail.templates[].name`。省略は `trail.default_template`（`"tsu"`）
-  points         4 つの [x, y]。各座標は -1〜2 で、stage の絵の幅・高さに対する割合（枠の外にも置ける）。省略は template のもの
-  front          4 つの boolean。各点がキャラの前か。省略は template のもの
-  path           "curve" \| "line"。点を centripetal Catmull-Rom の曲線でつなぐか折れ線でつなぐか。省略は "curve"
-  rule           "both" \| "split" \| "start"。どの区間が前に出るか（下記）。省略は "both"
-  width          1〜15。絵の長辺に対する %。省略は 5
-  color          "#rrggbb"。省略は catalog の `recipes[].trail.color`
-  head           "light" \| "sparkle"。先端の形。省略は "light"
-  head_at_end    boolean。先端を終点（4 つ目の点）に置く。false なら始点。省略は true
-  in_frame       boolean。stage に枠があるとき、裏の区間を枠の箱の中に収める。省略は true
-  seed           0〜2^31-1 の整数。省略は worker が選んで記録する
+| options | 型 |
+|---|---|
+| template | string。catalog の `trail.templates[].name`。省略は `trail.default_template`（`"tsu"`） |
+| points | 4 つの [x, y]。各座標は -1〜2 で、stage の絵の幅・高さに対する割合（枠の外にも置ける）。省略は template のもの |
+| front | 4 つの boolean。各点がキャラの前か。省略は template のもの |
+| path | "curve" \| "line"。点を centripetal Catmull-Rom の曲線でつなぐか折れ線でつなぐか。省略は "curve" |
+| rule | "both" \| "split" \| "start"。どの区間が前に出るか（下記）。省略は "both" |
+| width | 1〜15。絵の長辺に対する %。省略は 5 |
+| color | "#rrggbb"。省略は catalog の `recipes[].trail.color` |
+| head | "light" \| "sparkle"。先端の形。省略は "light" |
+| head_at_end | boolean。先端を終点（4 つ目の点）に置く。false なら始点。省略は true |
+| in_frame | boolean。stage に枠があるとき、裏の区間を枠の箱の中に収める。省略は true |
+| seed | 0〜2^31-1 の整数。省略は worker が選んで記録する |
 
 `rule` は、隣り合う 2 点の間の区間（3 つ）ごとに前後を決めます。`both` は両端の点がどちらも前のときだけ前、`split` は
 両端の前後が違う区間を真ん中で切り替え、`start` は区間の始点に従います。
@@ -326,7 +322,16 @@ catalog は最上位の `trail` 節にテンプレートと範囲を、各 recip
 }
 ```
 
-テンプレートは tsu（つ）・tsu-mirror（逆つ）・z（Z）・s（S）・crescent（三日月）・diagonal（斜め）・feet（足元）・rise（昇る）です。
+テンプレートは次のとおりです。
+
+- `tsu`（つ）
+- `tsu-mirror`（逆つ）
+- `z`（Z）
+- `s`（S）
+- `crescent`（三日月）
+- `diagonal`（斜め）
+- `feet`（足元）
+- `rise`（昇る）
 `recipes[i].trail` は `{"color": "#6f5c78"}`（yukari）と `{"color": "#ab6331"}`（akari）で、フチの外側の色を暗くしたものです。
 
 ## saturation
@@ -346,9 +351,9 @@ catalog は最上位の `trail` 節にテンプレートと範囲を、各 recip
 }
 ```
 
-  options        型
-  -------------- --------------------------------------------------------------------------
-  strength       0〜1、省略は catalog の `saturation.strength.default`（1.0）。圧縮の曲線の補正に掛ける重みで、0 は元のまま、1 は deliver の旧 repin と同じ
+| options | 型 |
+|---|---|
+| strength | 0〜1、省略は catalog の `saturation.strength.default`（1.0）。圧縮の曲線の補正に掛ける重みで、0 は元のまま、1 は deliver の旧 repin と同じ |
 
 `options` の未知のキーは 400 です。`generation_id` は UUID / short_id のどちらでもよく、stage・trail・lighting・dof・lens・photo・
 saturation の出力と、deliver の `saturation` が 0 より大きい納品（曲線が二重にかかる）は worker が `failed` にします

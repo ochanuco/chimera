@@ -7,11 +7,11 @@ Preset のモデルです。
 承認済みの Generation から作られる、名前の付いた派生の正本です。base となる pose の
 本文は chagama の `poses.py` に残り、Preset が持つのはその pose への参照と、
 そこへ積んだ patches の列です（移行の段は
-[worker-protocol.md](worker-protocol-payload.md#preset-の移行)）。
+[worker-protocol-payload.md](worker-protocol-payload.md#preset-の移行)）。
 
 pose の本文を chimera が持たないのは、組み立てが costume に依存する条件分岐
 （gate 付きの splice、legwear の ban、shod 判定）を含むためです。catalog が publish
-できるのはその分岐を実行した後の prompt ペアだけで、それを保存しても
+できるのはその分岐を通った後の prompt ペアだけで、それを保存しても
 `parameters.costume` の上書きが成立しません。分岐そのものをデータとして chimera に
 持たせると、chimera が prompt の語彙を解釈することになり、下の不変条件と衝突します。
 
@@ -171,7 +171,7 @@ kind `finalize` の preset と、その kind の基準 render の pin は migrat
 その基準の seed で recipe の既定（patches なし）を再度描かせます。GUI は
 Generation Detail の「基準にする」から同じ pin を書けます（`POST
 /api/v1/generations/{id}/pose-reference`）が、recipe/pose は指定せず、対象 Generation の
-resolved raw Request から推測します（[api.md](api-labels.md#pose-reference-pin)）。
+resolved raw Request から推測します（[api-labels.md](api-labels.md#pose-reference-pin)）。
 
 pin できる Generation には条件があります。
 

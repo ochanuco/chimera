@@ -5,7 +5,7 @@
 ## Workbench
 
 元絵（raw Generation）から、描き直し・彩度・フチ・背景・軌跡・光・ボケの7フェーズを1つずつ積み、各フェーズで候補を作って比べ、採用かスキップをする画面です。
-選んだ結果は`/api/v1/workbenches/{rootId}`に保存されます（[api.md](api-generation-search.md#workbench)）。
+選んだ結果は`/api/v1/workbenches/{rootId}`に保存されます（[api-generation-search.md](api-generation-search.md#workbench)）。
 
 ### `/work`
 
@@ -41,9 +41,8 @@
     それ以前の採用（間は`skip`）に置き換えるので、前の採用を変えると後ろの採用は消えます。保存済みの採用のうち、Generation のフェーズとキーが合わないもの
     （彩度がフチの後ろだったころの採用）は読み込むときに捨て、未採用として扱います。
 -   右の欄（最大380px）は現在のフェーズのフォームだけを出します。比較の2枚と右の欄は画面の下端で終わるよう高さを測って合わせ、ページ自体はスクロールしません。
-    右の欄の高さはフェーズによらず一定で、フォームは欄の中で独立してスクロールし、実行ボタン（右寄せ）とエラー表示は欄の下端に固定されるので、
-    実行ボタンの位置は全フェーズで同じです
-    （幅900px以下の縦積みでは、スクロール位置に関係なく画面の下端に固定されます）。
+    右の欄の高さはフェーズによらず一定で、フォームは欄の中で独立してスクロールします。実行ボタン（右寄せ）とエラー表示は欄の下端に固定されるので、
+    実行ボタンの位置は全フェーズで同じです（幅900px以下の縦積みでは、スクロール位置によらず画面の下端に固定されます）。
     1 描き直し: `hires` だけ。長辺（2048 / 2560 / 3072、既定 2048）と denoise を選びます。
     既定で `cut: true` を送り、候補は切り抜かれた（透明の）絵として市松の上に出ます。`切り抜かない`にチェックを入れると `cut` を送らず、不透明の絵のままです。
     2 彩度（`saturation`）: `強さ`（0〜1、刻み 0.05、初期値は catalog の最上位 `saturation.strength`、無ければ 1）のスライダー 1 本で、元絵か描き直しの絵から
@@ -94,7 +93,7 @@
 ## リロール
 
 元絵の生成条件をそのままに、seed だけ変えて4枚振り直して見比べる画面です。prompt も recipe も触らないので semantic 判断を伴わず、GUI から積めます。
-同じ元絵を何度でも振り直せて（1回ぶんが「1回目」「2回目」…の回）、結果は`requests.reroll_of_generation_id`で元絵に結び付いて残ります（[api.md](api-generation-search.md#reroll)）。
+同じ元絵を何度でも振り直せて（1回ぶんが「1回目」「2回目」…の回）、結果は`requests.reroll_of_generation_id`で元絵に結び付いて残ります（[api-generation-search.md](api-generation-search.md#reroll)）。
 
 ### `/reroll/{short_id}`
 
@@ -117,7 +116,7 @@
 
 ## 枠
 
-納品の絵のキャラとフチを背景の箱に入れ、頭などを枠の外へはみ出させる stage（`frame`、[worker-protocol.md](worker-protocol-payload-finish.md#stage)）を、プレビューを見ながら組む画面です。
+納品の絵のキャラとフチを背景の箱に入れ、頭などを枠の外へはみ出させる stage（`frame`、[worker-protocol-payload-finish.md](worker-protocol-payload-finish.md#stage)）を、プレビューを見ながら組む画面です。
 GUI が決めるのは箱の位置・辺・ブラシの幾何だけで、prompt は書きません。送るのは`POST /api/v1/requests`の stage 1 件（`created_by: "gui"`、
 `idempotency_key`は`gui:frame:<base のshort_id>:<uuid>`）だけです。
 
@@ -157,8 +156,7 @@ pinが無いポーズも並び、`pin なし`と出します。1ポーズが1行
 -   ポーズ名とドリフト状態。ポーズ名はカタログのposeレコードの`label`（日本語の表示名）があればそれを出し、生の名前を小さい淡色で添えます（ツールチップにも持ちます）。`label`が無い（古いカタログ・Presetだけのpose・文字列でない値）ときは生の名前だけを出します。
 -   pin: 現在のpin（`preset_references`、`getCurrentReference` / `referenceView`）を compact の[GenerationCard](ui-gallery.md#generationcard)で出し、下端に seed を足します。
 -   最新の描き直し結果。今の描画内容でのidempotency key
-    (`style-check:<recipe>:<pose>:<sha256>`、`src/lib/style-check.ts`の
-    `styleCheckIdempotencyKey`)に一致するrequestを探すだけで(積まない)、無ければ`未描画`と出します。
+    （`style-check:<recipe>:<pose>:<sha256>`、`src/lib/style-check.ts`の`styleCheckIdempotencyKey`）に一致するrequestを探すだけで（積まない）、無ければ`未描画`と出します。
     ハッシュの入力は、pinのseed、poseのPreset（版と本文）、
     カタログ上のposeレコードの`positive` / `negative` / `canvas`、recipeの`model`です。パラメータ語彙やposeの`parts`などは入れません。
     git commit・generated_at・patches・backdropsは入れないので、docsや納品の既定だけの
@@ -180,15 +178,15 @@ pinが無いポーズも並び、`pin なし`と出します。1ポーズが1行
 -   `画角`の行列で、カタログのposeレコードの`framing`と同じ列はpinそのものを出し（`pin`の印）、描きません。
 -   まだ描いていないセルには`描く`ボタンを出し、そのセルだけを描きます。列見出しの`<表示名>の列を描く`はその語をpin済みの全ポーズについて描きます。
 -   queued / runningのセルは`待機中…` / `処理中…`、failedは`失敗`（エラーはツールチップ）で、一覧と同じ3秒ごとの取り直しで埋まります。
--   描けたセルはワイプです。同じ箱にpin（左）とvariant（右）を重ね、上のpinをポインタのx位置で切ります。仕切りはホバー中ポインタに追従し、
+-   描けたセルはワイプです。同じ箱にpin（左）とvariant（右）を重ね、上のpinをポインタの横位置で切ります。仕切りはホバー中ポインタに追従し、
     離れると中央（キー操作のあとはその位置）に戻ります。タッチはポインタイベントで横に動かすと追従します。セルにフォーカスがあるときは`←` / `→`で仕切りを動かします。
     2枚とも`object-fit: contain`で箱に収めるので、canvasが違う画角でも揃います。
 -   セルはvariantのGeneration Detail（`/g/<short_id>`）へのリンクで、評価（`bad` / `neutral` / `good`）はそこで付けます。セルの右下にvariantの評価を出し、
     `bad`のセルは枠を赤くします。
 
-セルの request は一覧と同じく idempotency key で探すだけで、積みません（keyは[api.md](api-labels.md#絵柄チェック)）。sweep表示（下記）のときは行列を出しません。
+セルの request は一覧と同じく idempotency key で探すだけで、積みません（keyは[api-labels.md](api-labels.md#絵柄チェック)）。sweep表示（下記）のときは行列を出しません。
 
-`/check?sweep=<experimentのshort_id>`は、右側を「最新の描き直し」から「そのpose sweep（MCP `sweep_patch`、[experiment-agent.md](experiment-agent-tools.md#sweep_patch)）の結果」に替えます。
+`/check?sweep=<experimentのshort_id>`は、右側を「最新の描き直し」から「そのpose sweep（MCP `sweep_patch`、[experiment-agent-tools.md](experiment-agent-tools.md#sweep_patch)）の結果」に替えます。
 sweepのRunが無いposeは`対象外`と出し、sweepのRunが生成中の間は同じ3秒ごとの取り直しで埋まります。
 ページ上部にsweepの名前、patches（読み取り専用の折りたたみ）、実験ページへのリンクを出します。
 sweepの結果はplain renderではないので、`pin 済みを全部描き直す`、`今のコードで描き直す`、`good にして基準にする`は出しません（`set_pose_reference`が拒否する絵のため）。
@@ -208,7 +206,7 @@ sweepの結果はplain renderではないので、`pin 済みを全部描き直�
 #### ドリフト状態
 
 描画せずに判定します。比較するのは、pinのGeneration（`resolveDerivationSource`で遡った、仕上げ元のないGeneration）のRequestが持つ
-`pose_fingerprint`と、カタログのposeレコードの`fingerprint`（`sha256:<hex>`、chagamaが公開する。[domain-model.md](domain-model-preset.md#基準-render-の-pin)の
+`pose_fingerprint`と、カタログのposeレコードの`fingerprint`（`sha256:<hex>`、chagamaが公開する。[domain-model-preset.md](domain-model-preset.md#基準-render-の-pin)の
 `requests.pose_fingerprint`と同じ値）です。
 
 ``` text
@@ -223,7 +221,7 @@ pin なし   pinが無い
 カタログのposeがその文字列を持たないキーは比べません。
 
 ページ上部の`pin 済みを全部描き直す`ボタン、各行の`今のコードで描き直す`ボタン、行列の`列を描く` / `描く`ボタンが`POST /api/v1/style-check/{recipe}`
-（[api.md](api-labels.md#絵柄チェック)）を呼びます。pinを持つポーズごとに、MCP
+（[api-labels.md](api-labels.md#絵柄チェック)）を呼びます。pinを持つポーズごとに、MCP
 `plain_render`と同じ組み立て（`buildPlainRenderRequest` → `createRequest`、`created_by =
 gui`）でrequestを積みます。pinが無いポーズはskipされ、応答にその旨が残ります。idempotency
 keyが上と同じなので、描画内容が同じ間の連打は積み直さず既存行を返します
@@ -234,4 +232,4 @@ keyが上と同じなので、描画内容が同じ間の連打は積み直さ�
 queued / runningのrequestがある間は、ページが3秒ごとにrequestを取り直し、doneになればその行や行列のセルの結果を差し替えます（reload不要）。
 
 絵柄チェックが書き込むのはplain render（variantを含む）のrequest行と、`good にして基準にする`によるratingとpinだけです。GUIはpromptを書きません
-（pinの変更はGeneration Detailの「基準にする」と同じ窓口、[domain-model.md](domain-model-preset.md#基準-render-の-pin)）。
+（pinの変更はGeneration Detailの「基準にする」と同じ窓口、[domain-model-preset.md](domain-model-preset.md#基準-render-の-pin)）。

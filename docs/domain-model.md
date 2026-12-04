@@ -29,10 +29,10 @@ Generation ── 素材参照（RequestReference） ──▶ Request
 Generation ── 仕上げ元（refines_generation_id） ──▶ Generation
 ```
 
-  関係             意味
-  ---------------- ----------------------------------------------
-  素材参照         過去Generationの何を生成材料として利用したか
-  仕上げ元         この Generation が、どの Generation を redraw / deliver / dof / lens / photo / stage / trail / lighting / saturation（と古い repair / masked_redraw）したものか
+| 関係 | 意味 |
+|---|---|
+| 素材参照 | 過去Generationの何を生成材料として利用したか |
+| 仕上げ元 | この Generation が、どの Generation を redraw / deliver / dof / lens / photo / stage / trail / lighting / saturation（と古い repair / masked_redraw）したものか |
 
 ## Summary
 

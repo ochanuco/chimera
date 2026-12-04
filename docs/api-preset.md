@@ -5,7 +5,7 @@ Preset、Observation、Recipe Catalog の API です。
 ## Preset
 
 承認済みの Generation から作られる、名前の付いた派生の正本です
-（[domain-model.md](domain-model-preset.md#preset)）。base となる pose の本文は chagama
+（[domain-model-preset.md](domain-model-preset.md#preset)）。base となる pose の本文は chagama
 側に残り、Preset が持つのはその pose への参照と patches の列です。版を持ち、履歴が残り、
 `recipe_ref` では分けません。
 
@@ -27,7 +27,7 @@ POST /api/v1/presets/promote-profile                    rating good の deliver 
 `parameters.costume` の上書きはそこで今まで通り効きます。
 
 `reference` は `(recipe, kind, name)` の現行の基準 render の pin
-（[domain-model.md](domain-model-preset.md#基準-render-の-pin)）で、一覧・全版・単体のどの読み出しにも
+（[domain-model-preset.md](domain-model-preset.md#基準-render-の-pin)）で、一覧・全版・単体のどの読み出しにも
 付きます。pin が無ければ `null` です。書き込みは MCP `set_pose_reference`、または
 [Pose Reference Pin](api-labels.md#pose-reference-pin)（`POST /api/v1/generations/{id}/pose-reference`、
 GUI 用に `recipe`/`pose` を Generation から推測する薄いラッパー）が行います。
@@ -76,13 +76,13 @@ recipe を持たない graph-mode なら 409、Request が patches を持たな�
 追記して付け替え、レスポンスの `rerooted` に載せます（レスポンスは
 `{ imported, rerooted, skipped }`）。取り込むのは pose だけで、catalog の `costumes` /
 `expressions` は名前の配列でしか publish されておらず、参照にしても何も足しません。移行の段は
-[worker-protocol.md](worker-protocol-payload.md#preset-の移行)。
+[worker-protocol-payload.md](worker-protocol-payload.md#preset-の移行)。
 
 ### deliver プロファイル (kind = deliver)
 
 deliver request の `options` をまとめて一発で選ぶための Preset です
-（[domain-model.md](domain-model-preset.md#deliver-プロファイル)、
-[worker-protocol.md](worker-protocol-payload.md#deliver-profile)）。pose/costume/expression と
+（[domain-model-preset.md](domain-model-preset.md#deliver-プロファイル)、
+[worker-protocol-payload.md](worker-protocol-payload.md#deliver-profile)）。pose/costume/expression と
 違い、`record` は `{ options }` そのもので、`patches` は常に `[]` です。
 
 ``` json
@@ -119,11 +119,11 @@ deliver request が queued した時点の `payload.options`（profile 展開後
 deliver request の payload に `profile: { name, version? }` を渡すと、chimera がその版を
 解決して `options` の下敷きにします（明示した `options` の同じキーが勝つ、明示 `null` も
 含めて勝つ）。未知の profile は 404 で、queued 行は作りません
-（[worker-protocol.md](worker-protocol-payload.md#deliver-profile)）。
+（[worker-protocol-payload.md](worker-protocol-payload.md#deliver-profile)）。
 
 ## Observation
 
-ラウンド中の作業記憶で、作られてから 14 日で消えます（[domain-model.md](domain-model-experiment.md#observation)）。
+ラウンド中の作業記憶で、作られてから 14 日で消えます（[domain-model-experiment.md](domain-model-experiment.md#observation)）。
 
 ``` text
 GET  /api/v1/observations          ?character= &pose= &component= &parameter= &outcome= &q=
@@ -188,12 +188,12 @@ pose 名を確かめ、名前のある look は `plain_render` が pin の seed 
 
 `dials` は `{ deliver?: {...}, patches?: {...} }` の
 形で、deliver の options にある dial-able キーごとの word → number です
-（[worker-protocol.md](worker-protocol-payload.md#deliver-profile)）。chimera は語彙も数値も
+（[worker-protocol-payload.md](worker-protocol-payload.md#deliver-profile)）。chimera は語彙も数値も
 検証せず、GUI がボタンに出す表示にだけ使います。worker へは number に解決せず word を
 そのまま渡し、word の実在確認と number への解決は worker の責務です。
 
 `backdrops` は recipe とは独立なカタログ全体のキーで、`[{ name, label, thumbnail, night }]`
-（`thumbnail` は `data:image/png;base64,...` の 120x192 PNG、`night` は夜の柄（`<柄>-night`、label は `<label>（夜）`））です。夜の柄は名前で選べますが、`"random"` とワークベンチの「ランダム」は選びません。deliver の
+（`thumbnail` は `data:image/png;base64,...` の 120x192 PNG、`night` は夜の柄かどうかで、夜の柄の名前は `<柄>-night`、label は `<label>（夜）` です）。夜の柄は名前で選べますが、`"random"` とワークベンチの「ランダム」は選びません。deliver の
 `backdrop` optionが取れるパターン名の一覧で、GUIのワークベンチの納品フェーズはこれをサムネイル
 ピッカーとして描画します。背景色は recipe ごとに違うので、recipe の
 `deliver.backdrops`（同じ形）があれば GUI はその絵の recipe の一覧を使い、無ければ

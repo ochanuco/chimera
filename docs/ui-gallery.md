@@ -26,7 +26,7 @@ nav直下に1行のツールバー（高さ60px）を持ちます。デスクト
 `view` は3値の切り替えです。ラベルは `納品以外` / `納品` / `すべて` で、既定は `view=all`（raw / 仕上げ済み両方）、
 `view=raw`（redraw/deliver/repair/masked_redrawの出力ではない raw Generationのみ）、
 `view=refined`（仕上げ済みの出力のみ）へ絞り込めます。判定は Generation の
-`refines_generation_id`（[domain-model.md](domain-model-generation.md#generation)）です。
+`refines_generation_id`（[domain-model-generation.md](domain-model-generation.md#generation)）です。
 
 「bad も表示」は既定で隠している bad rating の Generation を表示に加えるトグルです
 （`bad=1`）。未評価・good・neutralの Generation は常に表示します。
@@ -50,10 +50,10 @@ Bookmarked only
 モデル系統（anima / il / moss / 不明、複数選択は OR）
 ```
 
-「公開済みのみ」は`published=true`（[api.md](api-generation-search.md#generation-search)）で、少なくとも1件
+「公開済みのみ」は`published=true`（[api-generation-search.md](api-generation-search.md#generation-search)）で、少なくとも1件
 [Publication](domain-model-generation.md#publication)を持つGenerationだけに絞ります。「基準のみ」は
-`reference=true`（[api.md](api-generation-search.md#generation-search)）で、いずれかのpose の基準 render として
-pin されているGenerationだけに絞ります（[domain-model.md](domain-model-preset.md#基準-render-の-pin)）。
+`reference=true`（[api-generation-search.md](api-generation-search.md#generation-search)）で、いずれかのpose の基準 render として
+pin されているGenerationだけに絞ります（[domain-model-preset.md](domain-model-preset.md#基準-render-の-pin)）。
 どちらも他のフィルタと同じくview/badトグルをまたいで保持され、いずれかの項目に値が入っているかの
 判定にも数えます。
 
@@ -68,10 +68,10 @@ pin されているGenerationだけに絞ります（[domain-model.md](domain-mo
 view / bad を保ちます。選んでいる間だけ「解除」が出ます。パネルの検索は選択中の`phase`を hidden で送り直します。
 フェーズはその Generation の Request の`kind`に対応し、`generate`は generate / finalize、`redraw`は
 redraw / repair / masked_redraw、それ以外は同名の kind です（対応表は`src/lib/phases.ts`）。`model`も
-`phase`も[api.md](api-generation-search.md#generation-search)の絞り込みで、タイムラインと枠範囲にも同じ値が渡ります。
+`phase`も[api-generation-search.md](api-generation-search.md#generation-search)の絞り込みで、タイムラインと枠範囲にも同じ値が渡ります。
 
 日付範囲 / ComfyUI Job ID / original filenameによる絞り込みはパネルに置かず、
-`GET /api/v1/generations`のqueryとしてMCP/APIから使います（[api.md](api-generation-search.md#generation-search)）。
+`GET /api/v1/generations`のqueryとしてMCP/APIから使います（[api-generation-search.md](api-generation-search.md#generation-search)）。
 
 `ID`の指定を解決した結果がGeneration 1件だけになったとき（他の指定と組み合わせた結果も
 含む）は一覧を描画せず`/g/{short_id}`へ直接遷移します。0件・2件以上のときは通常どおり
@@ -110,7 +110,7 @@ redraw / repair / masked_redraw、それ以外は同名の kind です（対応�
 
 画像は遅れて読み込まれても、カードの枠は最初から全件分あり、読み込みで位置がずれません。
 
--   サーバーは`GET /api/v1/generations/timeline`（[api.md](api-generation-search.md#generation-timeline)）と同じ結果
+-   サーバーは`GET /api/v1/generations/timeline`（[api-generation-search.md](api-generation-search.md#generation-timeline)）と同じ結果
     （一覧と同じ絞り込み。`ids`指定は対象外）を`<script type="application/json" id="gallery-timeline-data">`
     としてグリッドの直前に埋め込みます。ページ読み込み後の往復なしに全体の並びが決まります
 -   サーバーが描画する本物のカードは先頭ページ（`at=`のときはその枠から始まるページ）だけです。
@@ -127,8 +127,8 @@ redraw / repair / masked_redraw、それ以外は同名の kind です（対応�
     （最大200枚。1枠が200枚を超えるときはその枠だけ）で取得し、スケルトンを同じ位置のカードと1対1で
     置き換えます。同時に最大3リクエストで、画面中央に近い順に取ります。取得は
     `/gallery?slot_from=<枠キー>&slot_to=<枠キー>&partial=1`（現在のURLの絞り込みをそのまま引き継ぐ。
-    [api.md](api-generation-search.md#gallery-slot-range)）で、スクロール・リサイズ・反映のたびに判定します。失敗した
-    枠は5秒後にもう一度試します
+    [api-generation-search.md](api-generation-search.md#gallery-slot-range)）で、スクロール・リサイズ・反映のたびに判定します。失敗した
+    枠は時間を置いてもう一度試します
 -   返ったカードの数が枠の枚数と違うとき（取得の間にデータが変わった場合）は、返ったぶんでその枠の
     スケルトンを置き換え、枠見出しの枚数とレールを直します。ここだけは小さな位置ずれが起こりえます。
     すでにその枠にある本物のカード（反映した新着など）は重複させません
@@ -179,7 +179,7 @@ barより下です。レールがあるページではブラウザのスクロ�
 
 対象は`ids`・Tag・Rating・Bookmarked only・公開済みのみ・基準のみ・モデル系統・フェーズのいずれも指定していない既定表示だけで
 （`view`・`bad`は絞り込みに数えません）、その条件下でだけクライアントはviewer WebSocket
-（`/api/v1/requests/ws`、[worker-protocol.md](worker-protocol-hub.md#段階-3-workerhub)）を開き
+（`/api/v1/requests/ws`、[worker-protocol-hub.md](worker-protocol-hub.md#段階-3-workerhub)）を開き
 （[Generation Detail](ui-generation-detail.md#generation-detail)のRequestsで説明したrequest live接続を共有します）、
 `generation`メッセージを受けます。
 
@@ -246,14 +246,14 @@ Compare の列・実験のマトリクスと Run・[絵柄チェック](ui-workb
     あるときの`元 <short_id>`バッジ（副文字、short_idは等幅）と、このGenerationを対象にした最新のredraw/deliver/repair/masked_redraw
     （と古いfinalize）request（JSONのフィールド名は`refinement_request`）の進捗ピル（後述）です。下の段（`.thumb-badges-bottom`）は、
     安全度の判定が none 以外のときの安全度バッジ、[Publication](domain-model-generation.md#publication)が1件以上あるときの送信アイコン付き
-    `公開済み`、pose の基準 render として pin されているときの`基準 <pose名>`（[domain-model.md](domain-model-preset.md#基準-render-の-pin)）を横に並べます。
+    `公開済み`、pose の基準 render として pin されているときの`基準 <pose名>`（[domain-model-preset.md](domain-model-preset.md#基準-render-の-pin)）を横に並べます。
     `元`バッジはクリックで元のshort_idをコピーし（遷移しない）、コピー後はshort_idと同じく0.9秒間`--good`色に変えて✓を出します。
     サムネイルのリンク内なので`<button>`ではなく`role="button"`・`tabindex="0"`の`<span>`で、Enter / Spaceでも動きます。
 -   右上: `✎`（`/work/{short_id}`、ワークベンチ）と、仕上げ元の無い（raw の）カードだけ`↻`（`/reroll/{short_id}`、[リロール](ui-workbench.md#リロール)）。
     操作の高さの正方形のアイコンボタンで、ポインタを載せたときとフォーカスがあるときに出し、ホバーの無い端末では常に出します。
 
-下の行は、bad / neutral / good を1つにつないだ評価（選ばれた項目だけその評価の色で塗り、文字は暗くする）と、
-操作の高さの正方形のbookmarkボタン（線のしおりの図形で、済みは塗り）です。`card-row`の高さは固定（`--card-row-h`）で、
+下の行は、bad / neutral / good を1つにつないだ評価（選ばれた項目だけその評価の色で塗り、文字は暗くする）と
+操作の高さの正方形のbookmarkボタン（線のしおりの図形で、済みは塗り）です。`card-row`の高さは`--card-row-h`で固定し、
 バッジなどで変わりません。読み込み前のスケルトンと同じ外寸にするためです（[Gallery timeline](#gallery-timeline)）。
 
 Galleryの[選択モード](ui-compare.md#選択モード)の間は、サムネイルが遷移せずcompare setの入れ外しになり、下の行と`✎` / `↻`は場所を残して隠れます。

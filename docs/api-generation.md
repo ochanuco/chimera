@@ -39,7 +39,7 @@ null）なら、replay は original を R2 へ書き戻しません — purge �
 ```
 
 ingest 時点では常に `original.png` です。古い Generation には lossless WebP の
-`original.webp` を original に持つものがあり（[domain-model.md](domain-model-generation.md#original-の保持)）、
+`original.webp` を original に持つものがあり（[domain-model-generation.md](domain-model-generation.md#original-の保持)）、
 `r2_object_key` の拡張子が `.webp` になります。
 
 ## Generation Assets
@@ -190,7 +190,7 @@ redraw / deliver（と古い repair / masked_redraw）前のGeneration `{ "id", 
 新しい順）、`pose_reference`（このGenerationが現行の pose 基準 render として pin
 されていれば `{ "recipe": "...", "pose": "..." }`、無ければ `null`。
 [Pose Reference Pin](api-labels.md#pose-reference-pin)参照）、`judgments`（この Generation が左右どちらかに出た
-PairwiseJudgment の一覧、新しい順、無ければ `[]`）を加えたフルの detail です。`judgments` の要素は
+PairwiseJudgment の新しい順の一覧。無ければ `[]`）を加えたフルの detail です。`judgments` の要素は
 `{ "id", "verdict", "winner": "this" | "other" | "tie", "other_generation": { "id", "short_id", "rating" },
 "this_was_baseline", "seed", "judged_at", "experiment" }` で、`winner` はこの Generation から見た結果、
 `experiment` は Experiment の short_id（Experiment が期限切れで消えていれば `null`）です。ロジックは
@@ -211,11 +211,11 @@ pose を持たなければ（graph-mode、redraw / deliver / repair の Request�
 Generation で `{ "reason": ..., "message": ... }` になり、それ以外は `null` です。所属 Request の
 `parameters.kind` から決めます。
 
-  reason            Request の parameters
-  ----------------- ---------------------------------------------
-  repair            `kind: "repair"`
-  masked_redraw     `kind: "masked_redraw"`
-  finalize_repair   `kind: "hires-chain"` かつ `repair` を持つ（古い finalize の出力）
+| reason | Request の parameters |
+|---|---|
+| repair | `kind: "repair"` |
+| masked_redraw | `kind: "masked_redraw"` |
+| finalize_repair | `kind: "hires-chain"` かつ `repair` を持つ（古い finalize の出力） |
 
 どれもマスク領域用に顔・髪・フードのタグを落とした prompt で描いているので、全身の generate
 に流すとキャラクターの目や髪の指定が消えます。この Generation から作り直すときは

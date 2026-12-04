@@ -77,7 +77,7 @@ negative`の行、値がnullなら行ごと省略）。baseline以外のRunは�
 表示します。
 
 各Runで最も重要なのは「前回から何を変えたか」です。`overrides.patches`
-（chagamaのpatch語彙、[domain-model.md](domain-model-experiment.md#experimentrun)参照）は
+（chagamaのpatch語彙、[domain-model-experiment.md](domain-model-experiment.md#experimentrun)参照）は
 それ自体がbase recipeへの差分なので、leaf diffではなくRunのpatch一覧をそのまま出し、
 `parent_run_id`（未指定なら直前の`run_index`）のRunが基準です。基準Runと同一のpatch
 （JSON同値）はそのまま、基準Runになくこの Run で加わった patch は
@@ -120,7 +120,7 @@ unrated、結果Requestの無いRunも0件で表示）が並びます。
 
 `/experiments/{id}/ab?baseline=<run_id>&arm=<run_id>` は、baseline runとarm
 runのGenerationを人間が盲検で1対1に対比較する画面です
-（[domain-model.md](domain-model-experiment.md#pairwisejudgment)のPairwiseJudgment参照）。
+（[domain-model-experiment.md](domain-model-experiment.md#pairwisejudgment)のPairwiseJudgment参照）。
 
 対象は両Runの結果Requestに共通するseedのみです（同じseedのGenerationが両方に存在する組）。
 multi-output jobで同一seedに複数枚あるときは、Request内で最初に作られた1枚だけを対象にします。
@@ -133,7 +133,7 @@ multi-output jobで同一seedに複数枚あるときは、Request内で最初�
 投票は3つのボタン（A / 同等 / B）またはキーボードショートカット（`1` /
 `←` = A、`2` / `→` = B、`0` / `t` = 同等）で行います。投票すると即座に次のペアへは進まず、
 判定結果の reveal（PairwiseJudgment作成レスポンスの `reveal`、
-[api.md](api-experiment.md#pairwisejudgment)参照）を1行で表示します：
+[api-experiment.md](api-experiment.md#pairwisejudgment)参照）を1行で表示します：
 `A = #<left.run_index> (<left.role>) · B = #<right.run_index> (<right.role>)`
 に続けて、`render_diff` の各エントリを並べます。`delta`
 を持つエントリ（`positive` / `negative`）は ` · <column>: <delta>`、

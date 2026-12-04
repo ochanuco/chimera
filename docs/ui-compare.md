@@ -55,7 +55,7 @@ defects / 配列形式のattributesは項目単位で同じ3段階の扱いを�
 を説明する凡例を表示します。
 
 `created` 行の直後・`summary` 行の直前には、各GenerationのComfyJobから抽出した
-render_facts（[domain-model.md](domain-model-request.md#comfyjob)参照）を `render.checkpoint` /
+render_facts（[domain-model-request.md](domain-model-request.md#comfyjob)参照）を `render.checkpoint` /
 `render.sampler` / `render.steps` / `render.cfg` / `render.denoise` / `render.canvas` /
 `render.lora` / `render.controlnet` の行として並べます。値の表現はsemantic行と同じ
 コンセンサス方式のトークンハイライトを使い、行内の値が全カラムで一致しない場合は

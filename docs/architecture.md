@@ -101,18 +101,18 @@ Promotion として提案し、実際のコード変更は別途 chagama
 -   複数 Generation の比較と Claude へ渡す参照情報の作成を支援する。
 -   Experiment 一覧・詳細を閲覧する。
 -   semantic 判断を伴わない再実行（redraw / deliver）を requests 行として積む。
--   リロール（[ui.md](ui-workbench.md#リロール)）: 元絵の generate payload を seed だけ変えて 4 枚振り直す
+-   リロール（[ui-workbench.md](ui-workbench.md#リロール)）: 元絵の generate payload を seed だけ変えて 4 枚振り直す
     `kind = generate` を requests 行として積む。recipe も prompt も触らない。
--   絵柄チェック（[ui.md](ui-workbench.md#絵柄チェック)）: 全ポーズの pin のドリフトを一覧し、pin を今のカタログ既定で
+-   絵柄チェック（[ui-workbench.md](ui-workbench.md#絵柄チェック)）: 全ポーズの pin のドリフトを一覧し、pin を今のカタログ既定で
     もう一度描く plain render を requests 行として積む。結果を good にして pin を差し替えることもできる。GUI は prompt を書かない。
     `/check?sweep=` は MCP `sweep_patch` が積んだ pose ごとの Run の結果を pin の隣に出すだけで、GUI は patches を書かない。
--   参考画像（[ui.md](ui-pages.md#参考画像references)）: 画像を渡して解析の `kind = reference` を、解析結果の候補から選んだタグと seed で
+-   参考画像（[ui-pages.md](ui-pages.md#参考画像references)）: 画像を渡して解析の `kind = reference` を、解析結果の候補から選んだタグと seed で
     `kind = reference_render` を requests 行として積む。GUI は prompt を書かず、選べるのは worker が抽出した候補だけ。generate を組むのは worker。
 
 chimera は ComfyUI へ到達しません。GUI が積んでよいのは semantic
 判断を伴わない再実行（redraw / deliver / saturation / stage / trail / lighting / dof）と、リロール、pin の再描画（絵柄チェック）、参考画像の
-reference / reference_render だけで、GUI が
-触るのは自分の D1 の requests 行と、写真ページ（[ui.md](ui-pages.md#写真photos)）とワークベンチの背景フェーズがアップロードする写真（`kind = import`
+reference / reference_render だけです。GUI が
+触るのは自分の D1 の requests 行と、写真ページ（[ui-pages.md](ui-pages.md#写真photos)）とワークベンチの背景フェーズがアップロードする写真（`kind = import`
 の Request・Job・Generation と R2 の original）と、参考画像ページがアップロードする参考画像（R2 の `references/{request_id}`）のみです。
 
 ## Storage

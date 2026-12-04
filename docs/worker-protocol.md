@@ -32,11 +32,11 @@ worker（Windows GPU 機、LAN）
   └── ComfyUI localhost                    worker からしか到達できない
 ```
 
-  主体      持つもの                                                                     持たないもの
-  --------- ---------------------------------------------------------------------------- ---------------------------------------------
-  brain     生成意図の解釈、request.json、rating / semantic の読み書き                   ComfyUI への経路
-  chimera   requests 行と派生 preset の正本、claim / 状態遷移、GUI、MCP                  生成の判断、graph の解釈、prompt 本文の解釈
-  worker    recipe の checkout、preset の解決と lint、graph 構築、ComfyUI 実行、ingest   Experiment の意味論、evaluation
+| 主体 | 持つもの | 持たないもの |
+|---|---|---|
+| brain | 生成意図の解釈、request.json、rating / semantic の読み書き | ComfyUI への経路 |
+| chimera | requests 行と派生 preset の正本、claim / 状態遷移、GUI、MCP | 生成の判断、graph の解釈、prompt 本文の解釈 |
+| worker | recipe の checkout、preset の解決と lint、graph 構築、ComfyUI 実行、ingest | Experiment の意味論、evaluation |
 
 Mac から ComfyUI への経路は LAN でも持ちません。「直 POST 禁止」は構造で担保されます。
 
@@ -111,26 +111,26 @@ attempt の扱いは途絶と同じ規則です。
 
 - Generation Detail には積む form が無く、最新 request の status（queued / running / done / failed）と、done なら出力 Generation へのリンクを出す。
   request は [ワークベンチ](ui-workbench.md#workbench)（`POST /api/v1/requests`、`kind = redraw` / `deliver` / `saturation` / `stage` / `trail` / `lighting` / `dof`、`created_by = gui`）から積む。
-- 参考画像 (`/references`, [ui.md](ui-pages.md#参考画像references)): 画像を [Create Reference](worker-protocol-api.md#create-reference) に送って `kind = reference`
+- 参考画像 (`/references`, [ui-pages.md](ui-pages.md#参考画像references)): 画像を [Create Reference](worker-protocol-api.md#create-reference) に送って `kind = reference`
   を積み（`created_by = gui`）、解析の done の candidates から選んだタグと seed を [Create Reference Render](worker-protocol-api.md#create-reference-render)
   に送って `kind = reference_render` を積む（`created_by = gui`）。GUI は prompt を書かず、選べるのは worker が抽出した候補だけ。
 - redraw / deliver は Generation 単位でしか積めない（複数 Generation をまとめて積む画面は無い）。
 - 進捗の step 表示は段階 3。
-- 絵柄チェック (`/check`, [ui.md](ui-workbench.md#絵柄チェック)): 全ポーズ（カタログの pose と Preset だけの pose、`src/lib/style-check.ts`
-  の `listStyleCheckPoseNames`）の pin を、今のカタログ既定でもう一度描く。`POST
-  /api/v1/style-check/{recipe}` が pin を持つ pose ごと（body の `pose` で 1 つに絞れる）に `buildPlainRenderRequest`（MCP
+- 絵柄チェック (`/check`, [ui-workbench.md](ui-workbench.md#絵柄チェック)): 全ポーズ（カタログの pose と Preset だけの pose、`src/lib/style-check.ts`
+  の `listStyleCheckPoseNames`）の pin を、今のカタログ既定でもう一度描く。
+  `POST /api/v1/style-check/{recipe}` が pin を持つ pose ごと（body の `pose` で 1 つに絞れる）に `buildPlainRenderRequest`（MCP
   `plain_render` と同じ組み立て — pin の seed・recipe 既定のまま patches なし）で
   `kind = generate` を積む（`created_by = gui`）。GUI は prompt を一切書かない。pin が無い
   pose は skip され、応答にその旨が残る。idempotency key は描画内容のハッシュ
   `style-check:<recipe>:<pose>:<sha256>`（git commit は含めない）なので、描画内容が同じ間の
   連打は積み直さず既存行を返す。既定 recipe_ref のカタログ PUT 後にも同じ処理が自動で走る。
 
-- リロール (`/reroll/{short_id}`, [ui.md](ui-workbench.md#リロール)): 元絵（raw Generation）の generate payload から
+- リロール (`/reroll/{short_id}`, [ui-workbench.md](ui-workbench.md#リロール)): 元絵（raw Generation）の generate payload から
   `request.seeds` と `experiment` を外し、`request.count = 4` にして `kind = generate` を積む（`created_by = gui`、
   `recipe_ref` は元の Request と同じ）。recipe・parameters・patches・presets・references・semantic は元のまま
-  なので、worker から見れば seed だけ違う通常の generate である。`requests.reroll_of_generation_id` に元絵の id を
-  持ち、元絵 1 枚につき回ごとに 1 件。idempotency key は `reroll:<元絵の id>:<回番号>` で、`POST
-  /api/v1/generations/{id}/reroll`（[api.md](api-generation-search.md#reroll)）は直近の回が queued / running の間は既存行を返すので連打しても積み直さない。
+  なので、worker から見れば seed だけが違う通常の generate と変わらない。`requests.reroll_of_generation_id` に元絵の id を
+  持ち、元絵 1 枚につき回ごとに 1 件。idempotency key は `reroll:<元絵の id>:<回番号>` で、
+  `POST /api/v1/generations/{id}/reroll`（[api-generation-search.md](api-generation-search.md#reroll)）は直近の回が queued / running の間は既存行を返すので連打しても積み直さない。
 
 GUI が積んでよい操作の範囲は [architecture.md](architecture.md#web-gui) の Web GUI
 Responsibilities を参照してください。Compare が比較表示のみである点は変わりません。

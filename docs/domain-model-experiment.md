@@ -271,7 +271,7 @@ created_at
 ## PairwiseJudgment
 
 同じ seed の baseline run / arm run の生成結果を人間が盲検で対比較した記録です。Web GUI の
-A/B Judge View（[ui.md](ui-experiment.md#ab-judge-view)参照）でのみ作られます。
+A/B Judge View（[ui-experiment.md](ui-experiment.md#ab-judge-view)参照）でのみ作られます。
 
 主な属性:
 

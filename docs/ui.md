@@ -60,7 +60,7 @@ Escapeで閉じます（キュー状態pill・[絞り込みパネル](ui-gallery
 ナビ右端（`margin-left: auto`）に、キュー（[requests](api-request.md#request)）の状態を示す
 pillを置きます。`GET /api/v1/requests/summary`で初期表示し、以後はGalleryのnew
 arrivalsと同じ共有 viewer WebSocket（`/api/v1/requests/ws`）の`status` /
-`snapshot`メッセージを合図に再取得します（デバウンス500ms）。ページ非表示から復帰した
+`snapshot`メッセージを合図に再取得します。ページ非表示から復帰した
 とき、およびpillを開いたときにも再取得します。
 
 pillはdotとテキストで状態を表します。
@@ -74,13 +74,13 @@ pillはdotとテキストで状態を表します。
 pillは`<details><summary>`で開閉し、開くと`More`と同じ見た目のパネルが現れます。パネルは
 1行 = 1グループで、redraw/deliver/repair/masked_redraw（と古いfinalize）は仕上げ元Generationが属するRequest単位、
 run_idを持つgenerateはExperiment単位、run_idの無いgenerateはrequest単位にまとめます
-（集計規則は[api.md](api-request.md#summary)）。各行はサムネイル・Request（仕上げ元のRequest）または
+（集計規則は[api-request.md](api-request.md#summary)）。各行はサムネイル・Request（仕上げ元のRequest）または
 Experimentのshort_id・kind別件数・状態別件数を表示し、遷移先（仕上げ元Requestの最初の
 Generation `/g/{short_id}` またはExperiment詳細 `/experiments/{short_id}`）があればリンク、
 無ければリンクなしの行です。パネルは表示・
 遷移専用で、redraw/deliverのような再実行やcancelledなどの操作は一切持ちません。パネル
 末尾に接続中のworkerを1台1行（`worker r44-4608692 · 20:22 から`。ビルドはversion、無ければcommitの先頭7文字、
-どちらも無ければ`版不明`、時刻は接続時刻のローカルHH:MM）と、chimera自身のビルド（`chimera <tagまたはversion idの先頭8文字>`）を出します。
+どちらも無ければ`版不明`。時刻は接続時刻のローカルの`HH:MM`）と、chimera自身のビルド（`chimera <tag か version id の先頭8文字>`）を出します。
 worker未接続のときは`worker 未接続`です。グループが無ければ
 「キューは空です」と表示します。
 

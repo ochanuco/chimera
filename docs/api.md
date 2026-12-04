@@ -79,8 +79,7 @@ APIへ解決可能な設計とします。
 
 -   ComfyJob create
 -   Generation ingest
--   Request create（同じキーで `kind` / payload が異なれば409。
-    [worker-protocol-resume.md](worker-protocol-resume.md)「idempotency と再実行の再開」参照）
+-   Request create（同じキーで `kind` / payload が異なれば409。[worker-protocol-resume.md](worker-protocol-resume.md)「idempotency と再実行の再開」参照）
 
 ネットワークエラー後の再送で重複レコードを作らないこと。
 
