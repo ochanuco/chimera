@@ -96,7 +96,7 @@ const HOT_TAG_THRESHOLD = 0.5;
 
 const RISK_ORDER: TagXRisk[] = ['exposure', 'certain', 'suspect', 'safe'];
 
-/** 区分の色を残すのは見落とすと困る 2 つだけ。全年齢と少し際どいは無彩色 (docs/ui.md「色」)。 */
+/** 区分の色を残すのは見落とすと困る 2 つだけ。全年齢と少し際どいは無彩色 (docs/ui-components.md「色」)。 */
 const BAR_COLOR_VARS: Record<keyof SafetyRatingView, string> = {
   general: '--text-dim',
   sensitive: '--text-dim',

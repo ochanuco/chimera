@@ -28,7 +28,7 @@ export function PublishIcon() {
   );
 }
 
-/** Generation Detail の見出しと値の表の `公開` 行 (docs/ui.md「Generation Detail」)。記録の欄を先に、記録済みを後に置く。
+/** Generation Detail の見出しと値の表の `公開` 行 (docs/ui-generation-detail.md「Generation Detail」)。記録の欄を先に、記録済みを後に置く。
  * JS側の書き換え (initPublicationAdd 等, src/ui/static.ts) はこの markup と同じ形を組み立てる。 */
 export function PublicationSection({
   generationId,

@@ -1,4 +1,4 @@
-// Preset のクエリ。読み取り・catalog からの取り込みに加え、版の pin (docs/worker-protocol.md「preset の pin」)
+// Preset のクエリ。読み取り・catalog からの取り込みに加え、版の pin (docs/worker-protocol-payload.md「preset の pin」)
 // もここに置く。promote は resolveDerivationSource (lib/requests.ts) を要るため、循環 import を避けて lib/promote.ts に分けている。
 
 import { getGenerationByIdOrShortId, nowIso } from './db';
@@ -59,7 +59,7 @@ export interface PresetImportResult {
 /**
  * Idempotent: a name already present is skipped unless its latest active version roots on a different recipe pose,
  * in which case a new version rooted on the pose of its own name is appended; repeated calls converge rather than
- * accumulating rows (docs/worker-protocol.md「preset の移行」段階 A).
+ * accumulating rows (docs/worker-protocol-payload.md「preset の移行」段階 A).
  */
 export async function importFromCatalog(db: D1Database, recipeRef: string): Promise<PresetImportResult> {
   const found = await getCatalog(db, recipeRef);
@@ -83,7 +83,7 @@ export async function importFromCatalog(db: D1Database, recipeRef: string): Prom
   );
 
   // costume / expression は import しない。catalog がそれらに publish するのは名前の配列だけで、
-  // 行にしても何も足さない (docs/domain-model.md「Preset」body の形)。
+  // 行にしても何も足さない (docs/domain-model-preset.md「Preset」body の形)。
   const kind: PresetKind = 'pose';
   for (const recipe of found.doc.recipes) {
     const r = recipe as Record<string, unknown>;
@@ -179,7 +179,7 @@ function isJsonObject(value: unknown): value is JsonObject {
 
 /**
  * Pins in `generation.presets` bypass resolution from `parameters` but must still agree per kind
- * (worker decides by fiat, not chimera — docs/worker-protocol.md「preset の pin」). Returns null when
+ * (worker decides by fiat, not chimera — docs/worker-protocol-payload.md「preset の pin」). Returns null when
  * `generation.presets` is absent/not an array. A malformed entry throws rather than being skipped,
  * since dropping it would silently re-resolve that kind to the latest active version instead of the
  * one the caller named.
@@ -223,7 +223,7 @@ function assertPinsMatchParameters(generation: JsonObject): void {
 
 /**
  * Pure transform: resolves `generation.parameters.{pose,costume,expression}` to pinned entries under
- * `generation.presets` (docs/worker-protocol.md「preset の pin」). Returns `payload` unchanged by reference
+ * `generation.presets` (docs/worker-protocol-payload.md「preset の pin」). Returns `payload` unchanged by reference
  * when there's nothing to pin, so callers hashing the result don't see spurious differences.
  */
 export async function pinPresets(db: D1Database, payload: JsonObject): Promise<JsonObject> {
@@ -247,7 +247,7 @@ export async function pinPresets(db: D1Database, payload: JsonObject): Promise<J
     if (typeof name !== 'string' || name === '') continue;
     // reference_render の generate が描く yukari_persona は worker 内部の基本キャラクターで、Preset の行もカタログの pose も持たない。
     if (kind === 'pose' && name === REFERENCE_RENDER_POSE) continue;
-    // import が作るのは pose だけ（docs/domain-model.md「Preset」）。行が一つも無い kind は worker 側の
+    // import が作るのは pose だけ（docs/domain-model-preset.md「Preset」）。行が一つも無い kind は worker 側の
     // 上書きに任せて素通しにし、行のある kind で名前が無いときだけ 400 にする。
     if (!(await recipeHasPresetsOfKind(db, recipe, kind))) continue;
     const row = await getPresetRow(db, recipe, kind, name);
@@ -364,7 +364,7 @@ export interface ResolvedPreset {
 
 /**
  * Follows body_json.base up to the root ({ recipe_pose }) row, flattening every promote hop's
- * patches oldest-first — the shape the worker's graph compiler needs (docs/domain-model.md「Preset」
+ * patches oldest-first — the shape the worker's graph compiler needs (docs/domain-model-preset.md「Preset」
  * body の形). Depth is capped as a guard against a corrupted or cyclic base reference.
  */
 export async function resolvePreset(db: D1Database, row: PresetRow): Promise<ResolvedPreset> {
@@ -425,7 +425,7 @@ export function extractPins(payload: unknown): { kind: string; name: string; ver
 }
 
 /**
- * deliver payload の `profile` を `options` に展開する (docs/worker-protocol.md「deliver profile」)。
+ * deliver payload の `profile` を `options` に展開する (docs/worker-protocol-payload.md「deliver profile」)。
  * 明示された `options` の同名キーが profile の値に勝つ。未知の profile / generation は notFound を投げるので、
  * queued 行を作らせないよう createRequest より前に呼ぶこと。
  */

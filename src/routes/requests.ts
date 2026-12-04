@@ -50,7 +50,7 @@ requests.get('/', async (c) => {
   const query = c.req.query();
   const { limit, offset } = parsePagination(query);
 
-  // ?pending=true は status=queued の別名 (worker-protocol.md「List Requests」)。
+  // ?pending=true は status=queued の別名 (worker-protocol-api.md「List Requests」)。
   let status: RequestStatus | undefined;
   if (query.pending === 'true') {
     status = 'queued';

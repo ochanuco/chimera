@@ -1,4 +1,4 @@
--- 生成時間の計測。時刻は worker 機の epoch ミリ秒 (docs/worker-protocol.md「Timings」)。
+-- 生成時間の計測。時刻は worker 機の epoch ミリ秒 (docs/worker-protocol-api.md「Timings」)。
 -- (request_id, attempt, version) の 1 行が 1 回の試行で、PUT /requests/{id}/timings が子行ごと置き換える。
 CREATE TABLE request_attempt_timings (
   id TEXT PRIMARY KEY,

@@ -132,7 +132,7 @@ export function resolutionStatements(
   ];
 }
 
-// worker-protocol.md「再送レスポンスに含めるもの」: jobs[] は seed/status/comfy_prompt_id + ingest 済み generations。
+// worker-protocol-resume.md「再送レスポンスに含めるもの」: jobs[] は seed/status/comfy_prompt_id + ingest 済み generations。
 // graph は含めない (recipe と seed から再構築できる)。
 export async function buildRequestJobs(db: D1Database, requestId: string) {
   const [jobsResult, generationsResult] = await Promise.all([

@@ -552,7 +552,7 @@ describe('Web GUI pages', () => {
     expect(html).toContain(badGen.short_id);
   });
 
-  it('GET /gallery grid carries data-gallery-live/data-gallery-view, disabled by a panel filter (docs/ui.md「Gallery」live insertion)', async () => {
+  it('GET /gallery grid carries data-gallery-live/data-gallery-view, disabled by a panel filter (docs/ui-gallery.md「Gallery」live insertion)', async () => {
     const { generation } = await createGeneration();
 
     const plain = await req('/gallery?limit=200');

@@ -1,6 +1,6 @@
 import type { RequestKind } from '../types';
 
-/** Gallery の「フェーズ」絞り込み値と、それが指す request.kind (docs/ui.md「Gallery」)。 */
+/** Gallery の「フェーズ」絞り込み値と、それが指す request.kind (docs/ui-gallery.md「Gallery」)。 */
 export const PHASE_KINDS = {
   generate: ['generate', 'finalize'],
   import: ['import'],

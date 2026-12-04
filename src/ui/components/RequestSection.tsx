@@ -7,7 +7,7 @@ export interface RequestStatusLine {
   created_at?: string;
   resultShortId?: string | null;
   error?: string | null;
-  /** worker が done の `result` に書く解決済みの値 (docs/worker-protocol.md「deliver profile」)。opaque — chimera は表示するだけ。 */
+  /** worker が done の `result` に書く解決済みの値 (docs/worker-protocol-payload.md「deliver profile」)。opaque — chimera は表示するだけ。 */
   resolvedOptions?: Record<string, unknown> | null;
 }
 

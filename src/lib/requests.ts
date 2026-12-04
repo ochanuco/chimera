@@ -127,7 +127,7 @@ export interface BuildDerivedRequestPayloadInput {
   parentParameters: JsonObject;
   /** Parent Request's `patches_json` (the request's own patch layer; the pinned preset's patches are not included), or `[]` if absent. */
   parentPatches: unknown[];
-  /** Parent Request's `preset_versions_json` pins, or `[]` if absent (docs/worker-protocol.md「preset の pin」). */
+  /** Parent Request's `preset_versions_json` pins, or `[]` if absent (docs/worker-protocol-payload.md「preset の pin」). */
   parentPresets: { kind: string; name: string; version: number }[];
   /** Whether the parent recipe has any Preset row at all (`recipeHasPresets` in ./presets) — a recipe with none has no preset body that can drift, so replaying its patches without a pin stays safe. */
   parentRecipeHasPresets: boolean;
@@ -153,7 +153,7 @@ export function buildDerivedRequestPayload(input: BuildDerivedRequestPayloadInpu
     throw conflict('parent request has no recipe; a graph-mode request cannot be derived');
   }
   // patches は書かれた時点の preset 本文への差分。pin が無いと worker が現行版を解決し、差分の宛先がずれて
-  // text op が needle 不在で落ちる (docs/worker-protocol.md「preset の pin」)。参考画像の pose は worker 内の層だけで
+  // text op が needle 不在で落ちる (docs/worker-protocol-payload.md「preset の pin」)。参考画像の pose は worker 内の層だけで
   // preset 行を持たず、pin が無いのが正しい状態なので対象外。
   const parentIsReferencePose = input.parentParameters.pose === REFERENCE_RENDER_POSE;
   if (!input.replacePatches && input.parentPatches.length > 0 && input.parentPresets.length === 0 && input.parentRecipeHasPresets && !parentIsReferencePose) {
@@ -170,7 +170,7 @@ export function buildDerivedRequestPayload(input: BuildDerivedRequestPayloadInpu
 
   // A pin carries forward only for a kind the caller didn't override. The parent Request's `parameters_json` holds the
   // worker-resolved `recipe_pose`, not the preset name, so the carried pin's `name` overwrites
-  // `mergedParameters[kind]` to keep the two in sync (docs/worker-protocol.md「preset の pin」).
+  // `mergedParameters[kind]` to keep the two in sync (docs/worker-protocol-payload.md「preset の pin」).
   const overriddenKinds = new Set(Object.keys(input.parameters ?? {}));
   const carriedPresets = input.parentPresets.filter((pin) => !overriddenKinds.has(pin.kind));
   for (const pin of carriedPresets) mergedParameters[pin.kind] = pin.name;
@@ -294,10 +294,10 @@ export async function createRequest(
   if (input.kind === 'repair' || input.kind === 'masked_redraw') throw badRequest(PARTIAL_FIX_CREATION_MESSAGE);
   if (input.kind === 'import') return createImportRequest(db, input, options);
   if (input.payload === undefined) throw badRequest('payload is required');
-  // generate の preset pin (worker-protocol.md「preset の pin」)、
-  // deliver profile の展開 (worker-protocol.md「deliver profile」) は payload をハッシュする前にここで行う
+  // generate の preset pin (worker-protocol-payload.md「preset の pin」)、
+  // deliver profile の展開 (worker-protocol-payload.md「deliver profile」) は payload をハッシュする前にここで行う
   // — 内部呼び出しや idempotency 再送もこの正規化を通す。
-  // backdrop "random" / frame "default" の置き換え (worker-protocol.md「柄のランダム」「既定の枠」) も同じく、profile の展開の後に行う。
+  // backdrop "random" / frame "default" の置き換え (worker-protocol-payload-finish.md「柄のランダム」「既定の枠」) も同じく、profile の展開の後に行う。
   const recipeRef = input.recipe_ref ?? options.defaultRecipeRef ?? 'production';
   const profiled =
     input.kind === 'generate'
@@ -561,7 +561,7 @@ export async function claimRequest(
   // 1) stale な running 行を回収する。claim の直前にだけ走査するので cron は要らない。
   const requeued = await requeueStaleRunning(db, nowIso());
 
-  // 2) queued の最古の1件を1文で running にする。複数 worker が同時に呼んでも同じ行を2度渡さない (worker-protocol.md「Claim」)。
+  // 2) queued の最古の1件を1文で running にする。複数 worker が同時に呼んでも同じ行を2度渡さない (worker-protocol-api.md「Claim」)。
   const kindsList = kinds && kinds.length > 0 ? kinds : (['generate', 'redraw', 'repair', 'masked_redraw', 'deliver', 'dof', 'lens', 'photo', 'stage', 'trail', 'lighting', 'saturation', 'reference', 'reference_render'] as RequestKind[]);
   const placeholders = kindsList.map(() => '?').join(', ');
   const claimedAt = nowIso();
@@ -597,7 +597,7 @@ export async function updateRequest(db: D1Database, row: RequestRow, body: Updat
   const now = nowIso();
 
   if (body.status === 'cancelled') {
-    // queued 以外からの cancelled は409 (worker-protocol.md「Update Request」)。
+    // queued 以外からの cancelled は409 (worker-protocol-api.md「Update Request」)。
     if (row.status !== 'queued') throw conflict('cancelled is only allowed from a queued request');
     await db
       .prepare('UPDATE requests SET status = ?, finished_at = ?, updated_at = ? WHERE id = ?')

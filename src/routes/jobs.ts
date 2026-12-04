@@ -191,7 +191,7 @@ jobs.post('/:jobId/generations', async (c) => {
     await db.prepare('UPDATE comfy_jobs SET status = ?, updated_at = ? WHERE id = ?').bind('ingested', now, job.id).run();
   }
 
-  // Gallery live insertion (docs/ui.md「Gallery」) only fires for the new row, not an
+  // Gallery live insertion (docs/ui-gallery.md「Gallery」) only fires for the new row, not an
   // idempotent resend, which every viewer's grid already has.
   const insertedRow = await db
     .prepare('SELECT refines_generation_id FROM generations WHERE id = ?')

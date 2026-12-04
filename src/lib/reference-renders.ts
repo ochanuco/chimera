@@ -1,4 +1,4 @@
-// reference_render の作成: 元の reference の解析結果（result の candidates）に照らして、選ばれたタグを検査する (docs/worker-protocol.md「reference_render」)。
+// reference_render の作成: 元の reference の解析結果（result の candidates）に照らして、選ばれたタグを検査する (docs/worker-protocol-payload-reference.md「reference_render」)。
 
 import { ApiError, badRequest, notFound } from './errors';
 import type { RequestRow } from '../types';

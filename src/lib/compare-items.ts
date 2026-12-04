@@ -36,7 +36,7 @@ function parseCompareSemantic(row: GenerationRow): CompareSemantic | null {
   }
 }
 
-/** rows と同じ順の CompareItem。カード用の項目は Gallery/Bookmarks と同じ queryGenerations から取る (docs/ui.md「Compare」)。 */
+/** rows と同じ順の CompareItem。カード用の項目は Gallery/Bookmarks と同じ queryGenerations から取る (docs/ui-compare.md「Compare」)。 */
 export async function buildCompareItems(db: D1Database, rows: GenerationRow[], origin: string): Promise<CompareItem[]> {
   if (rows.length === 0) return [];
 

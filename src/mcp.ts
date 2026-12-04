@@ -1462,7 +1462,7 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
       outputSchema: mcpOutputs.promote_to_pose,
       description:
         'Non-destructive: only appends one new Preset version. Never deletes, overwrites, publishes or sends anything. Idempotent by idempotency_key. ' +
-        'Turn a rating=good Generation into a new Preset version (docs/worker-protocol.md「preset の移行」段階 B). ' +
+        'Turn a rating=good Generation into a new Preset version (docs/worker-protocol-payload.md「preset の移行」段階 B). ' +
         'Never rewrites an existing version — always appends the next version of (recipe, kind, name); pass an ' +
         'existing name for a new version of it, or a new name to start it at version 1. base is the preset version ' +
         'the originating generate request pinned (generation.presets); if that request predates pinning and carries ' +
@@ -1560,7 +1560,7 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
       description:
         'Non-destructive: only appends one new Preset version. Never deletes, overwrites, publishes or sends anything. Idempotent by idempotency_key. ' +
         'Turn a rating=good deliver-kind Generation into a new kind="deliver" Preset version (a reusable profile of ' +
-        'deliver options, docs/worker-protocol.md「deliver profile」). generation_id must be a Generation produced by a ' +
+        'deliver options, docs/worker-protocol-payload.md「deliver profile」). generation_id must be a Generation produced by a ' +
         'deliver request (any of its output Generations) — found via the deliver request whose result includes this ' +
         'Generation. 409s when rating is not good or when generation_id was not produced by a deliver request. The new ' +
         'version\'s body is that request\'s queued options verbatim (dial words preserved). Never rewrites an existing ' +

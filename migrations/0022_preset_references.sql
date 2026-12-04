@@ -1,4 +1,4 @@
--- pose の「基準 render」の pin (docs/domain-model.md「Preset」基準 render の pin)。
+-- pose の「基準 render」の pin (docs/domain-model-preset.md「Preset」基準 render の pin)。
 -- Preset (0016) は版 (recipe, kind, name, version) ごとの本文を持つが、この行が指すのは
 -- 名前そのもの — バージョンは patches の積み重ねを表し、pin はその pose がどう見えるべきかの
 -- 基準となる render を表すので、両者は別の軸。
@@ -8,7 +8,7 @@
 -- seed はその raw Generation を作った comfy_job の seed。
 --
 -- 行は物理削除しない。再設定は現行行を superseded_at で閉じてから新しい行を挿む
--- (履歴を残す — docs/domain-model.md「Preset」不変条件と同じ考え方)。
+-- (履歴を残す — docs/domain-model-preset.md「Preset」不変条件と同じ考え方)。
 CREATE TABLE preset_references (
   id TEXT PRIMARY KEY,
   recipe TEXT NOT NULL,

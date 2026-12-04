@@ -244,7 +244,7 @@ export interface GenerationRefinementRequestBadge {
 
 /**
  * 各Generationを対象にした最新のrequest (redraw/deliver/repair/masked_redraw、古いfinalizeも) を1クエリで集める。
- * request.payload.generation_id はUUIDでもshort_idでもよい (worker-protocol.md「payload」) ので両方をIN句に渡し、
+ * request.payload.generation_id はUUIDでもshort_idでもよい (worker-protocol-payload.md「payload」) ので両方をIN句に渡し、
  * created_at DESCで取って各Generationにつき最初に見つかった行(=最新)だけを採用する。
  */
 export async function getLatestRefinementRequestsForGenerations(

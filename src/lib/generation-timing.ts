@@ -1,4 +1,4 @@
-// Generation Detail の「描画」行 (docs/ui.md「Generation Detail」)。公開 API の get_generation には載せない。
+// Generation Detail の「描画」行 (docs/ui-generation-detail.md「Generation Detail」)。公開 API の get_generation には載せない。
 // requests の時刻は ISO 文字列、prompt_timings の時刻は worker 機の epoch ミリ秒で、単位が違う。
 
 export interface GenerationTiming {

@@ -173,7 +173,7 @@ generations.post('/:id/publications', async (c) => {
   return c.json({ ...serializePublication(row), warning }, created ? 201 : 200);
 });
 
-// GUI の「基準にする」窓口 (docs/domain-model.md「基準 render の pin」)。MCP set_pose_reference と違い
+// GUI の「基準にする」窓口 (docs/domain-model-preset.md「基準 render の pin」)。MCP set_pose_reference と違い
 // 呼び出し側は recipe/pose を知らないため raw Request から推測する (lib/preset-references.ts)。created_by は 'gui' 固定。
 generations.post('/:id/pose-reference', async (c) => {
   const body = parseOrThrow(setPoseReferenceForGenerationSchema, await c.req.json());

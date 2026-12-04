@@ -11,7 +11,7 @@ import { REFERENCE_RENDER_POSE } from '../lib/request-rules';
 import { createReferenceRenderSchema } from '../schemas/request-payloads';
 import type { AppEnv } from '../types';
 
-/** 参考画像の解析（reference）と、その候補から描く reference_render の作成口 (docs/worker-protocol.md「reference」「reference_render」)。Generation は作らない。 */
+/** 参考画像の解析（reference）と、その候補から描く reference_render の作成口 (docs/worker-protocol-payload-reference.md「reference」「reference_render」)。Generation は作らない。 */
 export const references = new Hono<AppEnv>();
 
 const REFERENCE_RECIPE = 'yukari';
@@ -58,7 +58,7 @@ references.post('/', async (c) => {
   return c.json(serializeRequest(row), created ? 201 : 200);
 });
 
-/** 解析済みの reference から選んだタグで描く reference_render を積む (docs/worker-protocol.md「reference_render」)。 */
+/** 解析済みの reference から選んだタグで描く reference_render を積む (docs/worker-protocol-payload-reference.md「reference_render」)。 */
 references.post('/:id/renders', async (c) => {
   const body = parseOrThrow(createReferenceRenderSchema, await c.req.json());
   const db = c.env.DB;

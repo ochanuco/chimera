@@ -49,7 +49,7 @@ async function createRefinedGeneration(sourceGenerationId: string) {
   });
 }
 
-describe('GenerationCard: simplified card contents (docs/ui.md「Gallery」)', () => {
+describe('GenerationCard: simplified card contents (docs/ui-gallery.md「Gallery」)', () => {
   it('Gallery card has the click-to-copy short_id + rating + bookmark and omits tag form / compare checkbox / image meta', async () => {
     const { generation } = await createGeneration();
     const res = await req('/gallery?limit=200');
@@ -120,7 +120,7 @@ describe('GenerationCard: simplified card contents (docs/ui.md「Gallery」)', (
   });
 });
 
-describe('GET /g/:short_id?partial=card (docs/ui.md「Gallery」live insertion)', () => {
+describe('GET /g/:short_id?partial=card (docs/ui-gallery.md「Gallery」live insertion)', () => {
   it('returns the same card fragment the Gallery list renders', async () => {
     const { generation } = await createGeneration();
     const res = await req(`/g/${generation.short_id}?partial=card`);
@@ -156,7 +156,7 @@ describe('GET /g/:short_id?partial=card (docs/ui.md「Gallery」live insertion)'
   });
 });
 
-describe('GenerationCard 基準 pill (docs/domain-model.md「基準 render の pin」)', () => {
+describe('GenerationCard 基準 pill (docs/domain-model-preset.md「基準 render の pin」)', () => {
   function uniqueRecipe(): string {
     return `pose-ref-${crypto.randomUUID()}`;
   }
@@ -204,7 +204,7 @@ describe('GenerationCard 基準 pill (docs/domain-model.md「基準 render の p
   });
 });
 
-describe('GenerationCard request badge (docs/ui.md「Gallery」進捗ピル)', () => {
+describe('GenerationCard request badge (docs/ui-gallery.md「Gallery」進捗ピル)', () => {
   it('renders queued / running / done (→ result short_id) / failed as the request transitions', async () => {
     const { generation } = await createGeneration();
     const { generation: resultGen } = await createGeneration();

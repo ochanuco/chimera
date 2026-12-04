@@ -17,7 +17,7 @@ ComfyUI → chimera へ resolution / Job / Generation を報告・ingest → Dis
 ```
 
 ExperimentRun の作成時には chimera 自身が同じ形の request.json を組み立てて積みます
-（[worker-protocol.md](worker-protocol.md#experimentrun-由来の-generate)）。
+（[worker-protocol-resume.md](worker-protocol-resume.md#experimentrun-由来の-generate)）。
 
 語彙の正本は chagama の `validate_request`
 （`src/chagama/application/generate.py`）です。chimera が検証するのは封筒の形
@@ -61,44 +61,44 @@ preset の pin、Run の所属、`generation.patches` の文法（[patches](#pat
 }
 ```
 
-  キー               必須   内容
-  ------------------ ------ ------------------------------------------------------------
-  `schema_version`   必須   `1`
-  `request`          必須   人間の指示と枚数（[request](#request)）
-  `generation`       必須   何をどう描くか（[generation](#generation)）
-  `semantic`         必須   各 Generation に書き込む semantic（[semantic](#semantic)）
-  `references`       任意   生成材料にした過去 Generation（[references](#references)）
-  `refinement`       任意   受理して無視する（[refinement と story](#refinement-と-story)）
-  `story`            任意   受理して無視する（[refinement と story](#refinement-と-story)）
-  `experiment`       任意   ExperimentRun の実行（[experiment](#experiment)）
+| キー | 必須 | 内容 |
+|---|---|---|
+| `schema_version` | 必須 | `1` |
+| `request` | 必須 | 人間の指示と枚数（[request](#request)） |
+| `generation` | 必須 | 何をどう描くか（[generation](#generation)） |
+| `semantic` | 必須 | 各 Generation に書き込む semantic（[semantic](#semantic)） |
+| `references` | 任意 | 生成材料にした過去 Generation（[references](#references)） |
+| `refinement` | 任意 | 受理して無視する（[refinement と story](#refinement-と-story)） |
+| `story` | 任意 | 受理して無視する（[refinement と story](#refinement-と-story)） |
+| `experiment` | 任意 | ExperimentRun の実行（[experiment](#experiment)） |
 
 `references` / `refinement` / `story` / `experiment` は、キー省略と明示 `null` のどちらも
 「該当なし」として受理します。
 
 ## request
 
-  キー            型                 内容
-  --------------- ------------------ ---------------------------------------------------
-  `instruction`   string             人間の元指示。可能な限りそのまま保持する
-  `count`         integer >= 1       Job 数
-  `seeds`         integer[] / null   seed の明示（[Seeds](#seeds)）
+| キー | 型 | 内容 |
+|---|---|---|
+| `instruction` | string | 人間の元指示。可能な限りそのまま保持する |
+| `count` | integer >= 1 | Job 数 |
+| `seeds` | integer[] / null | seed の明示（[Seeds](#seeds)） |
 
 `instruction` は Request の `raw_instruction` になります。
 
 ## generation
 
-  キー                  型                 内容
-  --------------------- ------------------ ------------------------------------------------
-  `recipe`              string             recipe 名。graph モードでも必須
-  `parameters`          object             recipe の生成パラメータ。省略時は `{}`
-  `presets`             array / null       Preset の版の pin
-  `patches`             array / null       request 自身の差分
-  `prompt`              string             positive prompt の全文上書き
-  `negative_prompt`     string             negative prompt の全文上書き
-  `graph`               object / null      ComfyUI graph をそのまま渡す graph モード
-  `lint_waiver`         string / null      受領時 lint を飛ばす理由
-  `identity_override`   string / null      identity_tags の消失を許す理由
-  `canvas_override`     string / null      draft より大きいキャンバスを許す理由（MCP だけが読む）
+| キー | 型 | 内容 |
+|---|---|---|
+| `recipe` | string | recipe 名。graph モードでも必須 |
+| `parameters` | object | recipe の生成パラメータ。省略時は `{}` |
+| `presets` | array / null | Preset の版の pin |
+| `patches` | array / null | request 自身の差分 |
+| `prompt` | string | positive prompt の全文上書き |
+| `negative_prompt` | string | negative prompt の全文上書き |
+| `graph` | object / null | ComfyUI graph をそのまま渡す graph モード |
+| `lint_waiver` | string / null | 受領時 lint を飛ばす理由 |
+| `identity_override` | string / null | identity_tags の消失を許す理由 |
+| `canvas_override` | string / null | draft より大きいキャンバスを許す理由（MCP だけが読む） |
 
 ### parameters
 
@@ -112,22 +112,22 @@ preset の pin、Run の所属、`generation.patches` の文法（[patches](#pat
 `kind` / `name` / `version`（integer >= 1）を持ちます。通常は brain が書かず、chimera が
 requests 行を作るときに `parameters` の pose / costume / expression から解決して焼き込み
 ます。解決の規則、明示したときの `parameters` との一致検証、400 になる条件は
-[worker-protocol.md「preset の pin」](worker-protocol.md#preset-の-pin)にあります。
+[worker-protocol-payload.md「preset の pin」](worker-protocol-payload.md#preset-の-pin)にあります。
 
 ### patches
 
 patch は `{ "target", "op", "reason", ... }` で、`reason` は全 patch で必須です。MCP の
 `derive_request` / `create_experiment` は、この 3 キーが欠けた patch を enqueue 前に拒否します。語彙は
-[domain-model.md「ExperimentRun」](domain-model.md#experimentrun)の overrides と同じもので、
+[domain-model-experiment.md「ExperimentRun」](domain-model-experiment.md#experimentrun)の overrides と同じもので、
 パーツ単位の target `prompt.positive.<part>` は
-[worker-protocol.md「prompt のパーツ単位 patch」](worker-protocol.md#prompt-のパーツ単位-patch)
+[worker-protocol-payload.md「prompt のパーツ単位 patch」](worker-protocol-payload.md#prompt-のパーツ単位-patch)
 にあります。preset の patches は常にこれより先に適用されます
-（[patches の順序](worker-protocol.md#patches-の順序)）。
+（[patches の順序](worker-protocol-payload.md#patches-の順序)）。
 
 #### 作成時の文法検査
 
 呼び出し側が渡した patches は、作成時に、その Request の `recipe_ref`（省略時は既定の
-`recipe_ref`）で公開された[カタログ](api.md#recipe-catalog)の `patches` ブロックに照らして検査し、
+`recipe_ref`）で公開された[カタログ](api-preset.md#recipe-catalog)の `patches` ブロックに照らして検査し、
 違反があれば 400（MCP は tool error）にします。文法は chagama のものなので chimera は写さず、
 次の規則はすべてカタログから読みます。
 
@@ -163,11 +163,11 @@ Promotion・resolution の PUT・import は検査しません。
 全文上書きと差分の積み上げは適用順が定義できず、graph モードはそれ自体が仕様の全部なので、
 次の組み合わせは worker が拒否します。
 
-  キー                               併用できないもの
-  ---------------------------------- ---------------------------------------------------
-  `patches`                          `graph`、`prompt` / `negative_prompt`
-  `presets`                          `graph`、`prompt` / `negative_prompt`
-  `experiment.overrides.patches`     `generation.patches`、`graph`、`prompt` / `negative_prompt`
+| キー | 併用できないもの |
+|---|---|
+| `patches` | `graph`、`prompt` / `negative_prompt` |
+| `presets` | `graph`、`prompt` / `negative_prompt` |
+| `experiment.overrides.patches` | `generation.patches`、`graph`、`prompt` / `negative_prompt` |
 
 `presets` と `patches` は併用できます（派生 = 派生元 + 差分）。
 
@@ -182,10 +182,10 @@ node の seed と SaveImage の `filename_prefix` だけを書き換えて投入
 どちらも非空文字列の理由で、真偽値ではありません。粒度は request 全体で、省略が既定です。
 
 -   `lint_waiver`: worker の受領時 lint を飛ばし、`result` に理由を残します
-    （[受領時 lint](worker-protocol.md#受領時-lint)）。
+    （[受領時 lint](worker-protocol-payload.md#受領時-lint)）。
 -   `identity_override`: patch や全文上書きで identity_tags が prompt から消えても描画し、
     Generation の `semantic.attributes` に理由と消えたタグを記録します。無ければその
-    request は `failed` です（[identity の上書き](worker-protocol.md#identity-の上書き)）。
+    request は `failed` です（[identity の上書き](worker-protocol-payload.md#identity-の上書き)）。
 -   `canvas_override`: MCP の `create_request`（generate）と `derive_request` は、約 1.4 MP
     を超えるキャンバスを draft（既定キャンバスの縦横比で約 1.3 MP）に揃えます。既定キャンバスは
     pose の `canvas` です。`parameters.framing` を指定した request では、その framing の
@@ -207,12 +207,12 @@ pose / costume などを足し、`patches` があればそれも足します。
 
 0..m 件です。
 
-  キー              必須   内容
-  ----------------- ------ -------------------------------------------------
-  `generation_id`   必須   参照した Generation（UUID / short_id）
-  `purpose`         任意   参照の目的
-  `aspect`          任意   参照した側面
-  `instruction`     任意   何を採用したか
+| キー | 必須 | 内容 |
+|---|---|---|
+| `generation_id` | 必須 | 参照した Generation（UUID / short_id） |
+| `purpose` | 任意 | 参照の目的 |
+| `aspect` | 任意 | 参照した側面 |
+| `instruction` | 任意 | 何を採用したか |
 
 各要素は Request の素材参照（`request_references`）になります
 （[domain-model.md](domain-model.md)）。`purpose = rebuild` は素材参照ではなく、Job の `source_generation_id`（仕上げ元）で表します。
@@ -258,18 +258,18 @@ ExperimentRun を実行する request です。通常は Run 作成時に chimer
 }
 ```
 
-  キー              必須   内容
-  ----------------- ------ ------------------------------------------------------
-  `experiment_id`   必須   Experiment
-  `run_id`          必須   ExperimentRun
-  `overrides`       任意   Run の `overrides` をそのまま（`{}` か `{"patches": [...]}`）
+| キー | 必須 | 内容 |
+|---|---|---|
+| `experiment_id` | 必須 | Experiment |
+| `run_id` | 必須 | ExperimentRun |
+| `overrides` | 任意 | Run の `overrides` をそのまま（`{}` か `{"patches": [...]}`） |
 
 `overrides.patches` は `generation.patches` と同じ語彙で、worker はこれを request の
 patches として適用します。
 
 chimera は requests 行を作るとき、Run が存在しなければ 404、Run の Experiment が
 `experiment_id` と違えば 400 を返し、通れば行に `run_id` を記録します。Run の結果は
-その Request の `run_id` で引きます（[Update Request](worker-protocol.md#update-request)）。
+その Request の `run_id` で引きます（[Update Request](worker-protocol-api.md#update-request)）。
 Run の代表 Generation は評価後に人間または agent が選ぶもので、worker は設定しません。
 
 ## Seeds
@@ -303,7 +303,7 @@ chimera（requests 行の作成時）:
 -   preset の pin の解決（名前が無ければ 400）。
 -   `experiment.run_id` があれば Run の存在と `experiment_id` への所属。
 -   `idempotency_key` の再送は、`kind` と payload の正規化ハッシュが一致すれば既存行を 200、
-    違えば 409（[Create Request](worker-protocol.md#create-request)）。pin した版もハッシュに
+    違えば 409（[Create Request](worker-protocol-api.md#create-request)）。pin した版もハッシュに
     入ります。
 
 worker（claim 後、ComfyUI へ行く前）:
@@ -315,4 +315,4 @@ worker（claim 後、ComfyUI へ行く前）:
 -   `references` の Generation の存在（worker が resolution を報告するとき chimera が 404 を返す）。
 
 Job の idempotency key は worker が requests 行の `id` から導出するので、同じ
-request を再実行しても重複 Job は作られません（[キーの導出](worker-protocol.md#キーの導出)）。
+request を再実行しても重複 Job は作られません（[キーの導出](worker-protocol-resume.md#キーの導出)）。

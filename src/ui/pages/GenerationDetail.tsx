@@ -80,7 +80,7 @@ export interface RequestSummary {
   error: string | null;
   /** done の場合の納品 Generation の short_id（resolveGenerationShortIds で解決済み）。 */
   resultShortId: string | null;
-  /** worker が done の `result` に書く解決済みの値 (docs/worker-protocol.md「deliver profile」)。opaque。 */
+  /** worker が done の `result` に書く解決済みの値 (docs/worker-protocol-payload.md「deliver profile」)。opaque。 */
   resolvedOptions: Record<string, unknown> | null;
 }
 

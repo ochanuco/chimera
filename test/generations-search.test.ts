@@ -228,7 +228,7 @@ describe('Generation search', () => {
   });
 });
 
-describe('Generation search: refinement_request badge (docs/ui.md「Gallery」進捗ピル)', () => {
+describe('Generation search: refinement_request badge (docs/ui-gallery.md「Gallery」進捗ピル)', () => {
   async function createRefinementRequest(
     generationIdOrShortId: string,
     kind: 'finalize' | 'redraw' | 'deliver' | 'repair' | 'masked_redraw',
@@ -347,7 +347,7 @@ describe('Generation search: refinement_request badge (docs/ui.md「Gallery」�
   });
 });
 
-describe('POST /api/v1/generations/{id}/pose-reference + reference filter (docs/domain-model.md「基準 render の pin」)', () => {
+describe('POST /api/v1/generations/{id}/pose-reference + reference filter (docs/domain-model-preset.md「基準 render の pin」)', () => {
   function uniqueRecipe(): string {
     return `pose-ref-${crypto.randomUUID()}`;
   }

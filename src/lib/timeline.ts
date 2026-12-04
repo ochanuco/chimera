@@ -1,4 +1,4 @@
-// Gallery の時系列枠 (docs/ui.md「Gallery」タイムライン)。枠は JST (UTC+9) の 15 分単位で、キーは `2026-10-06T21:45` (JST の壁時計)。
+// Gallery の時系列枠 (docs/ui-gallery.md「Gallery」タイムライン)。枠は JST (UTC+9) の 15 分単位で、キーは `2026-10-06T21:45` (JST の壁時計)。
 
 const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const SLOT_MS = 15 * 60 * 1000;

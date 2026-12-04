@@ -182,7 +182,7 @@ file yk-lineT3_00001_.png
 
 反復の結果、条件が安定したら、安定したRunをsource_run_idに指定し、Promotionを作成します。
 Experimentのstatusを進める必要はありません。Experimentは最後に触られてから14日で消えます
-（[domain-model.md「一時記録の期限」](domain-model.md#一時記録の期限)）。
+（[domain-model-experiment.md「一時記録の期限」](domain-model-experiment.md#一時記録の期限)）。
 
 ``` text
 POST /api/v1/experiments/{id}/promotions

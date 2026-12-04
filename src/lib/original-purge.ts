@@ -1,5 +1,5 @@
 // 要らなくなった Generation の original と asset を R2 から消す定期ジョブ（src/index.ts scheduled）。
-// D1 行と preview.webp は残すので「Generation は物理削除しない」は保たれる（docs/domain-model.md「original の保持」）。
+// D1 行と preview.webp は残すので「Generation は物理削除しない」は保たれる（docs/domain-model-generation.md「original の保持」）。
 
 import type { Bindings } from '../types';
 import { ensureGenerationPreview, generationCutoutPreviewR2Key, generationPreviewR2Key } from './generation-preview';

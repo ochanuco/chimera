@@ -1,4 +1,4 @@
-// 絵柄チェック (docs/ui.md「絵柄チェック」): recipe の全ポーズについて pin と今のカタログのずれ (ドリフト) を並べ、
+// 絵柄チェック (docs/ui-workbench.md「絵柄チェック」): recipe の全ポーズについて pin と今のカタログのずれ (ドリフト) を並べ、
 // 人間が見比べる。生成は plain_render (lib/plain-render.ts) と同じ経路 — このファイルは「どのポーズを並べるか」
 // の導出と、既存 request を探す/積むだけの薄い層。
 
@@ -16,7 +16,7 @@ import { parseJsonObjectOrNull } from './overrides';
 import { diffFactSummaries, renderFactsForJob, type FactDiffEntry } from './render-facts';
 import type { ComfyJobRow, RequestRow } from '../types';
 
-/** /check が対象にする recipe。今は yukari だけ (docs/ui.md「絵柄チェック」)。 */
+/** /check が対象にする recipe。今は yukari だけ (docs/ui-workbench.md「絵柄チェック」)。 */
 export const STYLE_CHECK_RECIPE = 'yukari';
 
 /** カタログの pose 名 + Preset だけに存在する pose (昇格した pose。lib/plain-render.ts) の和集合を名前順に。 */
@@ -45,7 +45,7 @@ async function sha256Hex(text: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** 1 つのパラメータだけを recipe 既定から変えた描き方。組み合わせは持たない (docs/ui.md「絵柄チェック」)。 */
+/** 1 つのパラメータだけを recipe 既定から変えた描き方。組み合わせは持たない (docs/ui-workbench.md「絵柄チェック」)。 */
 export type StyleCheckVariant = { angle: string } | { framing: string };
 
 export type StyleCheckAxis = 'angle' | 'framing';

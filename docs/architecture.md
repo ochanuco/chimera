@@ -101,18 +101,18 @@ Promotion として提案し、実際のコード変更は別途 chagama
 -   複数 Generation の比較と Claude へ渡す参照情報の作成を支援する。
 -   Experiment 一覧・詳細を閲覧する。
 -   semantic 判断を伴わない再実行（redraw / deliver）を requests 行として積む。
--   リロール（[ui.md](ui.md#リロール)）: 元絵の generate payload を seed だけ変えて 4 枚振り直す
+-   リロール（[ui-workbench.md](ui-workbench.md#リロール)）: 元絵の generate payload を seed だけ変えて 4 枚振り直す
     `kind = generate` を requests 行として積む。recipe も prompt も触らない。
--   絵柄チェック（[ui.md](ui.md#絵柄チェック)）: 全ポーズの pin のドリフトを一覧し、pin を今のカタログ既定で
+-   絵柄チェック（[ui-workbench.md](ui-workbench.md#絵柄チェック)）: 全ポーズの pin のドリフトを一覧し、pin を今のカタログ既定で
     もう一度描く plain render を requests 行として積む。結果を good にして pin を差し替えることもできる。GUI は prompt を書かない。
     `/check?sweep=` は MCP `sweep_patch` が積んだ pose ごとの Run の結果を pin の隣に出すだけで、GUI は patches を書かない。
--   参考画像（[ui.md](ui.md#参考画像references)）: 画像を渡して解析の `kind = reference` を、解析結果の候補から選んだタグと seed で
+-   参考画像（[ui-pages.md](ui-pages.md#参考画像references)）: 画像を渡して解析の `kind = reference` を、解析結果の候補から選んだタグと seed で
     `kind = reference_render` を requests 行として積む。GUI は prompt を書かず、選べるのは worker が抽出した候補だけ。generate を組むのは worker。
 
 chimera は ComfyUI へ到達しません。GUI が積んでよいのは semantic
 判断を伴わない再実行（redraw / deliver / saturation / stage / trail / lighting / dof）と、リロール、pin の再描画（絵柄チェック）、参考画像の
-reference / reference_render だけで、GUI が
-触るのは自分の D1 の requests 行と、写真ページ（[ui.md](ui.md#写真photos)）とワークベンチの背景フェーズがアップロードする写真（`kind = import`
+reference / reference_render だけです。GUI が
+触るのは自分の D1 の requests 行と、写真ページ（[ui-pages.md](ui-pages.md#写真photos)）とワークベンチの背景フェーズがアップロードする写真（`kind = import`
 の Request・Job・Generation と R2 の original）と、参考画像ページがアップロードする参考画像（R2 の `references/{request_id}`）のみです。
 
 ## Storage
@@ -158,10 +158,10 @@ cutout から作った透明の WebP を別 key の `preview-cutout.webp` に保
 `preview-cutout.webp` を消して次の要求で作り直します）。worker は ingest の後に asset を付けてから
 request を終えるため、生成元の request が `done` / `failed` / `cancelled` になるまでの `/preview` は
 `Cache-Control: no-store` で返し、ブラウザに緑背景の preview を残しません。GUI/API の
-サムネイル用途はすべてこちらを指します（`docs/api.md`「Generation Search」）。
+サムネイル用途はすべてこちらを指します（`docs/api-generation-search.md`「Generation Search」）。
 
 価値の印が無い Generation の original と asset は、14 日の後に `scheduled` ハンドラが消します
-（`src/lib/original-purge.ts`。何を残すかは [domain-model.md「original の保持」](domain-model.md#original-の保持)）。
+（`src/lib/original-purge.ts`。何を残すかは [domain-model-generation.md「original の保持」](domain-model-generation.md#original-の保持)）。
 削除済みの行は `original_purged_at` が非 NULL になり、preview で表示されます。
 
 `references/{request_id}` は例外で、消すための一時領域です。kind `reference` の Request の参考画像を
@@ -171,15 +171,15 @@ chimera もその Request が done / failed / cancelled になった時点で消
 ただし done で判定が none / caution のものは、agent が解析の失敗を確かめられるよう残し、MCP `get_reference_image` で
 読めます。cron trigger `0 * * * *` の `scheduled` ハンドラが、置かれてから 24 時間を過ぎたものをどれも消します
 （`src/lib/reference-images.ts`）。参考画像は Generation にならず、画像そのものもハッシュも D1 に残しません
-（[worker-protocol.md「reference」](worker-protocol.md#reference)）。
+（[worker-protocol-payload-reference.md「reference」](worker-protocol-payload-reference.md#reference)）。
 
 同じ `scheduled` ハンドラは、最後に触られてから 14 日を過ぎた Experiment / ExperimentRun / Observation を
-D1 から消します（`src/lib/temporary-records.ts`、[domain-model.md「一時記録の期限」](domain-model.md#一時記録の期限)）。
+D1 から消します（`src/lib/temporary-records.ts`、[domain-model-experiment.md「一時記録の期限」](domain-model-experiment.md#一時記録の期限)）。
 R2 には触りません。
 
 ingest が保存する original は `original.png` です。古い Generation には lossless WebP の
 `original.webp` を original に持つものがあり、original を読む側は両方を受け付けます
-（`docs/domain-model.md`「original の保持」）。
+（`docs/domain-model-generation.md`「original の保持」）。
 
 ## Ingest Flow
 

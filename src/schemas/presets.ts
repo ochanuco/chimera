@@ -18,7 +18,7 @@ export const presetPromoteRequestSchema = z.object({
   idempotency_key: z.string().min(1),
 });
 
-/** import 由来の行は本文を持たず、poses.py への名前参照だけ (docs/domain-model.md「Preset」)。本文の組み立ては worker の graph compiler が行う。
+/** import 由来の行は本文を持たず、poses.py への名前参照だけ (docs/domain-model-preset.md「Preset」)。本文の組み立ては worker の graph compiler が行う。
  * .strict() は import/promote 由来を取り違えず区別するため。 */
 const presetBodyImportSchema = z.object({ recipe_pose: z.string().min(1) }).strict();
 
@@ -36,7 +36,7 @@ const presetBodyPromoteSchema = z
   })
   .strict();
 
-/** kind `deliver` の本文は `deliverOptionsSchema` そのもの (docs/domain-model.md「Preset」)。base 参照も patches も持たず、
+/** kind `deliver` の本文は `deliverOptionsSchema` そのもの (docs/domain-model-preset.md「Preset」)。base 参照も patches も持たず、
  * 各版は全文上書きでチェーンを作らない。 */
 export const presetBodyDeliverSchema = z.object({ options: z.preprocess(stripRemovedDeliverOptions, deliverOptionsSchema) }).strict();
 

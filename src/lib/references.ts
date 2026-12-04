@@ -1,4 +1,4 @@
-// 参考画像のページ (docs/ui.md「参考画像」): `/references` の一覧と、`/references/{short_id}` のタグ画面と描いた絵。
+// 参考画像のページ (docs/ui-pages.md「参考画像」): `/references` の一覧と、`/references/{short_id}` のタグ画面と描いた絵。
 
 import { parseReferenceAnalysis, type ReferenceCandidate, type ReferencePoseReach } from './reference-renders';
 import type { RequestRow, RequestStatus } from '../types';
