@@ -5,11 +5,11 @@
 Management API の詳細は次の文書に分けています。
 
 - [api-request.md](api-request.md): requests キューの Request と、その下の ComfyJob の API です。
-- [api-experiment.md](api-experiment.md): Experiment のサイクル（Experiment、Run、Promotion）と PairwiseJudgment の API です。
-- [api-preset.md](api-preset.md): Preset、Observation、Recipe Catalog の API です。
-- [api-generation.md](api-generation.md): Generation の ingest と asset、Generation Context の API です。
-- [api-generation-search.md](api-generation-search.md): Generation の検索と、系譜・リロール・ワークベンチ・タイムラインの API です。
-- [api-labels.md](api-labels.md): Generation に付ける semantic metadata、公開、safety、pin、タグ、bookmark、rating の API です。
+- [api-experiment.md](api-experiment.md): Experiment のサイクルと A/B 判定の API です。
+- [api-preset.md](api-preset.md): Preset と、それに関わる記録と catalog の API です。
+- [api-generation.md](api-generation.md): Generation の ingest と、それに付く asset や文脈の API です。
+- [api-generation-search.md](api-generation-search.md): Generation の検索と、検索の上に載る画面向けの API です。
+- [api-labels.md](api-labels.md): Generation に付けるラベルと記録の API です。
 
 ## Principles
 

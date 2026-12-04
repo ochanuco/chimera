@@ -1,6 +1,6 @@
 # Management API: ラベリング
 
-Generation に付ける semantic metadata、公開、safety、pin、タグ、bookmark、rating の API です。
+Generation に付けるラベルと記録の API です。
 
 ## Semantic Update
 

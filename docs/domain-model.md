@@ -4,10 +4,10 @@
 
 Domain Model の詳細は次の文書に分けています。
 
-- [domain-model-experiment.md](domain-model-experiment.md): Experiment、ExperimentRun、ExperimentPromotion、Observation、PairwiseJudgment のモデルです。
+- [domain-model-experiment.md](domain-model-experiment.md): Experiment のサイクルと、その記録のモデルです。
 - [domain-model-preset.md](domain-model-preset.md): Preset のモデルです。
 - [domain-model-request.md](domain-model-request.md): Request と ComfyJob のモデルです。
-- [domain-model-generation.md](domain-model-generation.md): Generation と、それに付く asset、関係、ラベルのモデルです。
+- [domain-model-generation.md](domain-model-generation.md): Generation と、それに付くものや他の Generation との関係のモデルです。
 
 ## Overview
 

@@ -1,6 +1,6 @@
 # Worker Protocol: payload（仕上げ）
 
-dof、lens、photo、stage、lighting、trail、saturation の payload です。
+redraw や deliver の後に重ねる仕上げの payload です。
 
 ## dof
 

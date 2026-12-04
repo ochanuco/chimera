@@ -10,7 +10,7 @@ idempotency による再実行の再開と、ExperimentRun 由来の generate �
 |---|---|---|
 | requests 行 | 積む側が作る | GUI はボタン押下ごとに 1 つ生成（`gui:{kind}:{generation_short_id}:{uuid}`）し応答が返るまで再送に使い回す（リロールは元絵と回ごとの `reroll:{元絵の id}:{回番号}`）、brain は request ごとに 1 つ、Run 由来は `run:{run_id}`、[reference_render](worker-protocol-payload-reference.md#reference_render) が積む generate は `reference_render:{reference_render の request id}` |
 | Job | `request:{request_id}:job:{index}` | worker が導出。`index` は request 内の 0 始まり |
-| Generation | キー無し。`(comfy_job_id, comfy_output_index)` の u | nique   `comfy_job_id` は chimera の Job UUID（ComfyUI の prompt_id ではない） |
+| Generation | キー無し。`(comfy_job_id, comfy_output_index)` の unique | `comfy_job_id` は chimera の Job UUID（ComfyUI の prompt_id ではない） |
 
 worker は Job / Generation のいずれにも uuid4 を持ち込まず、requests 行の
 `id` から全部を導出します。state.json はキャッシュであって正本ではなく、失っても

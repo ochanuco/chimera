@@ -4,13 +4,13 @@
 
 Web GUI の詳細は次の文書に分けています。
 
-- [ui-components.md](ui-components.md): 画面の部品と、色・文字・余白のトークンです。
+- [ui-components.md](ui-components.md): 画面の部品と、見た目のトークンです。
 - [ui-gallery.md](ui-gallery.md): Gallery と GenerationCard の画面です。
 - [ui-compare.md](ui-compare.md): Generation を並べて比べる画面です。
 - [ui-generation-detail.md](ui-generation-detail.md): 1 枚の Generation の詳細画面です。
-- [ui-workbench.md](ui-workbench.md): ワークベンチ、リロール、枠、絵柄チェックの画面です。
+- [ui-workbench.md](ui-workbench.md): ワークベンチと、そこから開く仕上げの画面です。
 - [ui-experiment.md](ui-experiment.md): Experiment と A/B Judge の画面です。
-- [ui-pages.md](ui-pages.md): 統計、写真、参考画像、Bookmarks のページです。
+- [ui-pages.md](ui-pages.md): ナビの「その他」から開くページと Bookmarks です。
 
 ## Core Principle
 

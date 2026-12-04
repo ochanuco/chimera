@@ -1,6 +1,6 @@
 # Worker Protocol: payload（参考画像ほか）
 
-reference、reference_render と、読み取り専用の repair、masked_redraw の payload です。
+参考画像の payload と、読み取り専用の古い payload です。
 
 ## reference
 

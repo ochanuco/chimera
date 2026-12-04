@@ -1,6 +1,6 @@
 # Management API: Generation Search
 
-Generation の検索と、系譜・リロール・ワークベンチ・タイムラインの API です。
+Generation の検索と、検索の上に載る画面向けの API です。
 
 ## Generation Search
 

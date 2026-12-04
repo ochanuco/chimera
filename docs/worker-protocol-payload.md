@@ -1,6 +1,6 @@
 # Worker Protocol: payload（generate / redraw / deliver）
 
-generate、finalize、redraw、deliver の payload と、preset の移行です。
+generate と redraw / deliver の payload と、preset の移行です。
 
 ## generate
 

@@ -11,9 +11,9 @@ chimera を control plane、GPU 機を worker とする配置での repo をま�
 Worker Protocol の詳細は次の文書に分けています。
 
 - [worker-protocol-api.md](worker-protocol-api.md): requests キューの API です。
-- [worker-protocol-payload.md](worker-protocol-payload.md): generate、finalize、redraw、deliver の payload と、preset の移行です。
-- [worker-protocol-payload-finish.md](worker-protocol-payload-finish.md): dof、lens、photo、stage、lighting、trail、saturation の payload です。
-- [worker-protocol-payload-reference.md](worker-protocol-payload-reference.md): reference、reference_render と、読み取り専用の repair、masked_redraw の payload です。
+- [worker-protocol-payload.md](worker-protocol-payload.md): generate と redraw / deliver の payload と、preset の移行です。
+- [worker-protocol-payload-finish.md](worker-protocol-payload-finish.md): redraw や deliver の後に重ねる仕上げの payload です。
+- [worker-protocol-payload-reference.md](worker-protocol-payload-reference.md): 参考画像の payload と、読み取り専用の古い payload です。
 - [worker-protocol-resume.md](worker-protocol-resume.md): idempotency による再実行の再開と、ExperimentRun 由来の generate です。
 - [worker-protocol-hub.md](worker-protocol-hub.md): 段階 3 の WorkerHub と、GPU 機の起床です。
 

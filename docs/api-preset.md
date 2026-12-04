@@ -1,6 +1,6 @@
 # Management API: Preset と catalog
 
-Preset、Observation、Recipe Catalog の API です。
+Preset と、それに関わる記録と catalog の API です。
 
 ## Preset
 

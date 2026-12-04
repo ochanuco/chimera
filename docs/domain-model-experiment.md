@@ -1,6 +1,6 @@
 # Domain Model: Experiment
 
-Experiment、ExperimentRun、ExperimentPromotion、Observation、PairwiseJudgment のモデルです。
+Experiment のサイクルと、その記録のモデルです。
 
 ## Experiment
 

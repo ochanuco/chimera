@@ -1,6 +1,6 @@
 # Domain Model: Generation
 
-Generation と、それに付く asset、関係、ラベルのモデルです。
+Generation と、それに付くものや他の Generation との関係のモデルです。
 
 ## Generation
 

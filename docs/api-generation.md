@@ -1,6 +1,6 @@
 # Management API: Generation
 
-Generation の ingest と asset、Generation Context の API です。
+Generation の ingest と、それに付く asset や文脈の API です。
 
 ## Generation Ingest
 

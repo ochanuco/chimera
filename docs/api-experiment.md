@@ -1,6 +1,6 @@
 # Management API: Experiment
 
-Experiment のサイクル（Experiment、Run、Promotion）と PairwiseJudgment の API です。
+Experiment のサイクルと A/B 判定の API です。
 
 ## Experiment
 
