@@ -62,7 +62,7 @@ function parseGalleryView(raw: string | undefined, defaultView: GalleryView): Ga
   return raw === 'raw' || raw === 'refined' || raw === 'all' ? raw : defaultView;
 }
 
-/** Back 復元で一度に返す件数の上限 (docs/ui.md「Gallery」)。 */
+/** Back 復元で一度に返す件数の上限 (docs/ui-gallery.md「Gallery」)。 */
 const GALLERY_RESTORE_MAX_ITEMS = 2000;
 const GALLERY_RESTORE_CHUNK = 200;
 /** `until` にこの値を渡すと、末尾まで読み込み済みだったことを表す (上限までページングする)。 */
@@ -156,7 +156,7 @@ pages.get('/gallery', async (c) => {
   const apiParams = new URLSearchParams();
   if (ids) {
     // ids が指定されたときは view / bad 非表示を無視し、指定した Generation だけを返す
-    // (docs/ui.md「Gallery」)。
+    // (docs/ui-gallery.md「Gallery」)。
     apiParams.set('ids', ids);
   } else {
     if (view !== 'all') apiParams.set('origin', view);
@@ -170,7 +170,7 @@ pages.get('/gallery', async (c) => {
   if (filters.reference) apiParams.set('reference', filters.reference);
   if (filters.model) apiParams.set('model', filters.model);
   if (filters.phase) apiParams.set('phase', filters.phase);
-  // タイムライン (docs/ui.md「Gallery」) は一覧と同じ絞り込みで枚数を数える。ids 指定では出さない。
+  // タイムライン (docs/ui-gallery.md「Gallery」) は一覧と同じ絞り込みで枚数を数える。ids 指定では出さない。
   const timelineQuery = ids ? undefined : apiParams.toString();
   if (!ids && q.partial === '1' && (q.slot_from || q.slot_to)) {
     const fromIso = slotStartIso(q.slot_from ?? '');

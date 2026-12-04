@@ -103,7 +103,7 @@ images.get('/:shortId', async (c) => {
   }
 
   // Gallery live insertion fragment: reuses queryGenerations so this card never drifts from
-  // what the Gallery / Bookmarks list itself renders (docs/ui.md「Gallery」).
+  // what the Gallery / Bookmarks list itself renders (docs/ui-gallery.md「Gallery」).
   if (c.req.query('partial') === 'card') {
     const origin = new URL(c.req.url).origin;
     const cardData = await queryGenerations(db, { ids: generation.short_id }, origin);

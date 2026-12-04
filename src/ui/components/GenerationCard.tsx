@@ -26,11 +26,11 @@ export interface GenerationCardData {
   refines_generation_short_id?: string | null;
   /** 少なくとも1件の Publication を持つか (docs/domain-model.md#publication)。 */
   published?: boolean;
-  /** WD tagger の判定 (docs/ui.md「Gallery」安全性ピル)。未採点/未対応の一覧は null/undefined。 */
+  /** WD tagger の判定 (docs/ui-gallery.md「Gallery」安全性ピル)。未採点/未対応の一覧は null/undefined。 */
   safety?: SafetyView | null;
-  /** このGenerationを対象にした最新のredraw/deliver/repair/masked_redraw request (docs/ui.md「Gallery」進捗ピル)。無い/未対応の一覧はundefined。 */
+  /** このGenerationを対象にした最新のredraw/deliver/repair/masked_redraw request (docs/ui-gallery.md「Gallery」進捗ピル)。無い/未対応の一覧はundefined。 */
   refinement_request?: RequestBadgeData | null;
-  /** このGenerationが pose の基準 render として pin されているか (docs/ui.md「Gallery」基準ピル)。無い/未対応の一覧はundefined。 */
+  /** このGenerationが pose の基準 render として pin されているか (docs/ui-gallery.md「Gallery」基準ピル)。無い/未対応の一覧はundefined。 */
   reference?: { recipe: string; pose: string } | null;
 }
 
@@ -55,7 +55,7 @@ function refinementKindLabel(kind: RequestBadgeData['kind']): string {
   return REQUEST_KIND_LABELS[kind] ?? kind;
 }
 
-/** サムネイル左上の進捗ピル (docs/ui.md「Gallery」)。live更新 (`[data-request-id]`) の対象なので、
+/** サムネイル左上の進捗ピル (docs/ui-gallery.md「Gallery」)。live更新 (`[data-request-id]`) の対象なので、
  * app.js の setRequestBadgeText が再現するのと同じ DOM 構造 (`kind · status` + done 時は `.card-request-result` の子span) で組む。 */
 function RequestBadge({ r }: { r: RequestBadgeData }) {
   const label = refinementKindLabel(r.kind);
@@ -87,7 +87,7 @@ function BookmarkIcon() {
   );
 }
 
-/** Generation のサムネイルを出す全ページ共通のカード（docs/ui.md「GenerationCard」）: バッジ・short_id・ワークベンチ / リロールを重ねたサムネイル +
+/** Generation のサムネイルを出す全ページ共通のカード（docs/ui-gallery.md「GenerationCard」）: バッジ・short_id・ワークベンチ / リロールを重ねたサムネイル +
  * rating と bookmark の 1 行。rating / bookmark / short_id コピーはページ共通の委譲ハンドラが class と data 属性で拾う。
  * `compact` は帯やリストに並べる小さい版、`href` はサムネイルの行き先（既定は Generation Detail）、`children` はカードの下端に足す行。 */
 export function GenerationCard({

@@ -1,5 +1,5 @@
 // deliver / stage の options の既定の語を、Request の作成時に実際の値へ置き換える
-// (docs/worker-protocol.md「柄のランダム」「既定の枠」)。保存される payload と worker が読む payload には置き換えた後の値だけが残る。
+// (docs/worker-protocol-payload-finish.md「柄のランダム」「既定の枠」)。保存される payload と worker が読む payload には置き換えた後の値だけが残る。
 import { getGenerationByIdOrShortId } from './db';
 import { findBackdrops, getCatalog } from './catalogs';
 import { badRequest, notFound } from './errors';

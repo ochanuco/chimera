@@ -110,7 +110,7 @@ export function summarizeCatalog(doc: RecipeCatalogDoc) {
       if (key in r) summary[key] = r[key];
     }
     // dials: {redraw?, deliver?, repair?, patches?} の word -> number map。chimera は表示にしか使わず、
-    // word の実在確認や number への解決は worker が行う (docs/worker-protocol.md「deliver profile」)。
+    // word の実在確認や number への解決は worker が行う (docs/worker-protocol-payload.md「deliver profile」)。
     if ('dials' in r) summary.dials = r.dials;
     if ('deliver' in r) summary.deliver = stripBackdropThumbnails(r.deliver);
     if ('redraw' in r) summary.redraw = r.redraw;

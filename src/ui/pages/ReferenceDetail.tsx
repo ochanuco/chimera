@@ -5,7 +5,7 @@ import type { ReferenceCandidate, ReferencePoseReach } from '../../lib/reference
 
 const STATUS_LABELS: Record<string, string> = { queued: '解析待ち', running: '解析中', failed: '解析に失敗しました', cancelled: '中止しました' };
 const RENDER_STATUS_LABELS: Record<string, string> = { queued: '待機中', running: '処理中', failed: '失敗', cancelled: '中止', done: '描画中' };
-/** 参考画像のポーズをどこまで写すか (docs/ui.md「参考画像」)。 */
+/** 参考画像のポーズをどこまで写すか (docs/ui-pages.md「参考画像」)。 */
 const POSE_FOLLOW_CHOICES: [string, string][] = [
   ['off', '写さない'],
   ['loose', 'ざっくり'],

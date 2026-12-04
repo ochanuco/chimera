@@ -323,7 +323,7 @@ describe('WorkerHub (WebSocket, docs/worker-protocol.md 段階3)', () => {
   });
 });
 
-describe('WorkerHub generation broadcast (docs/worker-protocol.md「hub → viewer」generation)', () => {
+describe('WorkerHub generation broadcast (docs/worker-protocol-hub.md「hub → viewer」generation)', () => {
   it('ingest of a new generation notifies connected viewers with a generation message', async () => {
     const viewer = await connectWs('/api/v1/requests/ws');
     const viewerT = trackMessages(viewer);

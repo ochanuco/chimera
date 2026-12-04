@@ -44,7 +44,7 @@ function activeParams(filters: GalleryFilters): URLSearchParams {
   return params;
 }
 
-/** Gallery live insertion (docs/ui.md「Gallery」) is active only when no ids / panel filter narrows the grid — `view`/`bad`/`tip` don't disqualify it. */
+/** Gallery live insertion (docs/ui-gallery.md「Gallery」) is active only when no ids / panel filter narrows the grid — `view`/`bad`/`tip` don't disqualify it. */
 function galleryLiveEligible(filters: GalleryFilters): boolean {
   return !filters.ids && !filters.tag && !filters.rating && !filters.bookmark && !filters.published && !filters.reference && !filters.model && !filters.phase;
 }

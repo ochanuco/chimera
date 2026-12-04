@@ -26,7 +26,7 @@ const resolutionReferenceSchema = z
   })
   .superRefine((value, ctx) => addIssues(ctx, resolutionReferenceIssues(value)));
 
-/** worker が生成前に報告する解決済みの値 (docs/worker-protocol.md「Resolution」)。PUT /requests/{id}/resolution と import の作成が共有する。 */
+/** worker が生成前に報告する解決済みの値 (docs/worker-protocol-resume.md「Resolution」)。PUT /requests/{id}/resolution と import の作成が共有する。 */
 const resolutionBaseShape = {
   recipe: z.string().nullish(),
   raw_instruction: z.string().nullish(),
@@ -77,7 +77,7 @@ export const claimRequestSchema = z.object({
 
 export type ClaimRequestInput = StandardSchemaV1.InferOutput<typeof claimRequestSchema>;
 
-/** `.passthrough()`: worker が done に添える `resolved_options` 等 (docs/worker-protocol.md「deliver profile」) を
+/** `.passthrough()`: worker が done に添える `resolved_options` 等 (docs/worker-protocol-payload.md「deliver profile」) を
  * 素の z.object が黙って落とさないため。chimera は不透明な JSON として保存するだけ。 */
 export const updateRequestResultSchema = z
   .object({

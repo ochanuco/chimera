@@ -434,7 +434,7 @@ export async function createExperimentRun(
   const now = nowIso();
   const id = uuidv7();
 
-  // docs/worker-protocol.md「ExperimentRun 由来の generate」。既存 Run へは遡って起票しない。
+  // docs/worker-protocol-resume.md「ExperimentRun 由来の generate」。既存 Run へは遡って起票しない。
   const shouldAutoCreateRequest =
     experiment.base_recipe !== null &&
     (experiment.status === 'active' || experiment.status === 'stabilized');
@@ -465,7 +465,7 @@ export async function createExperimentRun(
       created_at: now,
       updated_at: now,
     };
-    // pinPresets は payload_hash を取る前に適用する（docs/worker-protocol.md「preset の pin」、createRequest と同じ規則でないと同内容が別 hash になる）。
+    // pinPresets は payload_hash を取る前に適用する（docs/worker-protocol-payload.md「preset の pin」、createRequest と同じ規則でないと同内容が別 hash になる）。
     const payload = await pinPresets(db, buildRunRequestPayload(experiment, approxRunForPayload));
     requestId = uuidv7();
     requestShortId = await createUniqueRequestShortId(db);

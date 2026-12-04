@@ -1,4 +1,4 @@
--- pose / costume / expression の本文の正本 (docs/domain-model.md「Preset」)。
+-- pose / costume / expression の本文の正本 (docs/domain-model-preset.md「Preset」)。
 -- catalog スナップショット (0014) と違い版を持ち、行は物理削除しない。
 -- recipe_ref では分けず、(recipe, kind, name, version) で一意。
 

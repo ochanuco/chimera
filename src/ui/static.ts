@@ -6,7 +6,7 @@ import { DEFAULT_STAGE_FRAME } from '../lib/request-rules';
 export const styleCss = `
 :root {
   color-scheme: dark;
-  /* 色・文字・余白・角丸・高さのトークン（docs/ui.md「部品とトークン」）。UI は無彩色で、色は絵と rating だけが持つ */
+  /* 色・文字・余白・角丸・高さのトークン（docs/ui-components.md「部品とトークン」）。UI は無彩色で、色は絵と rating だけが持つ */
   --bg: #151517;
   --bg-elevated: #1e1e21;
   --raised: #26262a;
@@ -41,7 +41,7 @@ export const styleCss = `
   --compare-bar-h: 76px;
   --rail-w: 56px;
   --thumb-ar: 2 / 3;
-  /* card-row（評価とブックマークの 1 行）の高さは固定（スケルトンと実カードを同じ寸法にするため。docs/ui.md「Gallery timeline」） */
+  /* card-row（評価とブックマークの 1 行）の高さは固定（スケルトンと実カードを同じ寸法にするため。docs/ui-gallery.md「Gallery timeline」） */
   --card-rate-h: var(--ctl-h);
   --card-row-h: calc(var(--card-rate-h) + 16px);
   /* 透過/余白を判別するための市松（img 自体は変更しない） */
@@ -335,7 +335,7 @@ h2 { font-size: 1.1rem; margin-top: 2rem; }
 .card.card-skeleton::before { content: ''; display: block; aspect-ratio: var(--thumb-ar); border-radius: var(--radius-ctl); background: var(--bg-elevated); }
 .card.card-skeleton::after { content: ''; display: block; height: var(--card-row-h); }
 
-/* position は .thumb-link 内でのみ絶対配置 (docs/ui.md「Gallery」) */
+/* position は .thumb-link 内でのみ絶対配置 (docs/ui-gallery.md「Gallery」) */
 .card-from-badge {
   display: inline-flex;
   align-items: center;
@@ -354,7 +354,7 @@ h2 { font-size: 1.1rem; margin-top: 2rem; }
 .card-from-badge-link { text-decoration: none; }
 .card-from-badge-link:hover { text-decoration: none; opacity: 0.85; }
 
-/* バッジはすべてサムネイルの左上に積む。上の段が元絵と進捗、下の段が安全度・公開済み・基準 (docs/ui.md「GenerationCard」) */
+/* バッジはすべてサムネイルの左上に積む。上の段が元絵と進捗、下の段が安全度・公開済み・基準 (docs/ui-gallery.md「GenerationCard」) */
 .card .thumb-link .thumb-badges {
   position: absolute;
   top: 6px;
@@ -917,7 +917,7 @@ body:has(#compare-bar:not(.hidden)) main { padding-bottom: calc(1.25rem + var(--
   min-height: 2rem;
 }
 
-/* 帯はグリッド直前、ピルは帯がスクロールアウトしている間だけ sticky ツールバー直下に浮かぶ (docs/ui.md「Gallery pending changes」) */
+/* 帯はグリッド直前、ピルは帯がスクロールアウトしている間だけ sticky ツールバー直下に浮かぶ (docs/ui-gallery.md「Gallery pending changes」) */
 .gallery-pending-strip {
   display: flex;
   align-items: center;
@@ -977,7 +977,7 @@ body:has(#compare-bar:not(.hidden)) main { padding-bottom: calc(1.25rem + var(--
 .load-more:hover,
 .load-newer:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
 
-/* Gallery タイムライン: 15 分枠の見出しはグリッドの全幅アイテム、右端に固定のレール (docs/ui.md「Gallery」) */
+/* Gallery タイムライン: 15 分枠の見出しはグリッドの全幅アイテム、右端に固定のレール (docs/ui-gallery.md「Gallery」) */
 .container:has([data-gallery-grid]) { padding-right: calc(var(--rail-w) + 1rem); }
 /* キュー状態をレールの列の左に寄せる。スマホは nav の幅に余裕が無いので寄せない */
 @media (min-width: 601px) {
@@ -1144,7 +1144,7 @@ details.section .section-body { margin-top: 0.6rem; }
 
 
 
-/* Generation Detail (docs/ui.md「Generation Detail」)。左に絵だけ、右の列に操作と情報 */
+/* Generation Detail (docs/ui-generation-detail.md「Generation Detail」)。左に絵だけ、右の列に操作と情報 */
 main:has(> .gd) { padding: 0; }
 body:has(#compare-bar:not(.hidden)) main:has(> .gd) { padding-bottom: var(--compare-bar-h); }
 .gd-image { padding: 16px 16px 0; display: flex; flex-direction: column; align-items: center; min-width: 0; }
@@ -1549,7 +1549,7 @@ body:has(#compare-bar:not(.hidden)) main:has(> .gd) { padding-bottom: var(--comp
 .compare-table .tok-uniq { background: rgba(95, 191, 123, 0.3); border-radius: 2px; }
 .compare-table .tok-partial { background: rgba(184, 171, 95, 0.35); border-radius: 2px; }
 .compare-legend { font-size: 0.75rem; color: var(--text-dim); margin: 0.75rem 0 0.25rem; }
-/* Experiment Detail の Compare セクション（Run を列にした Compare 表、docs/ui.md「Experiment View」） */
+/* Experiment Detail の Compare セクション（Run を列にした Compare 表、docs/ui-experiment.md「Experiment View」） */
 .exp-compare { margin-bottom: 1.5rem; }
 .exp-matrix-scroll { overflow-x: auto; }
 .exp-matrix { border-collapse: separate; border-spacing: 0.5rem; }
@@ -1755,7 +1755,7 @@ body:has(#compare-bar:not(.hidden)) main:has(> .gd) { padding-bottom: var(--comp
 .exp-facts-legend { color: var(--text-dim); font-size: 0.78rem; margin-bottom: 1rem; }
 .exp-facts-patches td { color: var(--text-dim); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; }
 
-/* ---- 枠エディタ (/frame/:shortId, docs/ui.md「枠」) ---- */
+/* ---- 枠エディタ (/frame/:shortId, docs/ui-workbench.md「枠」) ---- */
 .fr [hidden] { display: none !important; }
 .fr { padding: 0.8rem 1rem 2rem; max-width: 100%; box-sizing: border-box; }
 .fr-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1rem; margin-bottom: 0.6rem; }
@@ -1777,7 +1777,7 @@ body:has(#compare-bar:not(.hidden)) main:has(> .gd) { padding-bottom: var(--comp
 .fr-over { color: var(--bad); }
 .fr-submit { width: 100%; }
 
-/* ---- ワークベンチ (/work, docs/ui.md「Workbench」) と フチ / ボケの共通部品 ---- */
+/* ---- ワークベンチ (/work, docs/ui-workbench.md「Workbench」) と フチ / ボケの共通部品 ---- */
 .wb [hidden], .outline-editor [hidden], .dof-viewfinder [hidden] { display: none !important; }
 .wb-pill {
   font: inherit;
@@ -2826,7 +2826,7 @@ export const appJs = `
     return slider && stops.length > 0 ? stops[Number(slider.value)] : undefined;
   }
 
-  // worker-protocol.md「deliver」. Returns null when the form can't become options; quiet mode
+  // worker-protocol-payload.md「deliver」. Returns null when the form can't become options; quiet mode
   // (used by the preview) silences the alert on a malformed backdrop colour. Every control is optional
   // so the workbench's slimmer deliver form can share it.
   function deliverOptionsFrom(form, quiet) {
@@ -3976,7 +3976,7 @@ export const appJs = `
     window.addEventListener('scroll', updateGalleryPendingPill, { passive: true });
   }
 
-  // sessionStorage の compare set（タブ内限定、要素は { id, short_id }。docs/ui.md「Compare entry」）。
+  // sessionStorage の compare set（タブ内限定、要素は { id, short_id }。docs/ui-compare.md「Compare entry」）。
   // Gallery の選択モードでカードを押すとトグルし、#compare-bar がこの set を描く。
   var COMPARE_SET_KEY = 'chimera-compare-set';
   var COMPARE_MAX = 9;
@@ -4548,7 +4548,7 @@ export const appJs = `
     });
   }
 
-  // ---- Gallery timeline: 15-minute JST slot headers + the right-edge rail (docs/ui.md「Gallery」) ----
+  // ---- Gallery timeline: 15-minute JST slot headers + the right-edge rail (docs/ui-gallery.md「Gallery」) ----
   var GALLERY_WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
   var galleryTimeline = { ready: false, slots: [], counts: {}, index: {}, days: {}, dayOrder: [], starts: [], total: 0, fraction: 0, dragging: false, dragFraction: 0, refreshTimer: null, frame: 0 };
 
@@ -4892,7 +4892,7 @@ export const appJs = `
     syncGalleryThumb();
   }
 
-  // ---- Gallery skeleton layout: every slot's frames exist up front (docs/ui.md「Gallery timeline」) ----
+  // ---- Gallery skeleton layout: every slot's frames exist up front (docs/ui-gallery.md「Gallery timeline」) ----
   // The inline timeline (#gallery-timeline-data) names every slot and its count, so the whole list is
   // laid out with fixed-size frames at once; real cards replace them one-for-one as they near the viewport.
   var galleryFill = { inFlight: 0, busy: {}, retryAt: {}, headers: null, frame: 0, timer: 0 };
@@ -5237,7 +5237,7 @@ export const appJs = `
     else fetchGalleryTimeline();
   }
 
-  // ---- ワークベンチ (/work/:shortId, docs/ui.md「Workbench」) ----
+  // ---- ワークベンチ (/work/:shortId, docs/ui-workbench.md「Workbench」) ----
   var WB_PHASES = [
     { no: 1, label: '描き直し' },
     { no: 2, label: '彩度' },
@@ -5268,7 +5268,7 @@ export const appJs = `
     return [(paneWidth - w) / 2, (paneHeight - h) / 2, w, h];
   }
 
-  // 5 軌跡 (docs/worker-protocol.md「trail」): the same centripetal Catmull-Rom as the worker, in pixel space, phantom ends 2*p0 - p1.
+  // 5 軌跡 (docs/worker-protocol-payload-finish.md「trail」): the same centripetal Catmull-Rom as the worker, in pixel space, phantom ends 2*p0 - p1.
   function wbCatmull(p0, p1, p2, p3, t) {
     function knot(a, b) { return Math.max(1e-3, Math.sqrt(Math.hypot(b[0] - a[0], b[1] - a[1]))); }
     var t1 = knot(p0, p1);
@@ -5308,7 +5308,7 @@ export const appJs = `
     return out;
   }
 
-  // The trail plan (docs/worker-protocol.md「trail」): a literal port of the worker's imaging/trail.py plan(), checked against the
+  // The trail plan (docs/worker-protocol-payload-finish.md「trail」): a literal port of the worker's imaging/trail.py plan(), checked against the
   // shared fixture, so a seed draws the same particles here as on the worker.
   function wbTrailRng(seed) {
     var state = seed >>> 0;
@@ -7550,7 +7550,7 @@ export const appJs = `
   }
 
   // リロール (/reroll/{short_id}): 左 = 元絵、右 = seed だけ変えた generate の 4 枚。比較ペイン・ルーペ・キャプションの操作はワークベンチと共有する。
-  // docs/ui.md「Photos」: shrink to the longest side, store as PNG, and register it as an
+  // docs/ui-pages.md「Photos」: shrink to the longest side, store as PNG, and register it as an
   // import Request (parameters.kind = photo) with one job and one Generation.
   async function photoToPng(file, maxSide) {
     var bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
@@ -7617,7 +7617,7 @@ export const appJs = `
     });
   }
 
-  // docs/ui.md「参考画像」: shrink like a photo, POST /api/v1/references (multipart), then open the reference's page.
+  // docs/ui-pages.md「参考画像」: shrink like a photo, POST /api/v1/references (multipart), then open the reference's page.
   // One idempotency key per press, reused on a retry of the same press.
   var REFERENCE_PREVIEW_KEY = 'reference-preview:';
 
@@ -7695,7 +7695,7 @@ export const appJs = `
     });
   }
 
-  // /references/{short_id}: tag chips → reference_render, and the pictures drawn from this reference (docs/ui.md「参考画像」).
+  // /references/{short_id}: tag chips → reference_render, and the pictures drawn from this reference (docs/ui-pages.md「参考画像」).
   function initReferencePage() {
     var root = qs('[data-reference-page]');
     if (!root) return;
