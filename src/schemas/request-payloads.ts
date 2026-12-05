@@ -13,6 +13,7 @@ const keepSceneField = z.boolean().optional();
 const transparentField = z.boolean().nullable().optional();
 const backdropField = z.string().nullable().optional();
 const strokeLightField = z.enum(['even', 'n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw']).nullable().optional();
+const strokeShadowField = z.enum(['deep', 'offset', 'hatch', 'halftone']).nullable().optional();
 const seeThroughField = z.number().min(1).max(5).nullable().optional();
 const deliverSaturationField = z.number().min(0).max(1).optional();
 const outlineSchema = z
@@ -50,6 +51,7 @@ export const deliverOptionsSchema = z
     transparent: transparentField,
     backdrop: backdropField,
     stroke_light: strokeLightField,
+    stroke_shadow: strokeShadowField,
     outlines: outlinesField,
     light: lightField,
     see_through: seeThroughField,

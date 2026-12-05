@@ -180,7 +180,14 @@ describe('deliverOptionsSchema', () => {
     }
   });
 
+  it('accepts every stroke_shadow style and null', () => {
+    for (const v of ['deep', 'offset', 'hatch', 'halftone', null]) {
+      expect(validate(deliverOptionsSchema, { stroke_light: 'n', stroke_shadow: v }).ok).toBe(true);
+    }
+  });
+
   it.each([
+    ['stroke_shadow none', { stroke_shadow: 'none' }],
     ['stroke_light none', { stroke_light: 'none' }],
     ['dof in deliver options', { dof: { focus: [0.5, 0.5], f_number: 2.8 } }],
     ['null dof in deliver options', { dof: null }],
