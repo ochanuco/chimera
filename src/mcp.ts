@@ -805,6 +805,7 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
         'stroke_shadow (null, "deep", "offset", "hatch", "halftone", "hatch_fade", "brush" or "brush_hatch": draws the outermost outline\'s extrusion away from the light as a ' +
         'darker purple side, a shadow detached by a gap, diagonal hatching, or halftone dots; "hatch_fade" extends the outline itself further over hatching ' +
         'and breaks its tip into shrinking dots; "brush" sweeps it out as dry-brush streaks and "brush_hatch" does so over hatching; only with a stroke_light direction), ' +
+        'brush_texture (null or a brush strip name like "brush002", listed in list_catalog\'s deliver vocabulary: paints a "brush"/"brush_hatch" sweep with that scanned brush stroke instead of computed streaks), ' +
         'see_through (1-5, default 1: scales how much of the backdrop shows through see-through clothing drawn over ' +
         'the green key — 1 is the cut as solved, 3 lets three times as much through; the stored alpha cut is unchanged), ' +
         'saturation (0-1, the catalog default is 1: compresses the cut figure\'s saturation before the outlines are drawn, ' +
