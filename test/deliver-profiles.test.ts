@@ -181,7 +181,7 @@ describe('deliverOptionsSchema', () => {
   });
 
   it('accepts every stroke_shadow style and null', () => {
-    for (const v of ['deep', 'offset', 'hatch', 'halftone', null]) {
+    for (const v of ['deep', 'offset', 'hatch', 'halftone', 'hatch_fade', null]) {
       expect(validate(deliverOptionsSchema, { stroke_light: 'n', stroke_shadow: v }).ok).toBe(true);
     }
   });
