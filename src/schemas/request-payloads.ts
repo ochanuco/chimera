@@ -52,7 +52,6 @@ export const deliverOptionsSchema = z
     backdrop: backdropField,
     stroke_light: strokeLightField,
     stroke_shadow: strokeShadowField,
-    brush_texture: z.string().regex(/^brush\d{3}$/).nullable().optional(),
     outlines: outlinesField,
     light: lightField,
     see_through: seeThroughField,
