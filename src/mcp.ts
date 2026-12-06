@@ -798,7 +798,8 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
         'null delivers transparent unless transparent is false), ' +
         'transparent (true is the explicit form of an alpha-cut delivery with no backdrop; false keeps a backdrop even ' +
         'when backdrop is null), ' +
-        'outlines (array of up to 6 {color: "#rrggbb", width: percent of the long side, 0 < width <= 5}, innermost first; ' +
+        'outlines (array of up to 6 {color: "#rrggbb", width: percent of the long side, 0 < width <= 5, side?: "away"}, innermost first; ' +
+        'side "away" is for the outermost band only: it lies only away from the stroke_light direction and is not drawn when stroke_light is even; ' +
         'omitted or null = the catalog default, [] = no outline), ' +
         'stroke_light (shading of the outermost outline: n/ne/e/se/s/sw/w/nw is a light direction with a drop shadow on the far side; ' +
         '"even" (null is accepted as the same) is a uniform-width stroke), ' +

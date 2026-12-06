@@ -82,7 +82,7 @@ function optionRows(key: string, value: unknown): Row[] {
   }
   if (key === 'outlines' && Array.isArray(value)) {
     if (value.length === 0) return [[label, 'なし']];
-    return [[label, value.map((o) => (isRecord(o) ? `${formatScalar(o.color)} ${formatScalar(o.width)}%` : formatScalar(o))).join(' → ')]];
+    return [[label, value.map((o) => (isRecord(o) ? `${formatScalar(o.color)} ${formatScalar(o.width)}%${o.side === 'away' ? '（反対側）' : ''}` : formatScalar(o))).join(' → ')]];
   }
   if (key === 'light' && isRecord(value)) {
     const scene = typeof value.scene === 'string' ? (LIGHT_SCENE_LABELS[value.scene] ?? value.scene) : formatScalar(value.scene);
