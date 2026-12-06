@@ -204,17 +204,6 @@ function StageForm({ data }: { data: WorkbenchData }) {
               </button>
             </div>
           </div>
-          <div class="wb-field">
-            影 <span class="mono" data-wb-shadow-readout></span>
-            <div class="wb-pills" role="group" aria-label="影">
-              <button type="button" class="wb-pill wb-pill-on" data-wb-shadow="on">
-                影あり
-              </button>
-              <button type="button" class="wb-pill" data-wb-shadow="off">
-                影なし
-              </button>
-            </div>
-          </div>
           <a class="wb-pill" data-wb-frame-link href="#" hidden>
             枠に入れる…
           </a>

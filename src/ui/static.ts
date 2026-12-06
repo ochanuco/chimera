@@ -2723,7 +2723,7 @@ export const appJs = `
   }
 
   function outlineShadowValue(editor) {
-    var value = qs('[data-outline-shadow]', editor).getAttribute('data-value') || 'none';
+    var value = qs('[data-outline-shadow]', editor).getAttribute('data-value') || 'deep';
     return outlineStrokeValue(editor) === 'even' ? 'none' : value;
   }
 
@@ -2771,7 +2771,7 @@ export const appJs = `
       } else if (t.closest('[data-outline-reset]')) {
         setOutlineList(editor, outlineDefaults(editor));
         setOutlineStroke(editor, editor.getAttribute('data-stroke-default') || 'even');
-        setOutlineShadow(editor, 'none');
+        setOutlineShadow(editor, 'deep');
         return;
       } else if (row && t.closest('[data-outline-remove]')) {
         row.remove();
@@ -6153,7 +6153,6 @@ export const appJs = `
       stageMode: 'pattern',
       photo: null,
       place: null,
-      shadow: true,
       framed: true,
       lightingDir: '',
       lightingScene: '',
@@ -6271,31 +6270,6 @@ export const appJs = `
         node = node.refines_generation_id ? nodeById(node.refines_generation_id) : null;
       }
       return null;
-    }
-
-    // The stroke_light of the deliver a picture was cut out by, or undefined when that deliver left it to the worker.
-    function strokeLightOf(node) {
-      var guard = 0;
-      while (node && guard < 50) {
-        guard += 1;
-        if (node.kind === 'deliver') {
-          var o = node.options || {};
-          if (o.outlines && o.outlines.length === 0) return 'even';
-          return o.stroke_light;
-        }
-        node = node.refines_generation_id ? nodeById(node.refines_generation_id) : null;
-      }
-      return undefined;
-    }
-
-    // The shadow falls from the same light as the outermost outline's shading, else from the scene's light.
-    // undefined leaves the direction to the worker, which resolves it the same way.
-    function shadowDirection(node, sceneOn) {
-      var stroke = strokeLightOf(node);
-      if (stroke === undefined) return undefined;
-      if (stroke && stroke !== 'even') return stroke;
-      var scene = sceneOn ? sceneOf(node) : null;
-      return scene ? scene.from : null;
     }
 
     function photoStaged(node) {
@@ -6885,20 +6859,9 @@ export const appJs = `
         }
       }
       if (wb.active === 4) {
-        qsa('[data-wb-shadow]', root).forEach(function (b) {
-          b.classList.toggle('wb-pill-on', (b.getAttribute('data-wb-shadow') === 'on') === wb.shadow);
-        });
         qsa('[data-wb-framed]', root).forEach(function (b) {
           b.classList.toggle('wb-pill-on', (b.getAttribute('data-wb-framed') === 'on') === wb.framed);
         });
-        var shadowDir = shadowDirection(activeInputNode(), qs('input[name="wb_stage_scene"]', root).checked);
-        qs('[data-wb-shadow-readout]', root).textContent = !wb.shadow
-          ? ''
-          : shadowDir === undefined
-            ? '3 のフチの陰影の向き'
-            : shadowDir
-              ? 'from ' + shadowDir + '（3 のフチの陰影と同じ）'
-              : '向きが無いので付きません（3 のフチの陰影が均一）';
       }
       if (wb.active === 5 && wb.trail) {
         qsa('[data-wb-trail-template]', root).forEach(function (b) {
@@ -7058,11 +7021,7 @@ export const appJs = `
         var stageOptions = { backdrop: backdropOptions.backdrop };
         if (wb.framed) stageOptions.frame = JSON.parse(JSON.stringify(WB_DEFAULT_FRAME));
         var sceneOn = qs('input[name="wb_stage_scene"]', form).checked;
-        if (!wb.shadow) stageOptions.shadow_from = null;
-        else {
-          var dir = shadowDirection(activeInputNode(), sceneOn);
-          if (dir !== undefined) stageOptions.shadow_from = dir;
-        }
+        stageOptions.shadow_from = null;
         // The scene is inherited by the worker; unchecking it asks for none.
         if (sceneOf(activeInputNode()) && !sceneOn) stageOptions.light = null;
         return { kind: 'stage', options: stageOptions };
@@ -7277,11 +7236,6 @@ export const appJs = `
       var framePill = t.closest('[data-wb-framed]');
       if (framePill) {
         wb.framed = framePill.getAttribute('data-wb-framed') === 'on';
-        return render();
-      }
-      var shadowPill = t.closest('[data-wb-shadow]');
-      if (shadowPill) {
-        wb.shadow = shadowPill.getAttribute('data-wb-shadow') === 'on';
         return render();
       }
       var trailPick = t.closest('[data-wb-trail-template]');
