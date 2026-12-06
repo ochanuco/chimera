@@ -1820,17 +1820,10 @@ body:has(#compare-bar:not(.hidden)) main:has(> .gd) { padding-bottom: var(--comp
 .outline-stroke .compass-btn { width: 2.25rem; height: 2.25rem; }
 
 .outline-editor { display: flex; flex-direction: column; gap: 0.5rem; }
-.outline-rows { display: flex; flex-direction: column; gap: 0.4rem; }
-.outline-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; min-width: 0; padding-bottom: 0.3rem; border-bottom: 1px solid var(--border); }
-.outline-n { width: 0.9rem; font-size: 0.75rem; color: var(--text-dim); font-family: ui-monospace, monospace; }
-.outline-color { flex: none; width: 2rem; height: 2rem; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-elevated); }
-.outline-width { order: 9; flex: 1 1 100%; min-width: 0; margin: 0; }
-.outline-pct { flex: none; width: 3.4rem; margin-right: auto; text-align: left; white-space: nowrap; font-size: 0.72rem; font-family: ui-monospace, monospace; }
 .outline-actions { display: flex; gap: 0.4rem; }
 .outline-actions .wb-pill { flex: 1 1 0; }
 .outline-stroke { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: var(--text-dim); }
 .outline-stroke-compass { flex-basis: 100%; }
-.outline-stroke-shadow { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .dof-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.9rem; margin: 0.3rem 0; padding: 0; border: 0; font-size: 0.85rem; }
 .dof-scope legend { float: left; padding: 0; margin-right: 0.5rem; color: var(--text-dim); }
 .dof-viewfinder, .ref-pose-follow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0.3rem 0; font-size: 0.85rem; }
@@ -2655,106 +2648,44 @@ export const appJs = `
     });
   }
 
-  // ---- フチ (outline list) editor ----
-  function outlineRows(editor) {
-    return qsa('[data-outline-row]', editor);
+  // ---- フチ editor: the outline style and the light direction ----
+  function outlineStyleValue(editor) {
+    return qs('[data-outline-style]', editor).getAttribute('data-value') || 'extruded';
   }
 
-  function outlineNumberLabel(width) {
-    return String(Number(Number(width).toFixed(2)));
+  function outlineStrokeValue(editor) {
+    return qs('[data-compass="stroke"]', editor).getAttribute('data-value') || 'n';
   }
 
-  function renumberOutlineRows(editor) {
-    var rows = outlineRows(editor);
-    rows.forEach(function (row, i) {
-      qs('.outline-n', row).textContent = String(i + 1);
-      qs('[data-outline-up]', row).disabled = i === 0;
-      qs('[data-outline-down]', row).disabled = i === rows.length - 1;
+  // e.g. 「立体 · 光 n」 or 「平ら」.
+  function outlineSummaryText(editor) {
+    return outlineStyleValue(editor) === 'flat' ? '平ら' : '立体 · 光 ' + outlineStrokeValue(editor);
+  }
+
+  function refreshOutlineEditor(editor) {
+    var style = outlineStyleValue(editor);
+    qsa('[data-style-value]', editor).forEach(function (b) {
+      b.classList.toggle('wb-pill-on', b.getAttribute('data-style-value') === style);
     });
-    var max = Number(editor.getAttribute('data-outline-max-count')) || 6;
-    qs('[data-outline-add]', editor).disabled = rows.length >= max;
-    qs('[data-outline-stroke]', editor).hidden = rows.length === 0;
+    qs('[data-outline-stroke]', editor).hidden = style === 'flat';
     var summary = editor.closest('details') ? qs('[data-wb-outline-summary]', editor.closest('details')) : null;
     if (summary) summary.textContent = outlineSummaryText(editor);
   }
 
-  var OUTLINE_COLOR_NAMES = { '#ffffff': '白', '#885b80': '紫' };
-  var OUTLINE_SHADOW_NAMES = { deep: 'べた', offset: '離す', hatch: '斜線', halftone: '網点', hatch_fade: '斜線と点' };
-
-  // e.g. 「白 0.8 + 紫 3」; a directional shading is appended, an even one is the unremarkable default.
-  function outlineSummaryText(editor) {
-    var list = outlinesFrom(editor);
-    if (list.length === 0) return 'なし';
-    var text = list.map(function (o) {
-      return (OUTLINE_COLOR_NAMES[o.color.toLowerCase()] || o.color) + ' ' + outlineNumberLabel(o.width);
-    }).join(' + ');
-    var stroke = outlineStrokeValue(editor);
-    if (stroke === 'even') return text;
-    var shadow = OUTLINE_SHADOW_NAMES[outlineShadowValue(editor)];
-    return text + ' · 陰影 ' + stroke + (shadow ? ' · 影 ' + shadow : '');
-  }
-
-  function addOutlineRow(editor, color, width) {
-    var template = qs('[data-outline-row-template]', editor);
-    var row = template.content.firstElementChild.cloneNode(true);
-    qs('[data-outline-color]', row).value = color;
-    var range = qs('[data-outline-width]', row);
-    range.value = String(width);
-    qs('[data-outline-pct]', row).textContent = outlineNumberLabel(range.value) + '%';
-    qs('[data-outline-rows]', editor).appendChild(row);
-  }
-
-  function setOutlineList(editor, list) {
-    qs('[data-outline-rows]', editor).textContent = '';
-    list.forEach(function (o) { addOutlineRow(editor, o.color, o.width); });
-    renumberOutlineRows(editor);
-  }
-
-  function outlineDefaults(editor) {
-    try { return JSON.parse(editor.getAttribute('data-outline-default') || '[]'); } catch (e) { return []; }
-  }
-
-  // [{color, width, lean?}, ...] inside -> outside, as the deliver option wants it; lean only with a light direction.
-  function outlinesFrom(editor) {
-    var lean = Number(editor.getAttribute('data-outline-lean'));
-    if (!(lean >= 0 && lean < 1)) lean = 0.5;
-    var lit = outlineStrokeValue(editor) !== 'even';
-    return outlineRows(editor).map(function (row) {
-      var o = { color: qs('[data-outline-color]', row).value, width: Number(qs('[data-outline-width]', row).value) };
-      if (lit) o.lean = lean;
-      return o;
-    });
-  }
-
-  function outlineStrokeValue(editor) {
-    return qs('[data-outline-stroke]', editor).getAttribute('data-value') || 'even';
-  }
-
-  function outlineShadowValue(editor) {
-    var value = qs('[data-outline-shadow]', editor).getAttribute('data-value') || 'deep';
-    return outlineStrokeValue(editor) === 'even' ? 'none' : value;
-  }
-
-  function setOutlineShadow(editor, value) {
-    var box = qs('[data-outline-shadow]', editor);
-    box.setAttribute('data-value', value);
-    qsa('[data-shadow-value]', box).forEach(function (b) {
-      b.classList.toggle('wb-pill-on', b.getAttribute('data-shadow-value') === value);
-    });
-    renumberOutlineRows(editor);
+  function setOutlineStyle(editor, value) {
+    qs('[data-outline-style]', editor).setAttribute('data-value', value);
+    refreshOutlineEditor(editor);
   }
 
   function setOutlineStroke(editor, value) {
-    var box = qs('[data-outline-stroke]', editor);
-    var dir = value !== 'even';
-    box.setAttribute('data-value', value);
-    qsa('[data-stroke-mode]', box).forEach(function (b) {
-      b.classList.toggle('wb-pill-on', (b.getAttribute('data-stroke-mode') === 'dir') === dir);
-    });
-    qs('[data-outline-stroke-compass]', box).hidden = !dir;
-    qs('[data-outline-shadow]', box).hidden = !dir;
-    if (dir) setCompassValue(qs('[data-compass="stroke"]', box), value);
-    renumberOutlineRows(editor);
+    setCompassValue(qs('[data-compass="stroke"]', editor), value);
+    refreshOutlineEditor(editor);
+  }
+
+  // The deliver options the editor stands for: extruded from a light direction, or the recipe's rows flat.
+  function outlineOptionsFrom(editor) {
+    if (outlineStyleValue(editor) === 'flat') return { outline_style: 'flat', stroke_light: 'even' };
+    return { outline_style: 'extruded', stroke_light: outlineStrokeValue(editor) };
   }
 
   function setCompassValue(compass, value) {
@@ -2767,53 +2698,20 @@ export const appJs = `
   }
 
   function initOutlineEditors() {
-    qsa('[data-outline-editor]').forEach(renumberOutlineRows);
+    qsa('[data-outline-editor]').forEach(refreshOutlineEditor);
     document.addEventListener('click', function (ev) {
       var t = ev.target.closest ? ev.target : null;
       if (!t) return;
       var editor = t.closest('[data-outline-editor]');
       if (!editor) return;
-      var row = t.closest('[data-outline-row]');
-      if (t.closest('[data-outline-add]')) {
-        if (outlineRows(editor).length >= (Number(editor.getAttribute('data-outline-max-count')) || 6)) return;
-        addOutlineRow(editor, '#d9c6ee', 0.8);
-      } else if (t.closest('[data-outline-reset]')) {
-        setOutlineList(editor, outlineDefaults(editor));
-        setOutlineStroke(editor, editor.getAttribute('data-stroke-default') || 'even');
-        setOutlineShadow(editor, 'deep');
-        return;
-      } else if (row && t.closest('[data-outline-remove]')) {
-        row.remove();
-      } else if (row && t.closest('[data-outline-up]')) {
-        if (row.previousElementSibling) row.parentNode.insertBefore(row, row.previousElementSibling);
-      } else if (row && t.closest('[data-outline-down]')) {
-        if (row.nextElementSibling) row.parentNode.insertBefore(row.nextElementSibling, row);
-      } else if (t.closest('[data-stroke-mode]')) {
-        var mode = t.closest('[data-stroke-mode]').getAttribute('data-stroke-mode');
-        var current = qs('[data-compass="stroke"]', editor).getAttribute('data-value') || 'nw';
-        setOutlineStroke(editor, mode === 'dir' ? current : 'even');
-        return;
-      } else if (t.closest('[data-shadow-value]')) {
-        setOutlineShadow(editor, t.closest('[data-shadow-value]').getAttribute('data-shadow-value'));
-        return;
+      if (t.closest('[data-outline-reset]')) {
+        setOutlineStyle(editor, editor.getAttribute('data-outline-style-default') || 'extruded');
+        setOutlineStroke(editor, editor.getAttribute('data-stroke-default') || 'n');
+      } else if (t.closest('[data-style-value]')) {
+        setOutlineStyle(editor, t.closest('[data-style-value]').getAttribute('data-style-value'));
       } else if (t.closest('[data-compass="stroke"] [data-compass-dir]')) {
         setOutlineStroke(editor, t.closest('[data-compass-dir]').getAttribute('data-compass-dir'));
-        return;
-      } else {
-        return;
       }
-      renumberOutlineRows(editor);
-    });
-    document.addEventListener('input', function (ev) {
-      var range = ev.target;
-      if (!(range instanceof HTMLInputElement) || !range.hasAttribute('data-outline-width')) return;
-      var pct = qs('[data-outline-pct]', range.closest('[data-outline-row]'));
-      if (pct) pct.textContent = outlineNumberLabel(range.value) + '%';
-      renumberOutlineRows(range.closest('[data-outline-editor]'));
-    });
-    document.addEventListener('input', function (ev) {
-      var color = ev.target;
-      if (color instanceof HTMLInputElement && color.hasAttribute('data-outline-color')) renumberOutlineRows(color.closest('[data-outline-editor]'));
     });
   }
 
@@ -2882,12 +2780,9 @@ export const appJs = `
 
     var editor = qs('[data-outline-editor]', form);
     if (editor) {
-      options.outlines = outlinesFrom(editor);
-      if (options.outlines.length > 0) {
-        options.stroke_light = outlineStrokeValue(editor);
-        var shadow = outlineShadowValue(editor);
-        if (shadow !== 'none') options.stroke_shadow = shadow;
-      }
+      var outlineOptions = outlineOptionsFrom(editor);
+      options.outline_style = outlineOptions.outline_style;
+      options.stroke_light = outlineOptions.stroke_light;
     }
 
     // A light scene given here carries its own direction.
@@ -6319,7 +6214,10 @@ export const appJs = `
       if (kind === 'repair') return o.parts ? o.parts.join('+') : '手と足';
       if (kind === 'masked_redraw') return (o.regions ? o.regions.length : 0) + ' か所 · ' + (o.prompt_patch || '');
       if (kind === 'deliver') {
-        var bands = o.outlines ? 'フチ ' + o.outlines.length + ' 本' : 'フチ 既定';
+        var bands = o.outlines && o.outlines.length === 0 ? 'フチなし'
+          : o.outline_style === 'extruded' ? 'フチ 立体'
+          : o.outline_style === 'flat' ? 'フチ 平ら'
+          : o.outlines ? 'フチ ' + o.outlines.length + ' 本' : 'フチ 既定';
         return (o.backdrop === null ? '透過' : '背景あり') + ' · ' + bands;
       }
       if (kind === 'dof') {

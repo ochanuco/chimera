@@ -223,24 +223,16 @@ describe('GET /work/:shortId', () => {
     expect(form).toMatch(/<details class="wb-acc" open="">\s*<summary>\s*フチ/);
     expect(form).toContain('data-outline-editor');
     expect(form).toContain('光の向き');
-    const defaults = JSON.parse((form.match(/data-outline-default="([^"]*)"/)?.[1] ?? '').replace(/&quot;/g, '"'));
-    expect(defaults).toEqual([
-      { color: '#ffffff', width: 0.4 },
-      { color: '#885b80', width: 1.04 },
-      { color: '#4f3d58', width: 1.25 },
-    ]);
-    expect(form.match(/data-outline-row="true"/g)).toHaveLength(3 + 1);
-    expect(form).not.toContain('data-outline-side');
-    expect(form).not.toContain('反対側');
-    expect(form).toContain('data-outline-lean="0.5"');
+    expect(form).toContain('data-outline-style-default="extruded"');
+    expect(form).toContain('data-stroke-default="n"');
+    expect(form).toMatch(/data-style-value="extruded">\s*立体/);
+    expect(form).toMatch(/data-style-value="flat">\s*平ら/);
+    expect(form).toMatch(/data-compass="stroke" data-value="n"/);
     expect(form).toContain('既定に戻す');
-    expect(form).not.toContain('白・紫に戻す');
-    expect(appJs).toContain('if (lit) o.lean = lean;');
-    expect(appJs).not.toContain('o.side');
-    expect(appJs).toContain('setOutlineList(editor, outlineDefaults(editor));');
-    expect(form).toMatch(/data-outline-shadow="true" data-value="deep" hidden=""/);
-    for (const value of ['none', 'deep', 'offset', 'hatch', 'halftone', 'hatch_fade']) expect(form).toContain(`data-shadow-value="${value}"`);
-    expect(appJs).toContain('options.stroke_shadow = shadow');
+    for (const gone of ['data-outline-row', 'data-outline-add', 'data-shadow-value', 'data-outline-lean']) expect(form).not.toContain(gone);
+    expect(appJs).toContain('options.outline_style = outlineOptions.outline_style;');
+    expect(appJs).not.toContain('options.stroke_shadow');
+    expect(appJs).not.toContain('options.outlines = ');
     expect(form).not.toContain('name="repin"');
     for (const name of ['recolor', 'skin', 'keep_legwear', 'wb_deliver_size']) expect(form).not.toContain(`name="${name}"`);
     expect(appJs).not.toMatch(/recolor|keep_legwear|deliver_size|name="skin"/);
@@ -543,9 +535,9 @@ describe('GET /work/:shortId', () => {
     }
   });
 
-  it('summarises the outline list in the フチ summary', () => {
+  it('summarises the outline style in the フチ summary', () => {
     expect(appJs).toContain('function outlineSummaryText(editor)');
-    expect(appJs).toContain("OUTLINE_COLOR_NAMES = { '#ffffff': '白', '#885b80': '紫' }");
+    expect(appJs).toContain("return outlineStyleValue(editor) === 'flat' ? '平ら' : '立体 · 光 ' + outlineStrokeValue(editor);");
   });
 
   it('phase 7 has the F-number slider over the catalog stops, the three scope boxes, the viewfinder choices and the photo dials', async () => {

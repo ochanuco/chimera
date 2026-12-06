@@ -789,7 +789,7 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
         'layer assets (figure, outline, backdrop) that dof_generation blurs. ' +
         'options is optional; an omitted field resolves to the recipe\'s published deliver default — ' +
         'list_catalog\'s recipes[].deliver.defaults is where these are published, the same values the WebUI form presets ' +
-        'from, so look them up per-recipe rather than hardcoding (stroke_light "n", backdrop "dots", saturation and outlines across ' +
+        'from, so look them up per-recipe rather than hardcoding (stroke_light "n", outline_style "extruded", backdrop "dots", saturation and outlines across ' +
         'recipes). An explicit null keeps its own meaning rather than falling back to a default. Fields: ' +
         'keep_scene (keep background/scene), ' +
         'backdrop (a pattern name — list_catalog\'s top-level backdrops lists what\'s published, e.g. "stripes" — ' +
@@ -798,15 +798,17 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
         'null delivers transparent unless transparent is false), ' +
         'transparent (true is the explicit form of an alpha-cut delivery with no backdrop; false keeps a backdrop even ' +
         'when backdrop is null), ' +
+        'outline_style ("extruded", the default when outlines is omitted: a thin white band all round and the outer colour pushed away ' +
+        'from the stroke_light direction, with inked edges and its own fading shadow, so stage adds none; "flat", the default when outlines ' +
+        'is given: the outlines rows as given), ' +
         'outlines (array of up to 6 {color: "#rrggbb", width: percent of the long side, 0 < width <= 5, lean?: 0 <= lean < 1, side?: "away"}, innermost first; ' +
-        'with a stroke_light direction a band with lean is shifted lean x width away from the light, thinner on the light side and thicker opposite; ' +
-        'side "away" (outermost band only) lies only away from the light and is not drawn when stroke_light is even; ' +
-        'omitted or null = the catalog default, [] = no outline), ' +
-        'stroke_light (shading of the outermost outline: n/ne/e/se/s/sw/w/nw is a light direction with a drop shadow on the far side; ' +
-        '"even" (null is accepted as the same) is a uniform-width stroke), ' +
-        'stroke_shadow (null, "deep", "offset", "hatch", "halftone" or "hatch_fade": draws the outermost outline\'s extrusion away from the light as a ' +
-        'darker purple side, a shadow detached by a gap, diagonal hatching, or halftone dots; "hatch_fade" extends the outline itself further over hatching ' +
-        'and breaks its tip into shrinking dots; only with a stroke_light direction), ' +
+        'extruded takes only the colours of the first and last of two rows; under flat, with a stroke_light direction a band with lean is shifted ' +
+        'lean x width away from the light, and side "away" (outermost band only) lies only away from the light; ' +
+        'omitted or null = the catalog default, [] = no outline and no shadow), ' +
+        'stroke_light (the light direction n/ne/e/se/s/sw/w/nw the outline is drawn from; "even" (null is accepted as the same) draws the ' +
+        'recipe\'s bands flat and uniform), ' +
+        'stroke_shadow (flat only: null, "deep", "offset", "hatch", "halftone" or "hatch_fade", the outermost outline\'s shadow away from the light; ' +
+        'only with a stroke_light direction), ' +
         'see_through (1-5, default 1: scales how much of the backdrop shows through see-through clothing drawn over ' +
         'the green key — 1 is the cut as solved, 3 lets three times as much through; the stored alpha cut is unchanged), ' +
         'saturation (0-1, the catalog default is 1: compresses the cut figure\'s saturation before the outlines are drawn, ' +
@@ -1348,7 +1350,7 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
         'has them, per-recipe parameters, `angles` / `framings` (the words generation.parameters.angle / .framing ' +
         'accept, with Japanese `angle_labels` / `framing_labels`), the patches vocabulary, `dials` (word -> number maps for deliver ' +
         'dial-able options, keyed by the option name — the word vocabulary deliver_generation accepts ' +
-        'in place of a number), `deliver` (defaults, outlines, stroke_light, backdrop_color: what deliver_generation resolves ' +
+        'in place of a number), `deliver` (defaults, outline_style, outlines, stroke_light, backdrop_color: what deliver_generation resolves ' +
         'omitted options to), the top-level `dof` section (F-number range, scope and viewfinder defaults), the top-level `lens` section (strength range and default, center default, shape choices, sphere radius range), the top-level `photo` section (placement, height, stand, nearer, focus, F-number and focal_length defaults) and `redraw` (the hires default denoise), the top-level `backdrops` ' +
         'name/label list (deliver_generation\'s backdrop pattern ' +
         'choices; omitted when the catalog has none), and git info. No prompt bodies — use get_catalog_pose for a ' +

@@ -2,7 +2,6 @@
 
 import { nowIso } from './db';
 import type { RecipeCatalogDoc } from '../schemas/catalogs';
-import { MAX_OUTLINES } from './request-rules';
 import type { RecipeCatalogRow } from '../types';
 
 function extractNames(value: unknown): string[] {
@@ -336,45 +335,6 @@ export function findDof(doc: RecipeCatalogDoc): DofCatalog | null {
     guideRadiusPerF: typeof guide === 'number' && Number.isFinite(guide) && guide > 0 ? guide : null,
     focalLength: parseFocalLength(plainObject(dof.photo)?.focal_length),
   };
-}
-
-export interface DeliverOutline {
-  color: string;
-  width: number;
-}
-
-export interface DeliverOutlines {
-  /** `deliver.outlines.default`: innermost first. */
-  default: DeliverOutline[];
-  /** `deliver.outlines.lean`: how far each band shifts from the light, as a fraction of its width. */
-  lean: number;
-  /** `deliver.outlines.dark_band`: the band drawn outside `default`; null when the catalog lacks it. */
-  darkBand: DeliverOutline | null;
-  /** `deliver.outlines.max_count`: most outlines a delivery takes. */
-  maxCount: number;
-  /** `deliver.outlines.max_width`: largest width, in percent of the long side. */
-  maxWidth: number;
-}
-
-/** `recipes[].deliver.outlines` for one recipe name — the default outline list plus its limits. null when absent or any default entry is not `{color: #rrggbb, width: number}`. */
-export function findDeliverOutlines(doc: RecipeCatalogDoc, recipeName: string): DeliverOutlines | null {
-  const outlines = plainObject(plainObject(findRecipe(doc, recipeName)?.deliver)?.outlines);
-  if (!outlines || !Array.isArray(outlines.default)) return null;
-  const list: DeliverOutline[] = [];
-  for (const item of outlines.default) {
-    const entry = plainObject(item);
-    if (!entry || typeof entry.color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(entry.color) || typeof entry.width !== 'number') return null;
-    list.push({ color: entry.color, width: entry.width });
-  }
-  const maxCount = typeof outlines.max_count === 'number' ? outlines.max_count : MAX_OUTLINES;
-  const maxWidth = typeof outlines.max_width === 'number' ? outlines.max_width : 5;
-  const band = plainObject(outlines.dark_band);
-  const darkBand: DeliverOutline | null =
-    band && typeof band.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(band.color) && typeof band.width === 'number'
-      ? { color: band.color, width: band.width }
-      : null;
-  const lean = typeof outlines.lean === 'number' && outlines.lean >= 0 && outlines.lean < 1 ? outlines.lean : 0.5;
-  return { default: list, darkBand, lean, maxCount, maxWidth };
 }
 
 /** Looks up a single pose record (full body, prompts included) by recipe name + pose name. Either miss returns null. */

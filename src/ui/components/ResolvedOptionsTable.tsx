@@ -28,7 +28,8 @@ const OPTION_LABELS: Record<string, string> = {
   keep_legwear: 'keep legwear',
   backdrop: '背景',
   light: '光源',
-  stroke_light: '紫縁',
+  stroke_light: '光の向き',
+  outline_style: 'フチの形',
   stroke_shadow: '影',
   outlines: 'フチ',
   repair: '部分描き直し',
@@ -93,8 +94,9 @@ function optionRows(key: string, value: unknown): Row[] {
   if (key === 'stroke_light') {
     if (value === 'even') return [[label, '均等']];
     if (value === 'none') return [[label, '無し']];
-    if (typeof value === 'string') return [[label, `立体（${directionLabel(value)}）`]];
+    if (typeof value === 'string') return [[label, directionLabel(value)]];
   }
+  if (key === 'outline_style' && typeof value === 'string') return [[label, value === 'extruded' ? '立体' : value === 'flat' ? '平ら' : value]];
   if (key === 'stroke_shadow' && typeof value === 'string') return [[label, STROKE_SHADOW_LABELS[value] ?? value]];
   if (key === 'backdrop') {
     if (value === null) return [[label, '透過 PNG']];

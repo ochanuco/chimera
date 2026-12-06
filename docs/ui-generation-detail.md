@@ -212,11 +212,9 @@ promptをpass 1のpositiveに対して差分表示したチップ）を追加し
 
 #### フチのリスト
 
-ワークベンチの納品フェーズの編集欄（`OutlineEditor`）です。内側から外側の順に、1本ごとに色（`input[type=color]`）・幅
-（0.2〜`deliver.outlines.max_width`、刻み0.02、長辺に対する%）・内側へ / 外側へ / 消すのアイコンボタンを持つ行を並べます。`+ 外側に足す`
-（`deliver.outlines.max_count`、無ければ6本まで）と、catalogの`deliver.outlines.default`（無ければ白0.4% + 紫1.04%）に戻す`白・紫に戻す`があります。
-フチが1本以上あるときだけ`一番外の陰影`として`均一`（`even`）と`光の向きで陰影`（8方向のコンパス、向きが`stroke_light`）を出します。初期値は
-catalogの`deliver.defaults.stroke_light`（`even`か向きのときだけ。それ以外は`even`）です。
+ワークベンチの納品フェーズの編集欄（`OutlineEditor`）です。`形`の`立体`（`outline_style: "extruded"`）と`平ら`（`"flat"`）を選び、
+`立体`のときだけ`光の向き`（8方向のコンパス、向きが`stroke_light`）を出します。フチの色と太さはレシピの既定で、ここでは変えません。
+初期値はcatalogの`deliver.defaults.outline_style`と`deliver.defaults.stroke_light`（向きのときだけ。それ以外は`n`）で、`既定に戻す`でそこへ戻します。
 
 #### Requests
 

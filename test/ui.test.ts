@@ -446,7 +446,7 @@ describe('Web GUI pages', () => {
     const html = await res.text();
     expect(html).toContain('仕上げの解決値');
     expect(html).toContain('deliver only');
-    expect(html).toContain('紫縁');
+    expect(html).toContain('光の向き');
   });
 
   it('GET /g/:short_id?partial=lightbox no longer returns a fragment -- the lightbox was dropped, so it renders the normal full page', async () => {
