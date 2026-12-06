@@ -81,6 +81,18 @@ describe('deliver request', () => {
     expect((await create('deliver', { generation_id: generation.id })).status).toBe(201);
   });
 
+  it('accepts side away on an outline band and rejects any other side', async () => {
+    const { generation } = await createGeneration();
+    const bands = [{ color: '#ffffff', width: 0.4 }, { color: '#4f3d58', width: 1.872, side: 'away' }];
+    const ok = await create('deliver', { generation_id: generation.id, options: { outlines: bands, stroke_light: 'n' } });
+    expect(ok.status).toBe(201);
+    expect(ok.body.payload).toEqual({ generation_id: generation.id, options: { outlines: bands, stroke_light: 'n' } });
+    for (const side of ['toward', 'AWAY', '', null]) {
+      const bad = await create('deliver', { generation_id: generation.id, options: { outlines: [{ color: '#ffffff', width: 1, side }] } });
+      expect(bad.status).toBe(400);
+    }
+  });
+
   it('rejects the removed options recolor, skin, keep_legwear, deliver_size and repin', async () => {
     const { generation } = await createGeneration();
     for (const options of [{ recolor: true }, { skin: true }, { keep_legwear: 0.5 }, { keep_legwear: true }, { deliver_size: 1536 }, { repin: true }]) {

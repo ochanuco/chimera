@@ -17,7 +17,7 @@ const strokeShadowField = z.enum(['deep', 'offset', 'hatch', 'halftone', 'hatch_
 const seeThroughField = z.number().min(1).max(5).nullable().optional();
 const deliverSaturationField = z.number().min(0).max(1).optional();
 const outlineSchema = z
-  .object({ color: z.string().regex(/^#[0-9a-f]{6}$/i), width: z.number().gt(0).lte(5) })
+  .object({ color: z.string().regex(/^#[0-9a-f]{6}$/i), width: z.number().gt(0).lte(5), side: z.literal('away').optional() })
   .strict();
 const outlinesField = z.array(outlineSchema).max(MAX_OUTLINES).nullable().optional();
 const cutField = z.boolean().optional();

@@ -732,9 +732,12 @@ describe('findDeliverOutlines', () => {
 
   it('reads the default list and limits, falling back to 6 / 5', async () => {
     const list = [{ color: '#ffffff', width: 0.4 }, { color: '#885b80', width: 1.04 }];
-    expect(await read({ default: list, max_count: 4, max_width: 3 })).toEqual({ default: list, maxCount: 4, maxWidth: 3 });
-    expect(await read({ default: list })).toEqual({ default: list, maxCount: 6, maxWidth: 5 });
-    expect(await read({ default: [] })).toEqual({ default: [], maxCount: 6, maxWidth: 5 });
+    expect(await read({ default: list, max_count: 4, max_width: 3 })).toEqual({ default: list, darkBand: null, maxCount: 4, maxWidth: 3 });
+    expect(await read({ default: list })).toEqual({ default: list, darkBand: null, maxCount: 6, maxWidth: 5 });
+    expect(await read({ default: [] })).toEqual({ default: [], darkBand: null, maxCount: 6, maxWidth: 5 });
+    const band = { color: '#4f3d58', width: 1.872, side: 'away' };
+    expect(await read({ default: list, dark_band: band })).toEqual({ default: list, darkBand: band, maxCount: 6, maxWidth: 5 });
+    expect(await read({ default: list, dark_band: { color: 'x', width: 1 } })).toEqual({ default: list, darkBand: null, maxCount: 6, maxWidth: 5 });
   });
 
   it('is null when absent or any default entry is malformed', async () => {

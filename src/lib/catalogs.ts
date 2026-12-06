@@ -341,11 +341,15 @@ export function findDof(doc: RecipeCatalogDoc): DofCatalog | null {
 export interface DeliverOutline {
   color: string;
   width: number;
+  /** Set on the outermost band only: it lies away from the stroke_light direction. */
+  side?: 'away';
 }
 
 export interface DeliverOutlines {
   /** `deliver.outlines.default`: innermost first. */
   default: DeliverOutline[];
+  /** `deliver.outlines.dark_band`: the away-side band drawn outside `default`; null when the catalog lacks it. */
+  darkBand: DeliverOutline | null;
   /** `deliver.outlines.max_count`: most outlines a delivery takes. */
   maxCount: number;
   /** `deliver.outlines.max_width`: largest width, in percent of the long side. */
@@ -364,7 +368,12 @@ export function findDeliverOutlines(doc: RecipeCatalogDoc, recipeName: string): 
   }
   const maxCount = typeof outlines.max_count === 'number' ? outlines.max_count : MAX_OUTLINES;
   const maxWidth = typeof outlines.max_width === 'number' ? outlines.max_width : 5;
-  return { default: list, maxCount, maxWidth };
+  const band = plainObject(outlines.dark_band);
+  const darkBand: DeliverOutline | null =
+    band && typeof band.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(band.color) && typeof band.width === 'number'
+      ? { color: band.color, width: band.width, side: 'away' }
+      : null;
+  return { default: list, darkBand, maxCount, maxWidth };
 }
 
 /** Looks up a single pose record (full body, prompts included) by recipe name + pose name. Either miss returns null. */

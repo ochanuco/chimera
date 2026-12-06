@@ -1825,6 +1825,7 @@ body:has(#compare-bar:not(.hidden)) main:has(> .gd) { padding-bottom: var(--comp
 .outline-n { width: 0.9rem; font-size: 0.75rem; color: var(--text-dim); font-family: ui-monospace, monospace; }
 .outline-color { flex: none; width: 2rem; height: 2rem; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-elevated); }
 .outline-width { order: 9; flex: 1 1 100%; min-width: 0; margin: 0; }
+.outline-side { flex: none; font-size: 0.72rem; color: var(--text-dim); }
 .outline-pct { flex: none; width: 3.4rem; margin-right: auto; text-align: left; white-space: nowrap; font-size: 0.72rem; font-family: ui-monospace, monospace; }
 .outline-actions { display: flex; gap: 0.4rem; }
 .outline-actions .wb-pill { flex: 1 1 0; }
@@ -2669,7 +2670,9 @@ export const appJs = `
     rows.forEach(function (row, i) {
       qs('.outline-n', row).textContent = String(i + 1);
       qs('[data-outline-up]', row).disabled = i === 0;
-      qs('[data-outline-down]', row).disabled = i === rows.length - 1;
+      var next = rows[i + 1];
+      qs('[data-outline-down]', row).disabled = !next || next.hasAttribute('data-outline-side');
+      if (row.hasAttribute('data-outline-side')) qs('[data-outline-up]', row).disabled = true;
     });
     var max = Number(editor.getAttribute('data-outline-max-count')) || 6;
     qs('[data-outline-add]', editor).disabled = rows.length >= max;
@@ -2679,31 +2682,41 @@ export const appJs = `
   }
 
   var OUTLINE_COLOR_NAMES = { '#ffffff': '白', '#885b80': '紫' };
+  var OUTLINE_SHADOW_NAMES = { deep: 'べた', offset: '離す', hatch: '斜線', halftone: '網点', hatch_fade: '斜線と点' };
 
   // e.g. 「白 0.8 + 紫 3」; a directional shading is appended, an even one is the unremarkable default.
   function outlineSummaryText(editor) {
     var list = outlinesFrom(editor);
     if (list.length === 0) return 'なし';
     var text = list.map(function (o) {
-      return (OUTLINE_COLOR_NAMES[o.color.toLowerCase()] || o.color) + ' ' + outlineNumberLabel(o.width);
+      return (OUTLINE_COLOR_NAMES[o.color.toLowerCase()] || o.color) + ' ' + outlineNumberLabel(o.width) + (o.side ? ' 反対側' : '');
     }).join(' + ');
     var stroke = outlineStrokeValue(editor);
-    return stroke === 'even' ? text : text + ' · 陰影 ' + stroke;
+    if (stroke === 'even') return text;
+    var shadow = OUTLINE_SHADOW_NAMES[outlineShadowValue(editor)];
+    return text + ' · 陰影 ' + stroke + (shadow ? ' · 影 ' + shadow : '');
   }
 
-  function addOutlineRow(editor, color, width) {
+  function addOutlineRow(editor, color, width, side) {
     var template = qs('[data-outline-row-template]', editor);
     var row = template.content.firstElementChild.cloneNode(true);
+    if (side) {
+      row.setAttribute('data-outline-side', side);
+      qs('[data-outline-side-label]', row).hidden = false;
+    }
     qs('[data-outline-color]', row).value = color;
     var range = qs('[data-outline-width]', row);
     range.value = String(width);
     qs('[data-outline-pct]', row).textContent = outlineNumberLabel(range.value) + '%';
-    qs('[data-outline-rows]', editor).appendChild(row);
+    var container = qs('[data-outline-rows]', editor);
+    var last = container.lastElementChild;
+    if (!side && last && last.hasAttribute('data-outline-side')) container.insertBefore(row, last);
+    else container.appendChild(row);
   }
 
   function setOutlineList(editor, list) {
     qs('[data-outline-rows]', editor).textContent = '';
-    list.forEach(function (o) { addOutlineRow(editor, o.color, o.width); });
+    list.forEach(function (o) { addOutlineRow(editor, o.color, o.width, o.side); });
     renumberOutlineRows(editor);
   }
 
@@ -2711,10 +2724,12 @@ export const appJs = `
     try { return JSON.parse(editor.getAttribute('data-outline-default') || '[]'); } catch (e) { return []; }
   }
 
-  // [{color, width}, ...] inside -> outside, as the deliver option wants it.
+  // [{color, width, side?}, ...] inside -> outside, as the deliver option wants it.
   function outlinesFrom(editor) {
     return outlineRows(editor).map(function (row) {
-      return { color: qs('[data-outline-color]', row).value, width: Number(qs('[data-outline-width]', row).value) };
+      var o = { color: qs('[data-outline-color]', row).value, width: Number(qs('[data-outline-width]', row).value) };
+      if (row.hasAttribute('data-outline-side')) o.side = row.getAttribute('data-outline-side');
+      return o;
     });
   }
 
@@ -2733,6 +2748,7 @@ export const appJs = `
     qsa('[data-shadow-value]', box).forEach(function (b) {
       b.classList.toggle('wb-pill-on', b.getAttribute('data-shadow-value') === value);
     });
+    renumberOutlineRows(editor);
   }
 
   function setOutlineStroke(editor, value) {

@@ -7,11 +7,15 @@ export const FALLBACK_OUTLINES: DeliverOutlines = {
     { color: '#ffffff', width: 0.4 },
     { color: '#885b80', width: 1.04 },
   ],
+  darkBand: null,
   maxCount: 6,
   maxWidth: 5,
 };
 
+const FALLBACK_DARK_BAND: DeliverOutline = { color: '#4f3d58', width: 1.872, side: 'away' };
+
 export const OUTLINE_MIN_WIDTH = 0.2;
+const OUTLINE_STEP = 0.002;
 export const STROKE_DIRECTIONS = ['nw', 'n', 'ne', 'w', null, 'e', 'sw', 's', 'se'] as const;
 const DIRECTION_LABELS = Object.fromEntries(LIGHT_FROM_CHOICES);
 
@@ -44,7 +48,7 @@ export function Compass({ name, value, centreLabel = '人物' }: { name: string;
 
 function OutlineRow({ outline, index, maxWidth }: { outline: DeliverOutline; index: number; maxWidth: number }) {
   return (
-    <div class="outline-row" data-outline-row>
+    <div class="outline-row" data-outline-row data-outline-side={outline.side}>
       <span class="outline-n">{index + 1}</span>
       <input type="color" class="outline-color" data-outline-color value={outline.color} aria-label="色" />
       <input
@@ -53,12 +57,15 @@ function OutlineRow({ outline, index, maxWidth }: { outline: DeliverOutline; ind
         data-outline-width
         min={String(OUTLINE_MIN_WIDTH)}
         max={String(maxWidth)}
-        step="0.02"
+        step={String(OUTLINE_STEP)}
         value={String(outline.width)}
         aria-label="幅"
       />
       <span class="outline-pct" data-outline-pct>
         {formatWidth(outline.width)}%
+      </span>
+      <span class="outline-side" data-outline-side-label hidden={!outline.side}>
+        反対側
       </span>
       <button type="button" class="icon-btn" data-outline-up aria-label="内側へ">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
@@ -92,17 +99,18 @@ const STROKE_SHADOWS: ReadonlyArray<readonly [string, string]> = [
 export function OutlineEditor({ outlines, stroke }: { outlines: DeliverOutlines | null; stroke: string }) {
   const spec = outlines ?? FALLBACK_OUTLINES;
   const dir = stroke !== 'even';
+  const initial = [...spec.default, spec.darkBand ?? FALLBACK_DARK_BAND];
   return (
     <div
       class="outline-editor"
       data-outline-editor
-      data-outline-default={JSON.stringify(spec.default)}
+      data-outline-default={JSON.stringify(initial)}
       data-outline-max-count={String(spec.maxCount)}
       data-outline-max-width={String(spec.maxWidth)}
       data-stroke-default={stroke}
     >
       <div class="outline-rows" data-outline-rows>
-        {spec.default.map((outline, i) => (
+        {initial.map((outline, i) => (
           <OutlineRow outline={outline} index={i} maxWidth={spec.maxWidth} />
         ))}
       </div>
@@ -114,7 +122,7 @@ export function OutlineEditor({ outlines, stroke }: { outlines: DeliverOutlines 
           + 外側に足す
         </button>
         <button type="button" class="wb-pill" data-outline-reset>
-          白・紫に戻す
+          既定に戻す
         </button>
       </div>
       <div class="outline-stroke" data-outline-stroke data-value={stroke}>

@@ -127,7 +127,7 @@ describe('GET /work/:shortId', () => {
     expect(html).toContain('/ 7</p>');
     expect(html).not.toContain('2. 部分');
     expect(html).toContain('href="/work"');
-    expect(html).not.toContain('既定');
+    expect(html.replaceAll('既定に戻す', '')).not.toContain('既定');
 
     const initial = /data-initial="([^"]*)"/.exec(html)?.[1]?.replaceAll('&quot;', '"') ?? '';
     const data = JSON.parse(initial) as { tree: { nodes: { short_id: string; phase: number | null }[] }; picks: Record<string, { generation_id: string }>; at: string };
@@ -223,6 +223,19 @@ describe('GET /work/:shortId', () => {
     expect(form).toMatch(/<details class="wb-acc" open="">\s*<summary>\s*フチ/);
     expect(form).toContain('data-outline-editor');
     expect(form).toContain('一番外の陰影');
+    const defaults = JSON.parse((form.match(/data-outline-default="([^"]*)"/)?.[1] ?? '').replace(/&quot;/g, '"'));
+    expect(defaults).toEqual([
+      { color: '#ffffff', width: 0.4 },
+      { color: '#885b80', width: 1.04 },
+      { color: '#4f3d58', width: 1.872, side: 'away' },
+    ]);
+    expect(form.match(/data-outline-row="true"/g)).toHaveLength(3 + 1);
+    expect(form).toContain('data-outline-side="away"');
+    expect(form).toContain('既定に戻す');
+    expect(form).not.toContain('白・紫に戻す');
+    expect(appJs).toContain("if (row.hasAttribute('data-outline-side')) o.side = row.getAttribute('data-outline-side');");
+    expect(appJs).toContain('setOutlineList(editor, outlineDefaults(editor));');
+    expect(appJs).toContain('container.insertBefore(row, last)');
     expect(form).toMatch(/data-outline-shadow="true" data-value="deep" hidden=""/);
     for (const value of ['none', 'deep', 'offset', 'hatch', 'halftone', 'hatch_fade']) expect(form).toContain(`data-shadow-value="${value}"`);
     expect(appJs).toContain('options.stroke_shadow = shadow');
