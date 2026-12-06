@@ -2,6 +2,14 @@ import { DOF_VIEWFINDER_LABELS, LIGHT_FROM_CHOICES, LIGHT_SCENE_LABELS } from '.
 
 const LIGHT_FROM_LABELS: Record<string, string> = Object.fromEntries(LIGHT_FROM_CHOICES);
 
+const STROKE_SHADOW_LABELS: Record<string, string> = {
+  deep: 'べた',
+  offset: '離す',
+  hatch: '斜線',
+  halftone: '網点',
+  hatch_fade: '斜線と点',
+};
+
 const OPTION_LABELS: Record<string, string> = {
   method: '方法',
   deliver_only: 'deliver only',
@@ -21,6 +29,7 @@ const OPTION_LABELS: Record<string, string> = {
   backdrop: '背景',
   light: '光源',
   stroke_light: '紫縁',
+  stroke_shadow: '影',
   outlines: 'フチ',
   repair: '部分描き直し',
   repair_regions: '描き直す範囲',
@@ -86,6 +95,7 @@ function optionRows(key: string, value: unknown): Row[] {
     if (value === 'none') return [[label, '無し']];
     if (typeof value === 'string') return [[label, `立体（${directionLabel(value)}）`]];
   }
+  if (key === 'stroke_shadow' && typeof value === 'string') return [[label, STROKE_SHADOW_LABELS[value] ?? value]];
   if (key === 'backdrop') {
     if (value === null) return [[label, '透過 PNG']];
     if (typeof value === 'string' && value.startsWith('#')) return [[label, `単色 ${value}`]];

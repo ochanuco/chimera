@@ -223,6 +223,9 @@ describe('GET /work/:shortId', () => {
     expect(form).toMatch(/<details class="wb-acc" open="">\s*<summary>\s*フチ/);
     expect(form).toContain('data-outline-editor');
     expect(form).toContain('一番外の陰影');
+    expect(form).toMatch(/data-outline-shadow="true" data-value="none" hidden=""/);
+    for (const value of ['none', 'deep', 'offset', 'hatch', 'halftone', 'hatch_fade']) expect(form).toContain(`data-shadow-value="${value}"`);
+    expect(appJs).toContain('options.stroke_shadow = shadow');
     expect(form).not.toContain('name="repin"');
     for (const name of ['recolor', 'skin', 'keep_legwear', 'wb_deliver_size']) expect(form).not.toContain(`name="${name}"`);
     expect(appJs).not.toMatch(/recolor|keep_legwear|deliver_size|name="skin"/);

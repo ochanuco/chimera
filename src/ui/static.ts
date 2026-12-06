@@ -1830,6 +1830,7 @@ body:has(#compare-bar:not(.hidden)) main:has(> .gd) { padding-bottom: var(--comp
 .outline-actions .wb-pill { flex: 1 1 0; }
 .outline-stroke { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: var(--text-dim); }
 .outline-stroke-compass { flex-basis: 100%; }
+.outline-stroke-shadow { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .dof-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.9rem; margin: 0.3rem 0; padding: 0; border: 0; font-size: 0.85rem; }
 .dof-scope legend { float: left; padding: 0; margin-right: 0.5rem; color: var(--text-dim); }
 .dof-viewfinder, .ref-pose-follow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0.3rem 0; font-size: 0.85rem; }
@@ -2721,6 +2722,19 @@ export const appJs = `
     return qs('[data-outline-stroke]', editor).getAttribute('data-value') || 'even';
   }
 
+  function outlineShadowValue(editor) {
+    var value = qs('[data-outline-shadow]', editor).getAttribute('data-value') || 'none';
+    return outlineStrokeValue(editor) === 'even' ? 'none' : value;
+  }
+
+  function setOutlineShadow(editor, value) {
+    var box = qs('[data-outline-shadow]', editor);
+    box.setAttribute('data-value', value);
+    qsa('[data-shadow-value]', box).forEach(function (b) {
+      b.classList.toggle('wb-pill-on', b.getAttribute('data-shadow-value') === value);
+    });
+  }
+
   function setOutlineStroke(editor, value) {
     var box = qs('[data-outline-stroke]', editor);
     var dir = value !== 'even';
@@ -2729,6 +2743,7 @@ export const appJs = `
       b.classList.toggle('wb-pill-on', (b.getAttribute('data-stroke-mode') === 'dir') === dir);
     });
     qs('[data-outline-stroke-compass]', box).hidden = !dir;
+    qs('[data-outline-shadow]', box).hidden = !dir;
     if (dir) setCompassValue(qs('[data-compass="stroke"]', box), value);
     renumberOutlineRows(editor);
   }
@@ -2756,6 +2771,7 @@ export const appJs = `
       } else if (t.closest('[data-outline-reset]')) {
         setOutlineList(editor, outlineDefaults(editor));
         setOutlineStroke(editor, editor.getAttribute('data-stroke-default') || 'even');
+        setOutlineShadow(editor, 'none');
         return;
       } else if (row && t.closest('[data-outline-remove]')) {
         row.remove();
@@ -2767,6 +2783,9 @@ export const appJs = `
         var mode = t.closest('[data-stroke-mode]').getAttribute('data-stroke-mode');
         var current = qs('[data-compass="stroke"]', editor).getAttribute('data-value') || 'nw';
         setOutlineStroke(editor, mode === 'dir' ? current : 'even');
+        return;
+      } else if (t.closest('[data-shadow-value]')) {
+        setOutlineShadow(editor, t.closest('[data-shadow-value]').getAttribute('data-shadow-value'));
         return;
       } else if (t.closest('[data-compass="stroke"] [data-compass-dir]')) {
         setOutlineStroke(editor, t.closest('[data-compass-dir]').getAttribute('data-compass-dir'));
@@ -2855,7 +2874,11 @@ export const appJs = `
     var editor = qs('[data-outline-editor]', form);
     if (editor) {
       options.outlines = outlinesFrom(editor);
-      if (options.outlines.length > 0) options.stroke_light = outlineStrokeValue(editor);
+      if (options.outlines.length > 0) {
+        options.stroke_light = outlineStrokeValue(editor);
+        var shadow = outlineShadowValue(editor);
+        if (shadow !== 'none') options.stroke_shadow = shadow;
+      }
     }
 
     // A light scene given here carries its own direction.
