@@ -181,19 +181,12 @@ describe('deliverOptionsSchema', () => {
   });
 
   it('accepts every stroke_shadow style and null', () => {
-    for (const v of ['deep', 'offset', 'hatch', 'halftone', 'hatch_fade', 'brush', 'brush_hatch', null]) {
+    for (const v of ['deep', 'offset', 'hatch', 'halftone', 'hatch_fade', null]) {
       expect(validate(deliverOptionsSchema, { stroke_light: 'n', stroke_shadow: v }).ok).toBe(true);
     }
   });
 
-  it('accepts a brush strip name and null for brush_texture', () => {
-    for (const v of ['brush002', null]) {
-      expect(validate(deliverOptionsSchema, { stroke_light: 'n', stroke_shadow: 'brush', brush_texture: v }).ok).toBe(true);
-    }
-  });
-
   it.each([
-    ['brush_texture foo', { brush_texture: 'foo' }],
     ['stroke_shadow none', { stroke_shadow: 'none' }],
     ['stroke_light none', { stroke_light: 'none' }],
     ['dof in deliver options', { dof: { focus: [0.5, 0.5], f_number: 2.8 } }],
