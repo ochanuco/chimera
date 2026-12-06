@@ -8,11 +8,12 @@ export const FALLBACK_OUTLINES: DeliverOutlines = {
     { color: '#885b80', width: 1.04 },
   ],
   darkBand: null,
+  lean: 0.5,
   maxCount: 6,
   maxWidth: 5,
 };
 
-const FALLBACK_DARK_BAND: DeliverOutline = { color: '#4f3d58', width: 1.872, side: 'away' };
+const FALLBACK_DARK_BAND: DeliverOutline = { color: '#4f3d58', width: 1.25 };
 
 export const OUTLINE_MIN_WIDTH = 0.2;
 const OUTLINE_STEP = 0.002;
@@ -48,7 +49,7 @@ export function Compass({ name, value, centreLabel = '人物' }: { name: string;
 
 function OutlineRow({ outline, index, maxWidth }: { outline: DeliverOutline; index: number; maxWidth: number }) {
   return (
-    <div class="outline-row" data-outline-row data-outline-side={outline.side}>
+    <div class="outline-row" data-outline-row>
       <span class="outline-n">{index + 1}</span>
       <input type="color" class="outline-color" data-outline-color value={outline.color} aria-label="色" />
       <input
@@ -63,9 +64,6 @@ function OutlineRow({ outline, index, maxWidth }: { outline: DeliverOutline; ind
       />
       <span class="outline-pct" data-outline-pct>
         {formatWidth(outline.width)}%
-      </span>
-      <span class="outline-side" data-outline-side-label hidden={!outline.side}>
-        反対側
       </span>
       <button type="button" class="icon-btn" data-outline-up aria-label="内側へ">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
@@ -108,6 +106,7 @@ export function OutlineEditor({ outlines, stroke }: { outlines: DeliverOutlines 
       data-outline-max-count={String(spec.maxCount)}
       data-outline-max-width={String(spec.maxWidth)}
       data-stroke-default={stroke}
+      data-outline-lean={String(spec.lean)}
     >
       <div class="outline-rows" data-outline-rows>
         {initial.map((outline, i) => (
@@ -126,7 +125,7 @@ export function OutlineEditor({ outlines, stroke }: { outlines: DeliverOutlines 
         </button>
       </div>
       <div class="outline-stroke" data-outline-stroke data-value={stroke}>
-        <span class="outline-stroke-label">一番外の陰影</span>
+        <span class="outline-stroke-label">光の向き</span>
         <button type="button" class={`wb-pill${dir ? '' : ' wb-pill-on'}`} data-stroke-mode="even">
           均一
         </button>
