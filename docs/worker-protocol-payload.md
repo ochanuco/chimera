@@ -219,7 +219,6 @@ chimera の WebUI フォームのプリセットもここから取っていま�
 | outline_style | null \| "extruded" \| "flat"（フチの形。`extruded` は細い白を一周させ、外側の色を `stroke_light` の向きの反対側へ押し出し、境目に細い線を引き、先で薄れる影を付ける。影は outline レイヤーに入るので stage は影を足さない。`flat` は `outlines` の行どおりに描く。省略は、`outlines` が無ければ `extruded`、あれば `flat`） |
 | outlines | null \| [{color: "#rrggbb", width}]（フチのリスト、内側から外側へ 0〜6 本。`width` は長辺に対する %で 0 < width <= 5。`extruded` は 2 本の色だけを使う。省略または `null` は catalog の `recipes[].deliver.outlines.default`、`[]` はフチも影もなし） |
 | stroke_light | null \| "even" \| "n".."nw"（フチを描く光の向き。`"even"`（`null` も同じ）はレシピのフチを一定の太さで描く。`flat` で方位のときは一番外のフチを光源側で細く影側で太くし、落ち影も付ける。既定 `"n"`。`"none"` は 400 で、フチなしは `outlines: []`） |
-| stroke_shadow | null \| "deep" \| "offset" \| "hatch" \| "halftone" \| "hatch_fade"（`flat` だけ。一番外のフチの、光と反対側への影の描き方。`stroke_light` が方位のときだけ有効） |
 | see_through | null \| number（1〜5、既定 1。green key の上に描かれた透け衣装越しに背景が透ける量を何倍にするか。合成にだけ効き、保存する `alpha` は変えない） |
 | saturation | number（0〜1、既定は catalog の `recipes[].deliver.defaults.saturation`（yukari は 1）。切り抜いた人物の彩度を [saturation](worker-protocol-payload-finish.md#saturation) と同じ曲線で圧縮してからフチを描くので、フチは `outlines` の色そのままになる。0 は圧縮しない。`keep_scene` には効かない。0 より大きいときは納品の `parameters.saturation` に残る。入力が描いた絵の [saturation](worker-protocol-payload-finish.md#saturation) の出力なら、この値は使わずその `strength` で圧縮する） |
 | light | null \| `{scene, from?}`（下記） |
@@ -251,9 +250,9 @@ dof が読みます。
 `keep_scene` は `failed`）。chimera が検証するのは型だけで、組み合わせの妥当性（recipe が route を持つか等）は worker が
 判定して `failed` にします。
 
-`recolor` / `skin` / `keep_legwear` / `deliver_size` / `repin` は廃止したので、deliver の新しい Request に含めると 400 です。
+`recolor` / `skin` / `keep_legwear` / `deliver_size` / `repin` / `stroke_shadow` と、`outlines` の行の `side` / `lean` は廃止したので、deliver の新しい Request に含めると 400 です。
 彩度の圧縮をフチの前の段に分けるときは kind [saturation](worker-protocol-payload-finish.md#saturation) を使います。
-これらを含む保存済みの payload は読めるままで、保存済みの deliver profile の本文は読むときにこの 5 キーを除いて使います
+これらを含む保存済みの payload は読めるままで、保存済みの deliver profile の本文は読むときにこれらのキーを除いて使います
 （profile の展開、`promote-profile`、`get_preset`、profile の一覧）。catalog は既定を
 `recipes[].deliver.defaults`、フチの既定と上限を `recipes[].deliver.outlines`（`{default: [{color, width}], max_count, max_width}`）、
 `stroke_light` の選択肢を `recipes[].deliver.stroke_light`、`outline_style` の選択肢を `recipes[].deliver.outline_style`、単色の初期値を

@@ -801,14 +801,11 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
         'outline_style ("extruded", the default when outlines is omitted: a thin white band all round and the outer colour pushed away ' +
         'from the stroke_light direction, with inked edges and its own fading shadow, so stage adds none; "flat", the default when outlines ' +
         'is given: the outlines rows as given), ' +
-        'outlines (array of up to 6 {color: "#rrggbb", width: percent of the long side, 0 < width <= 5, lean?: 0 <= lean < 1, side?: "away"}, innermost first; ' +
-        'extruded takes only the colours of the first and last of two rows; under flat, with a stroke_light direction a band with lean is shifted ' +
-        'lean x width away from the light, and side "away" (outermost band only) lies only away from the light; ' +
+        'outlines (array of up to 6 {color: "#rrggbb", width: percent of the long side, 0 < width <= 5}, innermost first; ' +
+        'extruded takes only the colours of the first and last of two rows; flat draws every row the same width all round; ' +
         'omitted or null = the catalog default, [] = no outline and no shadow), ' +
         'stroke_light (the light direction n/ne/e/se/s/sw/w/nw the outline is drawn from; "even" (null is accepted as the same) draws the ' +
         'recipe\'s bands flat and uniform), ' +
-        'stroke_shadow (flat only: null, "deep", "offset", "hatch", "halftone" or "hatch_fade", the outermost outline\'s shadow away from the light; ' +
-        'only with a stroke_light direction), ' +
         'see_through (1-5, default 1: scales how much of the backdrop shows through see-through clothing drawn over ' +
         'the green key — 1 is the cut as solved, 3 lets three times as much through; the stored alpha cut is unchanged), ' +
         'saturation (0-1, the catalog default is 1: compresses the cut figure\'s saturation before the outlines are drawn, ' +
