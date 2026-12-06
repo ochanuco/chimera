@@ -79,6 +79,15 @@ function OutlineRow({ outline, index, maxWidth }: { outline: DeliverOutline; ind
   );
 }
 
+const STROKE_SHADOWS: ReadonlyArray<readonly [string, string]> = [
+  ['none', 'なし'],
+  ['deep', 'べた'],
+  ['offset', '離す'],
+  ['hatch', '斜線'],
+  ['halftone', '網点'],
+  ['hatch_fade', '斜線と点'],
+];
+
 /** The outline list (inside → outside) plus the shading of the outermost one. Shared by the deliver form and the workbench. */
 export function OutlineEditor({ outlines, stroke }: { outlines: DeliverOutlines | null; stroke: string }) {
   const spec = outlines ?? FALLBACK_OUTLINES;
@@ -118,6 +127,14 @@ export function OutlineEditor({ outlines, stroke }: { outlines: DeliverOutlines 
         </button>
         <div class="outline-stroke-compass" data-outline-stroke-compass hidden={!dir}>
           <Compass name="stroke" value={dir ? stroke : 'nw'} />
+        </div>
+        <div class="outline-stroke-shadow" data-outline-shadow data-value="none" hidden={!dir}>
+          <span class="outline-stroke-label">影</span>
+          {STROKE_SHADOWS.map(([value, label]) => (
+            <button type="button" class={`wb-pill${value === 'none' ? ' wb-pill-on' : ''}`} data-shadow-value={value}>
+              {label}
+            </button>
+          ))}
         </div>
       </div>
     </div>
