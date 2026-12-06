@@ -93,6 +93,18 @@ describe('deliver request', () => {
     }
   });
 
+  it('accepts lean on an outline band within 0 <= lean < 1', async () => {
+    const { generation } = await createGeneration();
+    const bands = [{ color: '#ffffff', width: 0.4, lean: 0 }, { color: '#4f3d58', width: 1.25, lean: 0.5 }];
+    const ok = await create('deliver', { generation_id: generation.id, options: { outlines: bands, stroke_light: 'n' } });
+    expect(ok.status).toBe(201);
+    expect(ok.body.payload).toEqual({ generation_id: generation.id, options: { outlines: bands, stroke_light: 'n' } });
+    for (const lean of [1, -0.1, '0.5', null]) {
+      const bad = await create('deliver', { generation_id: generation.id, options: { outlines: [{ color: '#ffffff', width: 1, lean }] } });
+      expect(bad.status).toBe(400);
+    }
+  });
+
   it('rejects the removed options recolor, skin, keep_legwear, deliver_size and repin', async () => {
     const { generation } = await createGeneration();
     for (const options of [{ recolor: true }, { skin: true }, { keep_legwear: 0.5 }, { keep_legwear: true }, { deliver_size: 1536 }, { repin: true }]) {
