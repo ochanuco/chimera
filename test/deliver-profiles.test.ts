@@ -11,7 +11,7 @@ import {
   findRedrawDefaults,
 } from '../src/lib/catalogs';
 import { findProducingRequest } from '../src/lib/requests';
-import { deliverOptionsSchema, redrawOptionsSchema } from '../src/schemas/request-payloads';
+import { deliverOptionsSchema, redrawOptionsSchema, stripRemovedDeliverOptions } from '../src/schemas/request-payloads';
 import { validate } from '../src/lib/validate';
 
 function uniqueRecipe(): string {
@@ -186,10 +186,10 @@ describe('deliverOptionsSchema', () => {
     expect(validate(deliverOptionsSchema, { outline_style: 'puffy' }).ok).toBe(false);
   });
 
-  it('accepts every stroke_shadow style and null', () => {
-    for (const v of ['deep', 'offset', 'hatch', 'halftone', 'hatch_fade', null]) {
-      expect(validate(deliverOptionsSchema, { stroke_light: 'n', stroke_shadow: v }).ok).toBe(true);
-    }
+  it('reads a stored body without stroke_shadow and the outline rows without side and lean', () => {
+    const stored = { stroke_shadow: 'deep', outlines: [{ color: '#ffffff', width: 0.8, lean: 0.5 }, { color: '#4f3d58', width: 1.25, side: 'away' }] };
+    expect(stripRemovedDeliverOptions(stored)).toEqual({ outlines: [{ color: '#ffffff', width: 0.8 }, { color: '#4f3d58', width: 1.25 }] });
+    expect(validate(deliverOptionsSchema, stored).ok).toBe(false);
   });
 
   it.each([

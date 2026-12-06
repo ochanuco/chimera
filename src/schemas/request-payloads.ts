@@ -14,11 +14,10 @@ const transparentField = z.boolean().nullable().optional();
 const backdropField = z.string().nullable().optional();
 const strokeLightField = z.enum(['even', 'n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw']).nullable().optional();
 const outlineStyleField = z.enum(['extruded', 'flat']).nullable().optional();
-const strokeShadowField = z.enum(['deep', 'offset', 'hatch', 'halftone', 'hatch_fade']).nullable().optional();
 const seeThroughField = z.number().min(1).max(5).nullable().optional();
 const deliverSaturationField = z.number().min(0).max(1).optional();
 const outlineSchema = z
-  .object({ color: z.string().regex(/^#[0-9a-f]{6}$/i), width: z.number().gt(0).lte(5), side: z.literal('away').optional(), lean: z.number().min(0).lt(1).optional() })
+  .object({ color: z.string().regex(/^#[0-9a-f]{6}$/i), width: z.number().gt(0).lte(5) })
   .strict();
 const outlinesField = z.array(outlineSchema).max(MAX_OUTLINES).nullable().optional();
 const cutField = z.boolean().optional();
@@ -35,13 +34,22 @@ export const redrawOptionsSchema = z
   .object({ method: z.literal('hires'), hires: hiresField, denoise: hiresDenoiseField, cut: cutField })
   .strict();
 
-/** 廃止した deliver option。保存済みの payload / profile 本文には残っているので、読み直すときは `stripRemovedDeliverOptions` で落とす。 */
-export const REMOVED_DELIVER_OPTIONS = ['recolor', 'skin', 'keep_legwear', 'deliver_size', 'repin'] as const;
+/** 廃止した deliver option とフチの行のキー。保存済みの payload / profile 本文には残っているので、読み直すときは `stripRemovedDeliverOptions` で落とす。 */
+export const REMOVED_DELIVER_OPTIONS = ['recolor', 'skin', 'keep_legwear', 'deliver_size', 'repin', 'stroke_shadow'] as const;
+const REMOVED_OUTLINE_KEYS = ['side', 'lean'] as const;
 
 export function stripRemovedDeliverOptions(options: unknown): unknown {
   if (typeof options !== 'object' || options === null || Array.isArray(options)) return options;
   const kept = { ...(options as Record<string, unknown>) };
   for (const key of REMOVED_DELIVER_OPTIONS) delete kept[key];
+  if (Array.isArray(kept.outlines)) {
+    kept.outlines = kept.outlines.map((row) => {
+      if (typeof row !== 'object' || row === null || Array.isArray(row)) return row;
+      const band = { ...(row as Record<string, unknown>) };
+      for (const key of REMOVED_OUTLINE_KEYS) delete band[key];
+      return band;
+    });
+  }
   return kept;
 }
 
@@ -53,7 +61,6 @@ export const deliverOptionsSchema = z
     backdrop: backdropField,
     stroke_light: strokeLightField,
     outline_style: outlineStyleField,
-    stroke_shadow: strokeShadowField,
     outlines: outlinesField,
     light: lightField,
     see_through: seeThroughField,
