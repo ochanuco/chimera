@@ -223,7 +223,7 @@ describe('GET /work/:shortId', () => {
     expect(form).toMatch(/<details class="wb-acc" open="">\s*<summary>\s*フチ/);
     expect(form).toContain('data-outline-editor');
     expect(form).toContain('一番外の陰影');
-    expect(form).toMatch(/data-outline-shadow="true" data-value="none" hidden=""/);
+    expect(form).toMatch(/data-outline-shadow="true" data-value="deep" hidden=""/);
     for (const value of ['none', 'deep', 'offset', 'hatch', 'halftone', 'hatch_fade']) expect(form).toContain(`data-shadow-value="${value}"`);
     expect(appJs).toContain('options.stroke_shadow = shadow');
     expect(form).not.toContain('name="repin"');
@@ -250,15 +250,16 @@ describe('GET /work/:shortId', () => {
     expect(appJs).not.toContain('納品で彩度を圧縮済み');
   });
 
-  it('phase 4 offers patterns with a shadow toggle, or a photo with upload, placement and height', async () => {
+  it('phase 4 offers patterns, or a photo with upload, placement and height', async () => {
     const { generation: root } = await createGeneration();
     const html = await (await req(`/work/${root.short_id}`)).text();
     const form = html.slice(html.indexOf('data-wb-form="4"'), html.indexOf('data-wb-form="5"'));
     expect(form).toContain('data-wb-stage-mode="pattern"');
     expect(form).toContain('data-wb-stage-mode="photo"');
     expect(form).toMatch(/<input type="radio" name="backdrop" value="random" checked[^>]*>\s*<span class="backdrop-option-label">ランダム/);
-    expect(form).toMatch(/class="wb-pill wb-pill-on" data-wb-shadow="on"/);
-    expect(form).toContain('data-wb-shadow="off"');
+    expect(form).not.toContain('data-wb-shadow');
+    expect(appJs).toContain('stageOptions.shadow_from = null;');
+    expect(appJs).not.toContain('shadowDirection');
     expect(form).toMatch(/class="wb-pill wb-pill-on" data-wb-framed="on"/);
     expect(form).toContain('data-wb-framed="off"');
     expect(form).toMatch(/data-wb-stage-scene[^>]*hidden/);

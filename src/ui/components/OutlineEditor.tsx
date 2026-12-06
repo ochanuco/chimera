@@ -80,8 +80,8 @@ function OutlineRow({ outline, index, maxWidth }: { outline: DeliverOutline; ind
 }
 
 const STROKE_SHADOWS: ReadonlyArray<readonly [string, string]> = [
-  ['none', 'なし'],
   ['deep', 'べた'],
+  ['none', 'なし'],
   ['offset', '離す'],
   ['hatch', '斜線'],
   ['halftone', '網点'],
@@ -128,10 +128,10 @@ export function OutlineEditor({ outlines, stroke }: { outlines: DeliverOutlines 
         <div class="outline-stroke-compass" data-outline-stroke-compass hidden={!dir}>
           <Compass name="stroke" value={dir ? stroke : 'nw'} />
         </div>
-        <div class="outline-stroke-shadow" data-outline-shadow data-value="none" hidden={!dir}>
+        <div class="outline-stroke-shadow" data-outline-shadow data-value="deep" hidden={!dir}>
           <span class="outline-stroke-label">影</span>
           {STROKE_SHADOWS.map(([value, label]) => (
-            <button type="button" class={`wb-pill${value === 'none' ? ' wb-pill-on' : ''}`} data-shadow-value={value}>
+            <button type="button" class={`wb-pill${value === 'deep' ? ' wb-pill-on' : ''}`} data-shadow-value={value}>
               {label}
             </button>
           ))}
