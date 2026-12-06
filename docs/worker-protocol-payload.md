@@ -216,9 +216,10 @@ chimera の WebUI フォームのプリセットもここから取っていま�
 | keep_scene | bool（背景・景色を残す） |
 | transparent | null \| bool（`true` は背景なしで切り抜いた透過納品の明示形。`false` は `backdrop` が null でも背景を敷く） |
 | backdrop | null \| string（catalog `backdrops` の模様名か `#RRGGBB`、または `"random"`（[worker-protocol-payload-finish.md「柄のランダム」](worker-protocol-payload-finish.md#柄のランダム)）。`null` は透過納品、ただし `transparent: false` なら除く。既定 `"dots"`） |
-| outlines | null \| [{color: "#rrggbb", width}]（フチのリスト、内側から外側へ 0〜6 本。`width` は長辺に対する %で 0 < width <= 5。省略または `null` は catalog の `recipes[].deliver.outlines.default`、`[]` はフチなし） |
-| stroke_light | null \| "even" \| "n".."nw"（一番外のフチの陰影。`"even"`（`null` も同じ）は一定の太さ、8 方位はフチを光源側で細く影側で太くし落ち影も付ける。陰影と押し出しは一番外のフチにかかり、落ち影も一番外のフチの外形に沿う。既定 `"n"`。`"none"` は 400 で、フチなしは `outlines: []`） |
-| stroke_shadow | null \| "deep" \| "offset" \| "hatch" \| "halftone" \| "hatch_fade"（一番外のフチの、光と反対側への押し出しの描き方。`deep` は濃い紫の側面、`offset` は隙間を空けて離した影、`hatch` は斜線、`halftone` は網点。`hatch_fade` はフチ自体を斜線の上へ長く伸ばし、先端を小さくなっていく網点で透かす。`stroke_light` が方位のときだけ有効。省略と `null` は従来の見た目） |
+| outline_style | null \| "extruded" \| "flat"（フチの形。`extruded` は細い白を一周させ、外側の色を `stroke_light` の向きの反対側へ押し出し、境目に細い線を引き、先で薄れる影を付ける。影は outline レイヤーに入るので stage は影を足さない。`flat` は `outlines` の行どおりに描く。省略は、`outlines` が無ければ `extruded`、あれば `flat`） |
+| outlines | null \| [{color: "#rrggbb", width}]（フチのリスト、内側から外側へ 0〜6 本。`width` は長辺に対する %で 0 < width <= 5。`extruded` は 2 本の色だけを使う。省略または `null` は catalog の `recipes[].deliver.outlines.default`、`[]` はフチも影もなし） |
+| stroke_light | null \| "even" \| "n".."nw"（フチを描く光の向き。`"even"`（`null` も同じ）はレシピのフチを一定の太さで描く。`flat` で方位のときは一番外のフチを光源側で細く影側で太くし、落ち影も付ける。既定 `"n"`。`"none"` は 400 で、フチなしは `outlines: []`） |
+| stroke_shadow | null \| "deep" \| "offset" \| "hatch" \| "halftone" \| "hatch_fade"（`flat` だけ。一番外のフチの、光と反対側への影の描き方。`stroke_light` が方位のときだけ有効） |
 | see_through | null \| number（1〜5、既定 1。green key の上に描かれた透け衣装越しに背景が透ける量を何倍にするか。合成にだけ効き、保存する `alpha` は変えない） |
 | saturation | number（0〜1、既定は catalog の `recipes[].deliver.defaults.saturation`（yukari は 1）。切り抜いた人物の彩度を [saturation](worker-protocol-payload-finish.md#saturation) と同じ曲線で圧縮してからフチを描くので、フチは `outlines` の色そのままになる。0 は圧縮しない。`keep_scene` には効かない。0 より大きいときは納品の `parameters.saturation` に残る。入力が描いた絵の [saturation](worker-protocol-payload-finish.md#saturation) の出力なら、この値は使わずその `strength` で圧縮する） |
 | light | null \| `{scene, from?}`（下記） |
@@ -255,13 +256,13 @@ dof が読みます。
 これらを含む保存済みの payload は読めるままで、保存済みの deliver profile の本文は読むときにこの 5 キーを除いて使います
 （profile の展開、`promote-profile`、`get_preset`、profile の一覧）。catalog は既定を
 `recipes[].deliver.defaults`、フチの既定と上限を `recipes[].deliver.outlines`（`{default: [{color, width}], max_count, max_width}`）、
-`stroke_light` の選択肢を `recipes[].deliver.stroke_light`、単色の初期値を
+`stroke_light` の選択肢を `recipes[].deliver.stroke_light`、`outline_style` の選択肢を `recipes[].deliver.outline_style`、単色の初期値を
 `recipes[].deliver.backdrop_color`（`#RRGGBB`）として公開し、WebUI のフォームのプリセットもここから取っています。
 catalog の envelope の `schema_version` は 1・2・3 を受けます（3 は `deliver.dof` を持たず、最上位の `dof` 節を持つ）。
 
-GUI が積む deliver は `backdrop` / `outlines` に加えて、`紫縁` が `既定` なら
-`stroke_light` と `light` を省略し（worker が引き継ぎ・既定から解決）、`立体` なら `光の向き` の方位、`均等` なら
-`even` を `stroke_light` に積みます。`光源` を選んだときだけ `light: {scene, from}` を積みます
+GUI が積む deliver は `backdrop` に加えて、フチの形が `立体` なら `outline_style: "extruded"` と `光の向き` の方位を
+`stroke_light` に、`平ら` なら `outline_style: "flat"` と `stroke_light: "even"` を積みます。`outlines` は積まず、
+worker がレシピの既定から解決します。`光源` を選んだときだけ `light: {scene, from}` を積みます
 （`from` は `光の向き` の値）。`backdrop` は選んだカードの模様名 → その文字列、`透過 PNG` → `null`、`単色` → 入力した
 `#RRGGBB` です。
 

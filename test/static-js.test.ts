@@ -18,12 +18,13 @@ describe('served app.js', () => {
     expect(appJs).toContain('/pose-reference');
   });
 
-  it('edits the outline list in place: add, remove, reorder, reset to the catalog default, and a stroke shading of even or a direction', () => {
-    expect(appJs).toContain('function outlinesFrom(editor)');
-    expect(appJs).toContain("t.closest('[data-outline-add]')");
+  it('switches the outline between extruded from a light direction and flat, and resets to the catalog default', () => {
+    expect(appJs).toContain('function outlineOptionsFrom(editor)');
+    expect(appJs).toContain("if (outlineStyleValue(editor) === 'flat') return { outline_style: 'flat', stroke_light: 'even' };");
+    expect(appJs).toContain("return { outline_style: 'extruded', stroke_light: outlineStrokeValue(editor) };");
     expect(appJs).toContain("t.closest('[data-outline-reset]')");
-    expect(appJs).toContain("row && t.closest('[data-outline-remove]')");
     expect(appJs).toContain('function setOutlineStroke(editor, value)');
+    expect(appJs).not.toContain('function outlinesFrom(editor)');
   });
 
   it('resolves the random backdrop to one of the pattern radios before sending', () => {

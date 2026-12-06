@@ -42,7 +42,6 @@ import {
   findCatalogPose,
   findDeliverBackdropColor,
   findDeliverDefaults,
-  findDeliverOutlines,
   findDof,
   findSaturation,
   findTrail,
@@ -53,6 +52,7 @@ import {
 import type { RecipeCatalogDoc } from '../schemas/catalogs';
 import type { AppEnv, ExperimentRunRow, GenerationRow, RequestRow } from '../types';
 import type { GenerationCardData } from '../ui/components/GenerationCard';
+import type { OutlineStyle } from '../ui/components/OutlineEditor';
 
 export const pages = new Hono<AppEnv>();
 
@@ -620,8 +620,9 @@ pages.get('/work/:shortId', async (c) => {
   const catalog = recipeRef ? await getCatalog(db, recipeRef) : null;
   const doc = catalog && recipe ? catalog.doc : null;
   const deliverDefaults = doc && recipe ? findDeliverDefaults(doc, recipe) : null;
-  const catalogStroke = typeof deliverDefaults?.stroke_light === 'string' ? deliverDefaults.stroke_light : 'even';
-  const strokeDefault = catalogStroke === 'even' || ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'].includes(catalogStroke) ? catalogStroke : 'even';
+  const catalogStroke = typeof deliverDefaults?.stroke_light === 'string' ? deliverDefaults.stroke_light : 'n';
+  const strokeDefault = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'].includes(catalogStroke) ? catalogStroke : 'n';
+  const outlineStyle: OutlineStyle = deliverDefaults?.outline_style === 'flat' ? 'flat' : 'extruded';
 
   const data: WorkbenchData = {
     root: { id: generation.id, short_id: generation.short_id },
@@ -630,7 +631,7 @@ pages.get('/work/:shortId', async (c) => {
     at: c.req.query('at') || null,
     redrawDefaults: doc && recipe ? findRedrawDefaults(doc, recipe) : null,
     deliverDefaults,
-    outlines: doc && recipe ? findDeliverOutlines(doc, recipe) : null,
+    outlineStyle,
     strokeDefault,
     backdrops: doc ? findBackdrops(doc, recipe).map(({ name, label, night }) => ({ name, label, night })) : [],
     recipeRef,

@@ -1,8 +1,8 @@
 import { Layout } from '../layout';
 import type { WorkbenchPicks } from '../../schemas/workbenches';
 import type { WorkbenchTree } from '../../lib/workbench';
-import type { DeliverDefaults, DeliverOutlines, DofCatalog, RedrawDefaults, TrailCatalog } from '../../lib/catalogs';
-import { Compass, OutlineEditor } from '../components/OutlineEditor';
+import type { DeliverDefaults, DofCatalog, RedrawDefaults, TrailCatalog } from '../../lib/catalogs';
+import { Compass, OutlineEditor, type OutlineStyle } from '../components/OutlineEditor';
 import { DofFields, FALLBACK_DOF } from '../components/DofFields';
 import { CapActions } from '../components/CapActions';
 import { GenerationCardTemplate } from '../components/GenerationCard';
@@ -23,7 +23,7 @@ export interface WorkbenchData {
   at: string | null;
   redrawDefaults: RedrawDefaults | null;
   deliverDefaults: DeliverDefaults | null;
-  outlines: DeliverOutlines | null;
+  outlineStyle: OutlineStyle;
   strokeDefault: string;
   backdrops: BackdropOption[];
   recipeRef: string | null;
@@ -114,7 +114,7 @@ function DeliverForm({ data }: { data: WorkbenchData }) {
           <summary>
             フチ <span class="wb-acc-sub" data-wb-outline-summary></span>
           </summary>
-          <OutlineEditor outlines={data.outlines} stroke={data.strokeDefault} />
+          <OutlineEditor style={data.outlineStyle} stroke={data.strokeDefault} />
         </details>
 
         <label class="backdrop-option-plain" hidden>

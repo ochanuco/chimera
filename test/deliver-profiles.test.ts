@@ -6,7 +6,6 @@ import {
   getCatalog,
   findDeliverDials,
   findDeliverDefaults,
-  findDeliverOutlines,
   findDof,
   findDeliverBackdropColor,
   findRedrawDefaults,
@@ -178,6 +177,13 @@ describe('deliverOptionsSchema', () => {
     for (const v of ['even', 'n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw', null]) {
       expect(validate(deliverOptionsSchema, { stroke_light: v }).ok).toBe(true);
     }
+  });
+
+  it('accepts the outline styles and null, and rejects any other', () => {
+    for (const v of ['extruded', 'flat', null]) {
+      expect(validate(deliverOptionsSchema, { outline_style: v }).ok).toBe(true);
+    }
+    expect(validate(deliverOptionsSchema, { outline_style: 'puffy' }).ok).toBe(false);
   });
 
   it('accepts every stroke_shadow style and null', () => {
@@ -722,32 +728,6 @@ describe('findDof', () => {
   });
 });
 
-describe('findDeliverOutlines', () => {
-  async function read(outlines: unknown) {
-    const ref = uniqueRecipeRef();
-    const recipe = uniqueRecipe();
-    await postJson(`/api/v1/catalogs/${ref}`, { schema_version: 3, recipes: [{ name: recipe, poses: [], deliver: { outlines } }], patches: {} }, 'PUT');
-    return findDeliverOutlines((await getCatalog(env.DB, ref))!.doc, recipe);
-  }
-
-  it('reads the default list and limits, falling back to 6 / 5', async () => {
-    const list = [{ color: '#ffffff', width: 0.4 }, { color: '#885b80', width: 1.04 }];
-    expect(await read({ default: list, max_count: 4, max_width: 3 })).toEqual({ default: list, darkBand: null, lean: 0.5, maxCount: 4, maxWidth: 3 });
-    expect(await read({ default: list })).toEqual({ default: list, darkBand: null, lean: 0.5, maxCount: 6, maxWidth: 5 });
-    expect(await read({ default: [] })).toEqual({ default: [], darkBand: null, lean: 0.5, maxCount: 6, maxWidth: 5 });
-    const band = { color: '#4f3d58', width: 1.25 };
-    expect(await read({ default: list, dark_band: band, lean: 0.3 })).toEqual({ default: list, darkBand: band, lean: 0.3, maxCount: 6, maxWidth: 5 });
-    expect(await read({ default: list, dark_band: { color: 'x', width: 1 } })).toEqual({ default: list, darkBand: null, lean: 0.5, maxCount: 6, maxWidth: 5 });
-  });
-
-  it('is null when absent or any default entry is malformed', async () => {
-    expect(await read(undefined)).toBeNull();
-    expect(await read({ default: 'x' })).toBeNull();
-    expect(await read({ default: [{ color: 'white', width: 1 }] })).toBeNull();
-    expect(await read({ default: [{ color: '#ffffff', width: '1' }] })).toBeNull();
-  });
-});
-
 describe('list_presets / get_preset accept kind=deliver', () => {
   it('list_presets kind=deliver and get_preset match the REST routes', async () => {
     const recipe = uniqueRecipe();
@@ -832,7 +812,7 @@ describe('result.resolved_options (worker-written, opaque)', () => {
     expect(html).toContain('仕上げの解決値');
     expect(html).toContain('<td>keep legwear</td><td>0.62</td>');
     expect(html).toContain('<td>背景</td><td>透過 PNG</td>');
-    expect(html).toContain('<td>紫縁</td><td>立体（上から）</td>');
+    expect(html).toContain('<td>光の向き</td><td>上から</td>');
     expect(html).toContain('<td>F値</td><td>F2.2</td>');
     expect(html).toContain('<td>ピント位置</td><td>x 0.37 · y 0.36</td>');
     expect(html).toContain('<td>ボケの範囲</td><td>背景も</td>');
