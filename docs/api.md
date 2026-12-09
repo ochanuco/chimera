@@ -1528,8 +1528,8 @@ DELETE /api/v1/publications/{id}                      204
 [Idempotency](#idempotency) パターン）。
 
 `PATCH` は `url` と `deleted` のどちらか一方以上を受け取り、省略したキーは今の値のまま残します
-（どちらも無ければ400）。`deleted` は X のポストを消したことの印（真偽値）で、各 Publication の
-レスポンスに `deleted` として載ります。印の付いた Publication も `published` の判定に数えます。
+（どちらも無ければ400）。`deleted` の意味と `published` との関係は
+[domain-model.md](domain-model.md#publication) にあります。
 
 `GET /api/v1/generations` に `published=true|false` フィルタがあり、各アイテムに
 `published`（少なくとも1件 Publication を持つか）が付きます。`GET
