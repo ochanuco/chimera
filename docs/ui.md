@@ -149,6 +149,7 @@ autocapture・pageview・pageleaveに加えセッションリプレイも有効�
 | `publication.add` | `generation_id`, `has_url` | Publicationの追加（`initPublicationAdd`） |
 | `publication.url` | `generation_id`, `has_url` | PublicationのURL入力（`initPublicationUrlSave`） |
 | `publication.remove` | `generation_id`, `has_url` | Publicationの削除（`initPublicationRemove`） |
+| `publication.deleted` | `generation_id`, `deleted` | Xのポストを削除済みにする印の切り替え（`initPublicationDeleted`） |
 | `pose_reference.set` | `generation_id`, `from`（絵柄チェックのときだけ`style_check`） | Generation Detailの`基準にする`（`initPoseReference`）、絵柄チェックの`pin を差し替える` |
 | `promote_profile.submit` | `generation_id`, `name`, `version` | Generation Detailの`profile に登録`（`initPromoteToProfile`） |
 | `style_check.render` | `recipe`, `pose`, `axis`, `value`（行列のときだけ`angle` / `framing`と語） | 絵柄チェックの描き直しと行列の`列を描く` / `描く`（`initStyleCheck`） |

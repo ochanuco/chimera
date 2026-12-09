@@ -64,7 +64,7 @@ const REST_CASES: [label: string, method: Method, path: string, body: unknown][]
   ['generation safety: probability over 1', 'PUT', '/api/v1/generations/x/safety', { model: 'm', rating: { general: 2, sensitive: 0, questionable: 0, explicit: 0 }, tags: { a: -1 } }],
   ['publication create: http url', 'POST', '/api/v1/generations/x/publications', { url: 'http://example.com/a' }],
   ['publication create: unparsable https url', 'POST', '/api/v1/generations/x/publications', { url: 'https://' }],
-  ['publication update: missing url', 'PATCH', '/api/v1/publications/x', {}],
+  ['publication update: no fields', 'PATCH', '/api/v1/publications/x', {}],
   ['observation: neither pose nor component', 'POST', '/api/v1/observations', { character: 'c', parameter: 'p', value: 'v', outcome: 'accepted', reason: 'r', idempotency_key: 'k' }],
   ['workbench: unknown phase key', 'PUT', '/api/v1/workbenches/x', { picks: { '8': { skip: true }, '0': { skip: true }, '1': { skip: true } } }],
   ['workbench: malformed picks', 'PUT', '/api/v1/workbenches/x', { picks: { '1': { generation_id: '' }, '2': { skip: true, generation_id: 'g' } } }],
@@ -230,8 +230,8 @@ const REST_EXPECTED: Record<string, string> = {
     '400 url: url must be an https:// URL',
   'publication create: unparsable https url':
     '400 url: url must be a valid URL',
-  'publication update: missing url':
-    '400 url: Invalid input: expected string, received undefined',
+  'publication update: no fields':
+    '400 (root): url or deleted is required',
   'observation: neither pose nor component':
     '400 pose: pose か component の少なくとも一方が必要です',
   'workbench: unknown phase key':

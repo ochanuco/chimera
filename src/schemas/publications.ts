@@ -16,6 +16,9 @@ export const createPublicationSchema = z.object({
 
 export type CreatePublicationInput = StandardSchemaV1.InferOutput<typeof createPublicationSchema>;
 
-export const updatePublicationSchema = z.object({
-  url: publicationUrlSchema.nullable(),
-});
+export const updatePublicationSchema = z
+  .object({
+    url: publicationUrlSchema.nullable().optional(),
+    deleted: z.boolean().optional(),
+  })
+  .refine((v) => v.url !== undefined || v.deleted !== undefined, { message: 'url or deleted is required' });

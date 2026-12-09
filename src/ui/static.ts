@@ -1309,7 +1309,11 @@ body:has(#compare-bar:not(.hidden)) main:has(> .gd) { padding-bottom: var(--comp
 .publication-row a { min-width: 0; flex: 1; }
 .publication-time { font-size: var(--fs-xs); color: var(--text-dim); white-space: nowrap; }
 .publication-nourl { color: var(--text-dim); }
-.publication-remove-btn { flex: none; margin-left: auto; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-ctl); background: none; color: var(--text-dim); cursor: pointer; font-size: var(--fs-md); }
+.publication-row.deleted a { text-decoration: line-through; color: var(--text-dim); }
+.publication-deleted-label { font-size: var(--fs-xs); color: var(--text-dim); white-space: nowrap; }
+.publication-deleted-btn { flex: none; margin-left: auto; padding: 0 4px; border: 0; background: none; color: var(--text-dim); cursor: pointer; font: inherit; font-size: var(--fs-xs); white-space: nowrap; }
+.publication-deleted-btn:hover { color: var(--text); }
+.publication-remove-btn { flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-ctl); background: none; color: var(--text-dim); cursor: pointer; font-size: var(--fs-md); }
 .publication-remove-btn:hover { color: var(--text); background: var(--bg-elevated); }
 @media (pointer: coarse) { .publication-remove-btn { width: 36px; height: 36px; } }
 
@@ -2503,7 +2507,7 @@ export const appJs = `
 
   function publicationRow(p) {
     var li = document.createElement('li');
-    li.className = 'publication-row';
+    li.className = 'publication-row' + (p.deleted ? ' deleted' : '');
     li.setAttribute('data-publication-id', p.id);
 
     var time = document.createElement('span');
@@ -2531,6 +2535,12 @@ export const appJs = `
       li.appendChild(input);
     }
 
+    var deletedBtn = document.createElement('button');
+    deletedBtn.type = 'button';
+    deletedBtn.className = 'publication-deleted-btn';
+    li.appendChild(deletedBtn);
+    setPublicationRowDeleted(li, Boolean(p.deleted));
+
     var removeBtn = document.createElement('button');
     removeBtn.type = 'button';
     removeBtn.className = 'publication-remove-btn';
@@ -2538,6 +2548,42 @@ export const appJs = `
     li.appendChild(removeBtn);
 
     return li;
+  }
+
+  // src/ui/components/PublicationSection.tsx の行と同じ形にする。
+  function setPublicationRowDeleted(row, deleted) {
+    row.classList.toggle('deleted', deleted);
+    var btn = qs('.publication-deleted-btn', row);
+    if (btn) btn.textContent = deleted ? '戻す' : '削除済みにする';
+    var label = qs('.publication-deleted-label', row);
+    if (deleted && !label) {
+      label = document.createElement('span');
+      label.className = 'publication-deleted-label';
+      label.textContent = '削除済み';
+      row.insertBefore(label, btn);
+    } else if (!deleted && label) {
+      label.remove();
+    }
+  }
+
+  function initPublicationDeleted() {
+    document.addEventListener('click', async function (ev) {
+      var btn = ev.target.closest ? ev.target.closest('.publication-deleted-btn') : null;
+      if (!btn) return;
+      var row = btn.closest('.publication-row');
+      var section = btn.closest('.publication-section');
+      var generationId = section ? section.getAttribute('data-generation-id') : null;
+      var publicationId = row ? row.getAttribute('data-publication-id') : null;
+      var deleted = !row.classList.contains('deleted');
+      try {
+        var publication = await api('/api/v1/publications/' + publicationId, 'PATCH', { deleted: deleted });
+        setPublicationRowDeleted(row, Boolean(publication.deleted));
+        track('publication.deleted', { generation_id: generationId, deleted: deleted });
+      } catch (e) {
+        trackError('publication.deleted', e, { generation_id: generationId });
+        alert('削除済みの印を変えられません: ' + e.message);
+      }
+    });
   }
 
   function initPublicationAdd() {
@@ -7859,6 +7905,7 @@ export const appJs = `
     initPublicationAdd();
     initPublicationUrlSave();
     initPublicationRemove();
+    initPublicationDeleted();
     initPoseReference();
     initOutlineEditors();
     initPromoteToProfile();

@@ -102,8 +102,14 @@ recipe / poseはサーバーがGenerationの属するRequestから推測し、ra
 
 `公開`は、先頭に`投稿 URL`のテキスト入力（空でも記録できる）と`記録`ボタンの追加フォームを置きます。その下には、
 記録が1件以上あれば送信アイコン付きの`公開済み（N）`を出し、無ければ`未公開`を出します。記録済みのPublicationは
-日時`MM-DD HH:mm`（`--text-dim`）とURLと`×`削除ボタンの行として、新しい順にすべて並べます。URLは、あればリンクにし、無ければ`URL なし`と埋め込み用のURL入力欄を出します。
-長いURLは折り返します。追加・URL入力・削除のいずれも`/api/v1/generations/{id}/publications`・`/api/v1/publications/{id}`をfetchし、
+新しい順にすべて、1件1行で並べます。各行に置くものは次のとおりです。
+
+-   日時`MM-DD HH:mm`（`--text-dim`）
+-   URL（あればリンク、無ければ`URL なし`と埋め込み用のURL入力欄。長いURLは折り返す）
+-   `削除済みにする`ボタン（[`deleted`](domain-model-generation.md#publication)の印を付ける。付いた行はURLに取り消し線を引いて`削除済み`のラベルを出し、ボタンは`戻す`に変わる）
+-   `×`ボタン（誤って記録した行そのものを消す）
+
+追加・URL入力・印の切り替え・削除のいずれも`/api/v1/generations/{id}/publications`・`/api/v1/publications/{id}`をfetchし、
 リロードなしで行を書き換えます。
 
 #### タグ追加

@@ -117,6 +117,7 @@ const publicationSchema = z.looseObject({
   url: z.string().nullable(),
   published_at: z.string(),
   created_by: z.string(),
+  deleted: z.boolean(),
   created_at: z.string(),
   updated_at: z.string(),
 });

@@ -96,6 +96,7 @@ generation_id
 url
 published_at
 created_by
+deleted
 created_at
 updated_at
 ```
@@ -104,6 +105,11 @@ updated_at
 投稿した場合など）。`url` は任意で、投稿直後は分からないため空のまま記録してよく、
 後から埋められます（`PATCH /api/v1/publications/{id}`）。「公開済み」とは、その
 Generation が少なくとも1件の Publication を持つことです。
+
+`deleted` は X のポストを後から消したことの印です。消した時刻は持ちません。印の付いた
+Publication も「公開済み」の判定と、[original の保持](#original-の保持)の価値の印に数えます。
+一度でも投稿したかを表すためです。印は GUI と `PATCH /api/v1/publications/{id}` で付け外しし、
+MCP からは読むだけです。
 
 Generation 本体と同じく Publication も物理削除は妥当な操作です（誤登録の取り消し）。
 Generation 自体を物理削除しない不変条件とは別物です。
