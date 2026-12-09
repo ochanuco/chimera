@@ -276,6 +276,7 @@ export interface GenerationPublicationRow {
   published_at: string;
   created_by: PublicationCreatedBy;
   idempotency_key: string | null;
+  deleted: number;
   created_at: string;
   updated_at: string;
 }

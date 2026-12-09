@@ -6,6 +6,7 @@ export interface PublicationData {
   url: string | null;
   published_at: string;
   created_by: string;
+  deleted: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -61,7 +62,7 @@ export function PublicationSection({
         </p>
         <ul class="publication-list">
           {publications.map((p) => (
-            <li class="publication-row" data-publication-id={p.id}>
+            <li class={`publication-row${p.deleted ? ' deleted' : ''}`} data-publication-id={p.id}>
               <span class="publication-time">{formatPublishedAt(p.published_at)}</span>
               {p.url ? (
                 <a href={p.url} target="_blank" rel="noopener noreferrer">
@@ -73,6 +74,10 @@ export function PublicationSection({
                   <input type="text" class="publication-url-input" placeholder="投稿 URL" />
                 </>
               )}
+              {p.deleted ? <span class="publication-deleted-label">削除済み</span> : null}
+              <button type="button" class="publication-deleted-btn">
+                {p.deleted ? '戻す' : '削除済みにする'}
+              </button>
               <button type="button" class="publication-remove-btn">
                 ×
               </button>

@@ -619,7 +619,10 @@ h2 { font-size: 1.1rem; margin-top: 2rem; }
   flex: 1;
   min-width: 8rem;
 }
-.publication-remove-btn { background: none; border: none; color: var(--text-dim); cursor: pointer; padding: 0; font-size: 0.85rem; margin-left: auto; }
+.publication-row.deleted a { text-decoration: line-through; color: var(--text-dim); }
+.publication-deleted-label { color: var(--text-dim); font-size: 0.75rem; white-space: nowrap; }
+.publication-deleted-btn { background: none; border: none; color: var(--text-dim); cursor: pointer; padding: 0; font-size: 0.75rem; margin-left: auto; }
+.publication-remove-btn { background: none; border: none; color: var(--text-dim); cursor: pointer; padding: 0; font-size: 0.85rem; }
 .publication-add-form { display: flex; gap: 0.4rem; }
 .publication-add-form input {
   background: var(--bg);
@@ -2267,7 +2270,7 @@ export const appJs = `
 
   function publicationRow(p) {
     var li = document.createElement('li');
-    li.className = 'publication-row';
+    li.className = 'publication-row' + (p.deleted ? ' deleted' : '');
     li.setAttribute('data-publication-id', p.id);
 
     var time = document.createElement('span');
@@ -2295,6 +2298,12 @@ export const appJs = `
       li.appendChild(input);
     }
 
+    var deletedBtn = document.createElement('button');
+    deletedBtn.type = 'button';
+    deletedBtn.className = 'publication-deleted-btn';
+    li.appendChild(deletedBtn);
+    setPublicationRowDeleted(li, Boolean(p.deleted));
+
     var removeBtn = document.createElement('button');
     removeBtn.type = 'button';
     removeBtn.className = 'publication-remove-btn';
@@ -2302,6 +2311,42 @@ export const appJs = `
     li.appendChild(removeBtn);
 
     return li;
+  }
+
+  // src/ui/components/PublicationSection.tsx の行と同じ形にする。
+  function setPublicationRowDeleted(row, deleted) {
+    row.classList.toggle('deleted', deleted);
+    var btn = qs('.publication-deleted-btn', row);
+    if (btn) btn.textContent = deleted ? '戻す' : '削除済みにする';
+    var label = qs('.publication-deleted-label', row);
+    if (deleted && !label) {
+      label = document.createElement('span');
+      label.className = 'publication-deleted-label';
+      label.textContent = '削除済み';
+      row.insertBefore(label, btn);
+    } else if (!deleted && label) {
+      label.remove();
+    }
+  }
+
+  function initPublicationDeleted() {
+    document.addEventListener('click', async function (ev) {
+      var btn = ev.target.closest ? ev.target.closest('.publication-deleted-btn') : null;
+      if (!btn) return;
+      var row = btn.closest('.publication-row');
+      var section = btn.closest('.publication-section');
+      var generationId = section ? section.getAttribute('data-generation-id') : null;
+      var publicationId = row ? row.getAttribute('data-publication-id') : null;
+      var deleted = !row.classList.contains('deleted');
+      try {
+        var publication = await api('/api/v1/publications/' + publicationId, 'PATCH', { deleted: deleted });
+        setPublicationRowDeleted(row, Boolean(publication.deleted));
+        track('publication.deleted', { generation_id: generationId, deleted: deleted });
+      } catch (e) {
+        trackError('publication.deleted', e, { generation_id: generationId });
+        alert('削除済みの印を変えられません: ' + e.message);
+      }
+    });
   }
 
   function initPublicationAdd() {
@@ -6726,6 +6771,7 @@ export const appJs = `
     initPublicationAdd();
     initPublicationUrlSave();
     initPublicationRemove();
+    initPublicationDeleted();
     initPoseReference();
     initOutlineEditors();
     initPromoteToProfile();

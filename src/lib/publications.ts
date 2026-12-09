@@ -12,6 +12,7 @@ export function serializePublication(row: GenerationPublicationRow) {
     url: row.url,
     published_at: row.published_at,
     created_by: row.created_by,
+    deleted: row.deleted === 1,
     created_at: row.created_at,
     updated_at: row.updated_at,
   };
@@ -58,6 +59,7 @@ export async function createPublication(
     published_at: input.publishedAt ?? now,
     created_by: input.createdBy,
     idempotency_key: input.idempotencyKey ?? null,
+    deleted: 0,
     created_at: now,
     updated_at: now,
   };
@@ -99,9 +101,28 @@ export async function getPublicationOr404(db: D1Database, id: string): Promise<G
   return row;
 }
 
-export async function updatePublicationUrl(db: D1Database, id: string, url: string | null): Promise<GenerationPublicationRow> {
-  const now = nowIso();
-  await db.prepare('UPDATE generation_publications SET url = ?, updated_at = ? WHERE id = ?').bind(url, now, id).run();
+/** 省略したキーは今の値のまま残す。 */
+export async function updatePublication(
+  db: D1Database,
+  id: string,
+  patch: { url?: string | null; deleted?: boolean },
+): Promise<GenerationPublicationRow> {
+  const sets: string[] = [];
+  const binds: (string | number | null)[] = [];
+  if (patch.url !== undefined) {
+    sets.push('url = ?');
+    binds.push(patch.url);
+  }
+  if (patch.deleted !== undefined) {
+    sets.push('deleted = ?');
+    binds.push(patch.deleted ? 1 : 0);
+  }
+  sets.push('updated_at = ?');
+  binds.push(nowIso());
+  await db
+    .prepare(`UPDATE generation_publications SET ${sets.join(', ')} WHERE id = ?`)
+    .bind(...binds, id)
+    .run();
   return getPublicationOr404(db, id);
 }
 

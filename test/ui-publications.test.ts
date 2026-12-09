@@ -24,6 +24,21 @@ describe('Generation Detail: 公開 section', () => {
     expect(html).toContain('URL なし');
     expect(html).toContain('publication-url-input');
     expect(html).toContain('publication-remove-btn');
+    expect(html).toContain('削除済みにする');
+  });
+
+  it('shows a deleted record struck through with 削除済み and a 戻す button, still counted as 公開済み', async () => {
+    const { generation } = await createGeneration();
+    const created = await postJson<{ id: string }>(`/api/v1/generations/${generation.id}/publications`, {
+      url: 'https://x.com/example/status/43',
+    });
+    await postJson(`/api/v1/publications/${created.body.id}`, { deleted: true }, 'PATCH');
+
+    const html = await (await req(`/g/${generation.short_id}`)).text();
+    expect(html).toContain('公開済み（1）');
+    expect(html).toContain('publication-row deleted');
+    expect(html).toContain('publication-deleted-label');
+    expect(html).toContain('戻す');
   });
 });
 

@@ -579,9 +579,12 @@ rating/bookmark行・基準行の下に`安全性`セクションを置きます
 続く`公開`セクションは[Publication](domain-model.md#publication)
 が1件以上あれば送信アイコン付きで`公開済み（N）`を`#4fd8a4`で、無ければ`未公開`を
 `--text-dim`で表示します。続けて記録済みのPublicationを`MM-DD HH:mm`（`--text-dim`）・
-URL（あればリンク、無ければ`URL なし`と埋め込み用のURL入力欄）・`×`削除ボタンの行として
+URL（あればリンク、無ければ`URL なし`と埋め込み用のURL入力欄）・`削除済みにする`ボタン・`×`削除ボタンの行として
 新しい順に並べ、末尾に`投稿 URL（空でも記録できる）`のテキスト入力と`公開を記録`ボタン
-（枠線・文字とも`#4fd8a4`、角丸6px）の追加フォームを置きます。追加・URL入力・削除の
+（枠線・文字とも`#4fd8a4`、角丸6px）の追加フォームを置きます。`削除済みにする`はXのポストを
+消したことの印で、押した行はURLに取り消し線を引いて`削除済み`のラベルを出し、ボタンは`戻す`に変わります。
+行は残り、`公開済み（N）`の数にも含めます。`×`は誤って記録した行を消す操作で、印とは別物です。
+追加・URL入力・削除済みの印・削除の
 いずれも`/api/v1/generations/{id}/publications`・`/api/v1/publications/{id}`をfetchし、
 リロードなしでセクションを書き換えます。
 
@@ -1198,6 +1201,7 @@ autocapture・pageview・pageleaveに加えセッションリプレイも有効�
 | `publication.add` | `generation_id`, `has_url` | Publicationの追加（`initPublicationAdd`） |
 | `publication.url` | `generation_id`, `has_url` | PublicationのURL入力（`initPublicationUrlSave`） |
 | `publication.remove` | `generation_id`, `has_url` | Publicationの削除（`initPublicationRemove`） |
+| `publication.deleted` | `generation_id`, `deleted` | Xのポストを削除済みにする印の切り替え（`initPublicationDeleted`） |
 | `pose_reference.set` | `generation_id`, `from`（絵柄チェックのときだけ`style_check`） | Generation Detailの`基準にする`（`initPoseReference`）、絵柄チェックの`pin を差し替える` |
 | `promote_profile.submit` | `generation_id`, `name`, `version` | Generation Detailの`profile に登録`（`initPromoteToProfile`） |
 | `style_check.render` | `recipe`, `pose`, `axis`, `value`（行列のときだけ`angle` / `framing`と語） | 絵柄チェックの描き直しと行列の`列を描く` / `描く`（`initStyleCheck`） |

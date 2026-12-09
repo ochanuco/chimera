@@ -1517,7 +1517,7 @@ Generation 1件の1回分の納品（X への投稿）です（[domain-model.md]
 ``` text
 GET    /api/v1/generations/{id}/publications        新しい順の一覧
 POST   /api/v1/generations/{id}/publications         {url?, published_at?, idempotency_key?}
-PATCH  /api/v1/publications/{id}                      {url}   url をセット/クリア
+PATCH  /api/v1/publications/{id}                      {url?, deleted?}   url のセット/クリア、削除済みの印
 DELETE /api/v1/publications/{id}                      204
 ```
 
@@ -1526,6 +1526,10 @@ DELETE /api/v1/publications/{id}                      204
 `published_at` を省略すると記録した時刻になります。`idempotency_key` を渡すと、
 同じキーの再送は新しい行を作らず既存行を200で返します（Request create 等と同じ
 [Idempotency](#idempotency) パターン）。
+
+`PATCH` は `url` と `deleted` のどちらか一方以上を受け取り、省略したキーは今の値のまま残します
+（どちらも無ければ400）。`deleted` は X のポストを消したことの印（真偽値）で、各 Publication の
+レスポンスに `deleted` として載ります。印の付いた Publication も `published` の判定に数えます。
 
 `GET /api/v1/generations` に `published=true|false` フィルタがあり、各アイテムに
 `published`（少なくとも1件 Publication を持つか）が付きます。`GET

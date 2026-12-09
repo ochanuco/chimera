@@ -8,6 +8,7 @@ interface Publication {
   url: string | null;
   published_at: string;
   created_by: string;
+  deleted: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -45,6 +46,37 @@ describe('Publication CRUD', () => {
 
     const afterDelete = await getJson<{ items: Publication[] }>(`/api/v1/generations/${generation.id}/publications`);
     expect(afterDelete.body.items.map((p) => p.id)).toEqual([second.body.id]);
+  });
+
+  it('marks a publication deleted and back without touching its url, and still counts it as published', async () => {
+    const { generation } = await createGeneration();
+    const created = await postJson<Publication>(`/api/v1/generations/${generation.id}/publications`, {
+      url: 'https://x.com/example/status/9',
+    });
+    expect(created.body.deleted).toBe(false);
+
+    const marked = await postJson<Publication>(`/api/v1/publications/${created.body.id}`, { deleted: true }, 'PATCH');
+    expect(marked.status).toBe(200);
+    expect(marked.body.deleted).toBe(true);
+    expect(marked.body.url).toBe('https://x.com/example/status/9');
+
+    const published = await getJson<{ items: { id: string; published: boolean }[] }>(
+      `/api/v1/generations?published=true&ids=${generation.id}`,
+    );
+    expect(published.body.items.find((g) => g.id === generation.id)?.published).toBe(true);
+
+    const urlOnly = await postJson<Publication>(`/api/v1/publications/${created.body.id}`, { url: null }, 'PATCH');
+    expect(urlOnly.body.deleted).toBe(true);
+
+    const unmarked = await postJson<Publication>(`/api/v1/publications/${created.body.id}`, { deleted: false }, 'PATCH');
+    expect(unmarked.body.deleted).toBe(false);
+  });
+
+  it('rejects a PATCH with neither url nor deleted', async () => {
+    const { generation } = await createGeneration();
+    const created = await postJson<Publication>(`/api/v1/generations/${generation.id}/publications`, {});
+    const res = await postJson(`/api/v1/publications/${created.body.id}`, {}, 'PATCH');
+    expect(res.status).toBe(400);
   });
 
   it('creates a publication without a url', async () => {

@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { updatePublicationSchema } from '../schemas/publications';
-import { deletePublication, getPublicationOr404, serializePublication, updatePublicationUrl } from '../lib/publications';
+import { deletePublication, getPublicationOr404, serializePublication, updatePublication } from '../lib/publications';
 import { parseOrThrow } from '../lib/validate';
 import type { AppEnv } from '../types';
 
@@ -10,7 +10,7 @@ publications.patch('/:id', async (c) => {
   const body = parseOrThrow(updatePublicationSchema, await c.req.json());
   const db = c.env.DB;
   await getPublicationOr404(db, c.req.param('id'));
-  const updated = await updatePublicationUrl(db, c.req.param('id'), body.url);
+  const updated = await updatePublication(db, c.req.param('id'), body);
   return c.json(serializePublication(updated));
 });
 
