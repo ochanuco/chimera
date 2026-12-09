@@ -1,4 +1,4 @@
-/** Photos uploaded on the `/photos` page: `import` Requests whose `parameters.kind` is `photo` (docs/ui.md「Photos」). */
+/** Photos uploaded on the `/photos` page: `import` Requests whose `parameters.kind` is `photo` (docs/ui-pages.md「Photos」). */
 export const PHOTO_PARAMETERS_KIND = 'photo';
 export const PHOTOS_PAGE_SIZE = 60;
 /** The longest side the `/photos` page shrinks an uploaded photo to before storing it as PNG. */

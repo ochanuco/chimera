@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { StandardSchemaV1 } from '../lib/standard-schema';
 
-/** PUT が検証するのは封筒だけで、語彙 (pose/costume/expression など) は chagama のもの。chimera は保存して再公開する。`patches` の文法だけは Request / Run の作成時に lib/patch-grammar.ts が読む (docs/api.md「Recipe Catalog」)。 */
+/** PUT が検証するのは封筒だけで、語彙 (pose/costume/expression など) は chagama のもの。chimera は保存して再公開する。`patches` の文法だけは Request / Run の作成時に lib/patch-grammar.ts が読む (docs/api-preset.md「Recipe Catalog」)。 */
 export const recipeCatalogEnvelopeSchema = z
   .object({
     schema_version: z.union([z.literal(1), z.literal(2), z.literal(3)]),

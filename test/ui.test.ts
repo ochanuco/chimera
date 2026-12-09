@@ -121,16 +121,56 @@ describe('Web GUI pages', () => {
     expect(body).toContain(`/g/${generation.short_id}/image`);
   });
 
-  it('every page carries exactly one compare bar from the Layout, and Generation Detail has the compare entry button', async () => {
+  it('every page carries exactly one compare bar from the Layout, and Generation Detail has no compare-set button', async () => {
     const { generation } = await createGeneration();
     for (const path of ['/gallery', '/bookmarks', '/experiments', `/g/${generation.short_id}`, '/compare?ids=']) {
       const body = await (await req(path)).text();
       expect(body.split('id="compare-bar"').length - 1, path).toBe(1);
       expect(body, path).toContain('id="compare-clear"');
+      expect(body, path).toMatch(/<a id="compare-link" class="compare-go" aria-disabled="true">/);
     }
 
     const detail = await (await req(`/g/${generation.short_id}`)).text();
-    expect(detail).toContain(`class="compare-add-btn" data-generation-id="${generation.id}" data-short-id="${generation.short_id}"`);
+    expect(detail).not.toContain('compare-add-btn');
+    expect(detail).not.toContain('比較に追加');
+  });
+
+  it('GET /gallery puts the 選んで比べる toggle at the right end of the toolbar, after the count', async () => {
+    await createGeneration();
+    const html = await (await req('/gallery?limit=200')).text();
+    const toolbar = html.slice(html.indexOf('class="gallery-toolbar"'), html.indexOf('data-gallery-grid'));
+    expect(toolbar).toContain('<button type="button" class="gallery-select-btn" data-compare-select-toggle="true" aria-pressed="false">選んで比べる</button></div>');
+    expect(toolbar.indexOf('data-gallery-count')).toBeGreaterThan(-1);
+    expect(toolbar.indexOf('data-gallery-count')).toBeLessThan(toolbar.indexOf('data-compare-select-toggle'));
+  });
+
+  it('GET /g/{short_id} links 元と比べる to /compare with [元, this] only for a refined Generation', async () => {
+    const { generation: raw } = await createGeneration();
+    const refined = await createGeneration();
+    await env.DB.prepare('UPDATE generations SET refines_generation_id = ? WHERE id = ?').bind(raw.id, refined.generation.id).run();
+
+    const html = await (await req(`/g/${refined.generation.short_id}`)).text();
+    const lineage = html.slice(html.indexOf('class="gd-lineage"'), html.indexOf('class="gd-actions"'));
+    expect(lineage).toContain(`<a class="gd-lineage-compare" href="/compare?ids=${raw.short_id},${refined.generation.short_id}">元と比べる</a>`);
+
+    const rawHtml = await (await req(`/g/${raw.short_id}`)).text();
+    expect(rawHtml).not.toContain('元と比べる');
+  });
+
+  it('GET /g/{short_id} links N 枚を並べて比べる to /compare with the same-Request Generations in strip order', async () => {
+    const { job, generation: first } = await createGeneration();
+    const second = await ingestGeneration(job.id, { seed: 123, original_filename: 'out_00002_.png', comfy_output_index: 1 });
+    const third = await ingestGeneration(job.id, { seed: 123, original_filename: 'out_00003_.png', comfy_output_index: 2 });
+    const other = await createGeneration();
+
+    const ids = `${first.short_id},${second.body.short_id},${third.body.short_id}`;
+    for (const shortId of [first.short_id, third.body.short_id]) {
+      const html = await (await req(`/g/${shortId}`)).text();
+      expect(html, shortId).toContain(`<a class="gd-same-compare" href="/compare?ids=${ids}">3 枚を並べて比べる</a>`);
+    }
+
+    const single = await (await req(`/g/${other.generation.short_id}`)).text();
+    expect(single).not.toContain('並べて比べる');
   });
 
   it('GET /g/{short_id} shows the Workflow section with the checkpoint, Pass 1, positive chips, and Raw graph', async () => {
@@ -163,6 +203,7 @@ describe('Web GUI pages', () => {
     expect(html).toContain('Workflow');
     expect(html).toContain('Pass 1');
     expect(html).toContain('model.safetensors');
+    expect(html).toContain('<dt class="kv-k">モデル</dt><dd class="kv-v">model.safetensors</dd>');
     expect(html).toContain('class="prompt-chip"');
     expect(html).toContain('a test prompt');
     expect(html).toContain('Raw graph');
@@ -405,7 +446,7 @@ describe('Web GUI pages', () => {
     const html = await res.text();
     expect(html).toContain('仕上げの解決値');
     expect(html).toContain('deliver only');
-    expect(html).toContain('紫縁');
+    expect(html).toContain('光の向き');
   });
 
   it('GET /g/:short_id?partial=lightbox no longer returns a fragment -- the lightbox was dropped, so it renders the normal full page', async () => {
@@ -511,7 +552,7 @@ describe('Web GUI pages', () => {
     expect(html).toContain(badGen.short_id);
   });
 
-  it('GET /gallery grid carries data-gallery-live/data-gallery-view, disabled by a panel filter (docs/ui.md「Gallery」live insertion)', async () => {
+  it('GET /gallery grid carries data-gallery-live/data-gallery-view, disabled by a panel filter (docs/ui-gallery.md「Gallery」live insertion)', async () => {
     const { generation } = await createGeneration();
 
     const plain = await req('/gallery?limit=200');
@@ -1356,25 +1397,30 @@ describe('Family panel (親/子/兄弟 thumbnail cards)', () => {
     expect(rawHtml).toContain(`href="/g/${refined.generation.short_id}"`);
   });
 
-  it('GET /g/{short_id} lists the other Generations of the same Request in a 同じ Request の Generation strip', async () => {
+  it('GET /g/{short_id} shows the Generations of the same Request as a 同じ指示の N 枚 strip, the current one unlinked', async () => {
     const { job, generation: first } = await createGeneration();
     const second = await ingestGeneration(job.id, { seed: 123, original_filename: 'out_00002_.png', comfy_output_index: 1 });
     const third = await ingestGeneration(job.id, { seed: 123, original_filename: 'out_00003_.png', comfy_output_index: 2 });
     const other = await createGeneration();
 
     const html = await (await req(`/g/${first.short_id}`)).text();
-    expect(html).toContain('同じ Request の Generation (2)');
-    expect(html).toContain('rel-badge rel-request');
-    expect(html).toContain(`href="/g/${second.body.short_id}"`);
-    expect(html).toContain(`href="/g/${third.body.short_id}"`);
-    expect(html).toContain('output 1');
-    expect(html).not.toContain(`href="/g/${other.generation.short_id}"`);
-    // The strip never lists the Generation being viewed.
-    const strip = html.slice(html.indexOf('同じ Request の Generation'), html.indexOf('Workflow'));
+    expect(html).toContain('同じ指示の 3 枚');
+    const strip = html.slice(html.indexOf('class="gd-same"'), html.indexOf('class="gd-folds"'));
+    expect(strip).toContain(`href="/g/${second.body.short_id}"`);
+    expect(strip).toContain(`href="/g/${third.body.short_id}"`);
+    expect(strip).toContain('output 1');
+    expect(strip).not.toContain(`href="/g/${other.generation.short_id}"`);
     expect(strip).not.toContain(`href="/g/${first.short_id}"`);
+    expect(strip).toMatch(new RegExp(`aria-current="true" title="${first.short_id} · output 0（表示中）"`));
+    // 作られた順に並び、どれを開いても同じ並びになる。
+    expect(strip.indexOf(first.short_id)).toBeLessThan(strip.indexOf(second.body.short_id));
+    expect(strip.indexOf(second.body.short_id)).toBeLessThan(strip.indexOf(third.body.short_id));
+    const fromThird = await (await req(`/g/${third.body.short_id}`)).text();
+    const thirdStrip = fromThird.slice(fromThird.indexOf('class="gd-same"'), fromThird.indexOf('class="gd-folds"'));
+    expect(thirdStrip.indexOf(first.short_id)).toBeLessThan(thirdStrip.indexOf(third.body.short_id));
 
     const single = await (await req(`/g/${other.generation.short_id}`)).text();
-    expect(single).toContain('同じ Request の Generation (0)');
+    expect(single).not.toContain('同じ指示の');
   });
 
   it('GET /g/{short_id} has no Map, Story, Batch, or /graph links', async () => {

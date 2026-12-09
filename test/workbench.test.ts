@@ -5,7 +5,7 @@ beforeEach(async () => {
   await clearGenerationData();
 });
 
-type Kind = 'redraw' | 'repair' | 'masked_redraw' | 'deliver' | 'saturation' | 'stage' | 'lighting' | 'dof';
+type Kind = 'redraw' | 'repair' | 'masked_redraw' | 'deliver' | 'saturation' | 'stage' | 'trail' | 'lighting' | 'dof';
 
 async function derive(source: { id: string; short_id: string }, kind: Kind, options?: Record<string, unknown>) {
   const { generation } = await createGeneration({
@@ -53,10 +53,11 @@ describe('GET /api/v1/generations/:id/tree', () => {
     const canvas = await derive(root, 'redraw', { method: 'canvas', denoise: 0.5 });
     const repair = await derive(light, 'repair', { parts: ['hands'] });
     const masked = await derive(light, 'masked_redraw', { regions: [[0, 0, 0.5, 0.5]], prompt_patch: 'x' });
-    const deliver = await derive(repair, 'deliver', { backdrop: null });
-    const saturation = await derive(deliver, 'saturation', { strength: 0.5 });
-    const stage = await derive(saturation, 'stage', { backdrop: 'dots' });
-    const lighting = await derive(stage, 'lighting', { strength: 0.5 });
+    const saturation = await derive(repair, 'saturation', { strength: 0.5 });
+    const deliver = await derive(saturation, 'deliver', { backdrop: null });
+    const stage = await derive(deliver, 'stage', { backdrop: 'dots' });
+    const trail = await derive(stage, 'trail', { template: 'tsu', path: 'line' });
+    const lighting = await derive(trail, 'lighting', { strength: 0.5 });
     const dof = await derive(lighting, 'dof', { focus: [0.5, 0.5] });
     const other = await createGeneration();
     await derive(other.generation, 'redraw', { method: 'hires' });
@@ -65,7 +66,7 @@ describe('GET /api/v1/generations/:id/tree', () => {
     expect(fromLeaf.status).toBe(200);
     expect(fromLeaf.body.root_id).toBe(root.id);
     const byId = new Map(fromLeaf.body.nodes.map((n) => [n.id, n]));
-    expect(byId.size).toBe(11);
+    expect(byId.size).toBe(12);
     expect(byId.has(other.generation.id)).toBe(false);
 
     const expected: [{ id: string }, string, string | null, number | null, boolean][] = [
@@ -75,11 +76,12 @@ describe('GET /api/v1/generations/:id/tree', () => {
       [canvas, 'redraw', 'canvas', 1, false],
       [repair, 'repair', null, 1, false],
       [masked, 'masked_redraw', null, 1, false],
-      [deliver, 'deliver', null, 2, true],
-      [saturation, 'saturation', null, 3, true],
+      [saturation, 'saturation', null, 2, true],
+      [deliver, 'deliver', null, 3, true],
       [stage, 'stage', null, 4, true],
-      [lighting, 'lighting', null, 5, true],
-      [dof, 'dof', null, 6, true],
+      [trail, 'trail', null, 5, true],
+      [lighting, 'lighting', null, 6, true],
+      [dof, 'dof', null, 7, true],
     ];
     for (const [g, kind, method, phase, delivered] of expected) {
       expect(byId.get(g.id), kind).toMatchObject({ kind, method, phase, delivered });
@@ -91,6 +93,23 @@ describe('GET /api/v1/generations/:id/tree', () => {
 
     const fromRoot = await getJson<Tree>(`/api/v1/generations/${root.id}/tree`);
     expect(fromRoot.body.nodes.map((n) => n.id).sort()).toEqual(fromLeaf.body.nodes.map((n) => n.id).sort());
+  });
+
+  it('puts a saturation of a drawing at 2 and one over a delivery outside the phases', async () => {
+    const { generation: root } = await createGeneration();
+    const ofRaw = await derive(root, 'saturation', { strength: 1 });
+    const deliver = await derive(root, 'deliver', { backdrop: null });
+    const overDelivery = await derive(deliver, 'saturation', { strength: 1 });
+    const queuedOnDelivery = await createRequest({ kind: 'saturation', status: 'queued', payload: { generation_id: deliver.id, options: { strength: 1 } } });
+    const queuedOnRaw = await createRequest({ kind: 'saturation', status: 'queued', payload: { generation_id: root.id, options: { strength: 1 } } });
+    const tree = await getJson<Tree>(`/api/v1/generations/${root.id}/tree`);
+    const phase = new Map(tree.body.nodes.map((n) => [n.id, n.phase]));
+    expect(phase.get(ofRaw.id)).toBe(2);
+    expect(phase.get(deliver.id)).toBe(3);
+    expect(phase.get(overDelivery.id)).toBeNull();
+    const pending = new Map(tree.body.pending.map((p) => [p.request_id, p.phase]));
+    expect(pending.get(queuedOnRaw.body.id)).toBe(2);
+    expect(pending.get(queuedOnDelivery.body.id)).toBeNull();
   });
 
   it('carries the rating', async () => {
@@ -114,7 +133,7 @@ describe('GET /api/v1/generations/:id/tree', () => {
     expect(tree.body.pending.map((p) => p.request_id).sort()).toEqual([queued.body.id, running.body.id].sort());
     const byId = new Map(tree.body.pending.map((p) => [p.request_id, p]));
     expect(byId.get(queued.body.id)).toMatchObject({ kind: 'redraw', method: 'canvas', phase: 1, source_generation_id: root.id, status: 'queued' });
-    expect(byId.get(running.body.id)).toMatchObject({ kind: 'deliver', method: null, phase: 2, source_generation_id: child.id, status: 'running' });
+    expect(byId.get(running.body.id)).toMatchObject({ kind: 'deliver', method: null, phase: 3, source_generation_id: child.id, status: 'running' });
   });
 
   it('404s for an unknown generation', async () => {
@@ -153,7 +172,7 @@ describe('/api/v1/workbenches/:rootId', () => {
   });
 
   it.each([
-    ['a phase key outside 1..6', { '7': { skip: true } }],
+    ['a phase key outside 1..7', { '8': { skip: true } }],
     ['phase 0', { '0': { skip: true } }],
     ['skip false', { '1': { skip: false } }],
     ['an empty pick', { '1': {} }],

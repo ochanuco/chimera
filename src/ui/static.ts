@@ -1,18 +1,24 @@
 // Static CSS/JS served by src/routes/assets.ts. Kept as plain strings (no
 // bundler asset pipeline) per the "no external CDN" constraint in docs/ui.md.
 
+import { DEFAULT_STAGE_FRAME } from '../lib/request-rules';
+
 export const styleCss = `
 :root {
   color-scheme: dark;
-  --bg: #121214;
-  --bg-elevated: #1b1b1f;
-  --border: #2b2b31;
-  --text: #e8e8ec;
-  --text-dim: #97979f;
-  --accent: #7c9cf5;
-  --good: #5fbf7b;
-  --neutral: #b8ab5f;
-  --bad: #d4695f;
+  /* 色・文字・余白・角丸・高さのトークン（docs/ui-components.md「部品とトークン」）。UI は無彩色で、色は絵と rating だけが持つ */
+  --bg: #151517;
+  --bg-elevated: #1e1e21;
+  --raised: #26262a;
+  --border: #303036;
+  --text: #ecebe7;
+  --text-dim: #a3a29d;
+  --accent: #ecebe7;
+  --on-accent: #151517;
+  --link: #7fa0f0;
+  --good: #6cc48a;
+  --neutral: #c9b860;
+  --bad: #e07466;
   --r-general: #4f8f6a;
   --r-sensitive: #f2c94c;
   --r-questionable: #ff7b80;
@@ -20,18 +26,31 @@ export const styleCss = `
   --graph-reference: #6fa8fd;
   --graph-relation: #e2914f;
   --graph-experiment: #c77dff;
-  --nav-h: 3.25rem;
-  --compare-bar-h: 3.75rem;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 15px;
+  --fs-lg: 17px;
+  --fs-xl: 22px;
+  --radius-badge: 4px;
+  --radius-ctl: 8px;
+  --radius-panel: 12px;
+  --ctl-h: 36px;
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --nav-h: 3rem;
+  /* 浮かせた比較バーが下端から占める高さ（バー 56px + 下の余白 20px） */
+  --compare-bar-h: 76px;
   --rail-w: 56px;
   --thumb-ar: 2 / 3;
-  /* card-row の高さは固定（スケルトンと実カードを同じ寸法にするため。docs/ui.md「Gallery timeline」） */
-  --card-id-h: 1.5rem;
-  --card-rate-h: 1.5rem;
-  --card-row-h: calc(0.9rem + 0.3rem + var(--card-id-h) + var(--card-rate-h));
+  /* card-row（評価とブックマークの 1 行）の高さは固定（スケルトンと実カードを同じ寸法にするため。docs/ui-gallery.md「Gallery timeline」） */
+  --card-rate-h: var(--ctl-h);
+  --card-row-h: calc(var(--card-rate-h) + 16px);
   /* 透過/余白を判別するための市松（img 自体は変更しない） */
   --checker:
-    linear-gradient(45deg, #2a2a2a 25%, transparent 25%, transparent 75%, #2a2a2a 75%) 0 0 / 16px 16px,
-    #1a1a1a linear-gradient(45deg, #2a2a2a 25%, transparent 25%, transparent 75%, #2a2a2a 75%) 8px 8px / 16px 16px;
+    linear-gradient(45deg, #2a2a2e 25%, transparent 25%, transparent 75%, #2a2a2e 75%) 0 0 / 16px 16px,
+    #222225 linear-gradient(45deg, #2a2a2e 25%, transparent 25%, transparent 75%, #2a2a2e 75%) 8px 8px / 16px 16px;
+}
+@media (pointer: coarse) {
+  :root { --ctl-h: 44px; }
 }
 
 * { box-sizing: border-box; }
@@ -40,11 +59,13 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Segoe UI", Helvetica, Arial, sans-serif;
   line-height: 1.5;
 }
 
-a { color: var(--accent); text-decoration: none; }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+
+a { color: var(--link); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
 .nav {
@@ -52,28 +73,33 @@ a:hover { text-decoration: underline; }
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 1.5rem;
-  padding: 0 1.25rem;
+  gap: 4px;
+  padding: 0 16px 0 24px;
   border-bottom: 1px solid var(--border);
-  background: var(--bg-elevated);
+  background: var(--bg);
   position: sticky;
   top: 0;
   z-index: 10;
+  font-size: 14px;
 }
-.nav a { color: var(--text); font-weight: 600; white-space: nowrap; }
-.nav a.brand { color: var(--accent); margin-right: 0.5rem; }
+.nav a,
+.nav-more summary {
+  height: var(--ctl-h);
+  padding: 0 12px;
+  border-radius: var(--radius-ctl);
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.nav a:hover,
+.nav-more summary:hover { color: var(--text); text-decoration: none; }
+.nav a.brand { color: var(--text); font-weight: 700; padding: 0; margin-right: 20px; }
 .nav a[aria-current="page"],
-.nav-more summary[aria-current="page"] {
-  text-decoration: underline;
-  text-decoration-color: var(--accent);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.45rem;
-}
+.nav-more summary[aria-current="page"] { color: var(--text); background: var(--raised); }
 
 .nav-more { position: relative; }
 .nav-more summary {
-  color: var(--text);
-  font-weight: 600;
   list-style: none;
   cursor: pointer;
   display: inline-flex;
@@ -97,29 +123,25 @@ a:hover { text-decoration: underline; }
   z-index: 20;
   display: flex;
   flex-direction: column;
-  min-width: 140px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-  padding: 0.3rem;
+  min-width: 160px;
+  background: var(--raised);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-pop);
+  padding: 6px;
 }
-.nav-more-panel a { padding: 0.5rem 0.6rem; border-radius: 5px; }
-.nav-more-panel a:hover { background: var(--bg); text-decoration: none; }
+.nav-more-panel a { color: var(--text); }
+.nav-more-panel a:hover { background: var(--border); }
 
 .nav-queue { margin-left: auto; position: relative; }
 .nav-queue-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.4375rem;
-  height: 1.75rem;
-  padding: 0 0.625rem;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--bg);
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--text);
+  height: var(--ctl-h);
+  padding: 0 12px;
+  border-radius: var(--radius-ctl);
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
   white-space: nowrap;
   list-style: none;
   cursor: pointer;
@@ -128,13 +150,14 @@ a:hover { text-decoration: underline; }
 .nav-queue-text { display: inline-flex; align-items: center; gap: 0.4375rem; }
 .nav-queue-text:empty { display: none; }
 .nav-queue-pill.nav-queue-empty { padding: 0 0.5625rem; }
-.nav-queue[open] .nav-queue-pill { border-color: var(--accent); }
+.nav-queue[open] .nav-queue-pill,
+.nav-queue-pill:hover { background: var(--raised); color: var(--text); }
 .nav-queue-dot { width: 0.5rem; height: 0.5rem; border-radius: 999px; background: var(--text-dim); flex: none; }
 .nav-queue-dot.online { background: var(--good); }
 .nav-queue-dot.warn { background: var(--neutral); }
 .nav-queue-sep { color: var(--text-dim); font-weight: 400; }
 .nav-queue-running { color: var(--neutral); }
-.nav-queue-queued { color: var(--accent); }
+.nav-queue-queued { color: var(--link); }
 .nav-queue-failed { color: var(--bad); }
 .nav-queue-offline { color: var(--text-dim); }
 
@@ -174,11 +197,13 @@ a.nav-queue-row:hover { background: var(--bg); text-decoration: none; }
 
 @media (max-width: 600px) {
   .nav {
-    padding: 0 0.6rem;
-    gap: 0.4rem;
+    padding: 0 4px;
+    gap: 0;
     font-size: 0.8rem;
   }
-  .nav a.brand { margin-right: 0; }
+  .nav a.brand { display: none; }
+  .nav a,
+  .nav-more summary { padding: 0 8px; }
   .nav > a,
   .nav-more > summary {
     min-height: 2.75rem;
@@ -199,7 +224,6 @@ a.nav-queue-row:hover { background: var(--bg); text-decoration: none; }
 
 h1, h2, h3 { font-weight: 600; }
 h1 { font-size: 1.4rem; }
-h1 .detail-from { font-size: 0.8rem; font-weight: 400; color: var(--text-dim); }
 h2 { font-size: 1.1rem; margin-top: 2rem; }
 
 .filter-form {
@@ -258,7 +282,7 @@ h2 { font-size: 1.1rem; margin-top: 2rem; }
 }
 .filter-form button {
   background: var(--accent);
-  color: #10131c;
+  color: var(--on-accent);
   border: none;
   border-radius: 6px;
   padding: 0.5rem 1rem;
@@ -272,7 +296,7 @@ h2 { font-size: 1.1rem; margin-top: 2rem; }
   gap: 1rem;
 }
 /* Gallery / Bookmarks は 1 行 6 枚 */
-.grid.grid-gallery { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.grid.grid-gallery { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px 12px; }
 @media (max-width: 1100px) {
   .grid.grid-gallery { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
@@ -280,26 +304,38 @@ h2 { font-size: 1.1rem; margin-top: 2rem; }
   .grid.grid-gallery { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
 }
 
+/* 枠は透明の 1px（帯の選択や実験の空きマスが色を付ける）。絵の角だけを丸める */
 .card {
   position: relative;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: var(--radius-ctl);
   display: flex;
   flex-direction: column;
 }
+/* バッジの z-index をカードの中に閉じ込め、sticky な日付の見出しの上に出さない */
+.card-media { position: relative; isolation: isolate; border-radius: var(--radius-ctl); overflow: hidden; }
 .card .thumb-link { display: block; position: relative; aspect-ratio: var(--thumb-ar); overflow: hidden; background: var(--checker); }
 .card .thumb-link img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .card .thumb-link .thumb-fg { object-fit: contain; }
-.card-row { box-sizing: border-box; height: var(--card-row-h); padding: 0.4rem 0.55rem 0.5rem; display: flex; flex-direction: column; gap: 0.3rem; }
-.card-id-row { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; height: var(--card-id-h); }
-.card-row .rating-group { height: var(--card-rate-h); }
+/* short_id の下に敷く暗いぼかし */
+.card-media::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 44px;
+  background: linear-gradient(rgba(21, 21, 23, 0), rgba(21, 21, 23, 0.85));
+  pointer-events: none;
+  z-index: 1;
+}
+.card-media .rating-bar-strip, .card-media .card-safety-pct { z-index: 2; }
+.card-row { box-sizing: border-box; height: var(--card-row-h); padding: 8px 0; display: flex; gap: 6px; }
 /* 読み込み前の枠。子要素を持たず、実カードと同じ外寸（サムネ + 固定高の card-row）を擬似要素で作る */
-.card.card-skeleton::before { content: ''; display: block; aspect-ratio: var(--thumb-ar); background: var(--bg); }
+.card.card-skeleton::before { content: ''; display: block; aspect-ratio: var(--thumb-ar); border-radius: var(--radius-ctl); background: var(--bg-elevated); }
 .card.card-skeleton::after { content: ''; display: block; height: var(--card-row-h); }
 
-/* position は .thumb-link 内でのみ絶対配置 (docs/ui.md「Gallery」) */
+/* position は .thumb-link 内でのみ絶対配置 (docs/ui-gallery.md「Gallery」) */
 .card-from-badge {
   display: inline-flex;
   align-items: center;
@@ -318,18 +354,41 @@ h2 { font-size: 1.1rem; margin-top: 2rem; }
 .card-from-badge-link { text-decoration: none; }
 .card-from-badge-link:hover { text-decoration: none; opacity: 0.85; }
 
-/* from-badge が無ければ request ピルのみがこの位置に来る (docs/ui.md「Gallery」) */
-.card .thumb-link .thumb-badges-top {
+/* バッジはすべてサムネイルの左上に積む。上の段が元絵と進捗、下の段が安全度・公開済み・基準 (docs/ui-gallery.md「GenerationCard」) */
+.card .thumb-link .thumb-badges {
   position: absolute;
-  top: 0.4rem;
-  left: 0.4rem;
-  z-index: 1;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.3rem;
-  max-width: calc(100% - 0.8rem);
+  gap: 4px;
+  max-width: calc(100% - 12px);
 }
+.thumb-badges .thumb-badges-top { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: 100%; }
+.thumb-badges .thumb-badges-bottom { display: flex; flex-wrap: wrap; gap: 4px; max-width: 100%; }
+.thumb-badges .card-from-badge,
+.thumb-badges .card-request-badge,
+.thumb-badges .card-published-pill,
+.thumb-badges .card-reference-pill,
+.thumb-badges .safety-badge {
+  height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-badge);
+  background: rgba(21, 21, 23, 0.85);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  line-height: 20px;
+}
+.thumb-badges .card-from-badge.copy-id-text,
+.thumb-badges .card-from-badge.copy-id-text:hover,
+.thumb-badges .card-published-pill,
+.thumb-badges .card-reference-pill { color: var(--text-dim); }
+.thumb-badges .card-from-badge.copy-id-text:hover { opacity: 1; color: var(--text); }
+.thumb-badges .card-from-badge.copy-id-text.copied { color: var(--good); }
+.thumb-badges .safety-badge-block { background: var(--r-explicit); color: #fff; }
 
 /* request-status-* は .request-status-list と共通の色クラス（本ファイル下方） */
 .card-request-badge {
@@ -348,17 +407,6 @@ h2 { font-size: 1.1rem; margin-top: 2rem; }
   text-overflow: ellipsis;
 }
 .card-request-result { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-
-.card .thumb-link .thumb-badges-bottom {
-  position: absolute;
-  bottom: 0.4rem;
-  left: 0.4rem;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  max-width: calc(100% - 0.8rem);
-}
 
 .card-published-pill,
 .card-reference-pill {
@@ -391,34 +439,14 @@ h2 { font-size: 1.1rem; margin-top: 2rem; }
 .safety-badge-block { color: #fff; background: var(--r-explicit); border-color: var(--r-explicit); }
 .safety-badge-sensitive { color: var(--r-questionable); border-color: var(--r-questionable); }
 .safety-badge-caution { color: var(--r-sensitive); border-color: var(--r-sensitive); }
-.safety-row { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin: 0.5rem 0; font-size: 0.85rem; }
 .safety-ok { color: var(--text-dim); }
-.safety-row-label, .safety-label { color: var(--text-dim); }
-.safety-unrated { color: var(--text-dim); font-size: 0.8rem; }
-.safety-reasons { color: var(--r-questionable); font-size: 0.8rem; margin: 0; }
-.safety-section { display: grid; gap: 0.8rem; min-width: 0; margin: 0.5rem 0; font-size: 0.85rem; }
-.safety-head { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+.safety-label { color: var(--text-dim); }
+.safety-unrated { color: var(--text-dim); }
 .safety-num { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
 .rating-bar { display: flex; overflow: hidden; }
 .rating-bar span { display: block; height: 100%; }
 .rating-bar-strip { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; z-index: 1; }
 .rating-bar-mini { width: 6rem; height: 8px; border-radius: 3px; background: var(--bg); border: 1px solid var(--border); flex: none; }
-.safety-cells { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
-.safety-cell { position: relative; overflow: hidden; isolation: isolate; display: grid; grid-template-columns: auto auto; justify-content: start; align-items: baseline; gap: 0 6px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); }
-.safety-cell::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p); background: var(--c); opacity: 0.28; z-index: -1; }
-.safety-cell-label { grid-column: 1 / -1; font-size: 0.75rem; color: var(--text-dim); }
-.safety-cell-value { font-size: 1.15rem; font-weight: 600; }
-.safety-cell-limit { font-size: 0.75rem; color: var(--text-dim); }
-.safety-cell.over { border-color: var(--r-questionable); }
-.safety-cell.over .safety-cell-value { color: var(--r-questionable); font-weight: 700; }
-.safety-cell-tick { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text-dim); opacity: 0.8; z-index: -1; }
-.safety-tags { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.safety-tag { border: 1px solid var(--border); border-radius: 4px; padding: 0.05rem 0.45rem; font-size: 0.78rem; background: var(--bg); }
-.safety-tag .safety-num { color: var(--text-dim); margin-left: 4px; }
-.safety-tag.hot { font-weight: 600; }
-.safety-tag.risk-exposure, .safety-tag.risk-certain { border-color: var(--r-explicit); }
-.safety-tag.risk-suspect { border-color: var(--r-questionable); }
-.safety-tag.risk-safe { color: var(--text-dim); }
 .card-safety-pct {
   position: absolute;
   right: 0.4rem;
@@ -442,16 +470,6 @@ h2 { font-size: 1.1rem; margin-top: 2rem; }
 .safety-delta.up { color: var(--r-questionable); }
 .card-reference-pill { color: #b39bf5; }
 
-.pose-reference-row { margin: 0.5rem 0; }
-.pose-reference-btn {
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 0.15rem 0.6rem;
-  font-size: 0.8rem;
-  background: var(--bg-elevated);
-  color: var(--text);
-  cursor: pointer;
-}
 
 #thumb-preview {
   position: fixed;
@@ -467,7 +485,6 @@ h2 { font-size: 1.1rem; margin-top: 2rem; }
 /* 親が height:auto だと max-height:100% が効かないため viewport 基準で上限を課す。26px = margin 8px×2 + padding 4px×2 + border 1px×2 */
 #thumb-preview img { display: block; max-width: calc(100vw - 26px); max-height: calc(100vh - 26px); border-radius: 6px; background: var(--checker); }
 #thumb-preview.visible { display: block; }
-.card-top-row { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; }
 .short-id-link { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; color: var(--text); }
 
 .copy-id-btn {
@@ -482,26 +499,92 @@ h2 { font-size: 1.1rem; margin-top: 2rem; }
 .copy-id-btn:hover { color: var(--text); }
 /* ID 文字そのものがコピー操作（copy-id-btn とは別）。コピー後は文字を置き換えず色と ✓ で知らせる */
 .copy-id-text { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text); padding: 0; cursor: copy; }
-.copy-id-text:hover { color: var(--accent); }
+.copy-id-text:hover { color: var(--link); }
 .copy-id-text.copied { color: var(--good); }
 .copy-id-text.copied::after { content: ' ✓'; }
-.card-id { font-size: 0.78rem; }
-.card-id-actions { display: flex; align-items: center; gap: 0.3rem; }
-.card-id-link { color: var(--text-dim); font-size: 0.95rem; line-height: 1; text-decoration: none; }
-/* ボタンの UA 既定 padding に任せず、リンクとブックマークで同じ当たり判定と間隔にする。 */
-.card-id-link, .card-bookmark-btn { padding: 0.1rem 0.4rem; }
-.card-id-link:hover { color: var(--accent); text-decoration: none; }
-.card-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; padding: 0 0.55rem 0.5rem; font-size: 0.75rem; color: var(--text-dim); }
-/* 帯・行に並べる小さい版。幅は置く側が決める。ワークベンチ / リロールへのリンクは省く。 */
-.card-compact { border-radius: 8px; }
-.card-compact .card-row { height: auto; padding: 0.25rem 0.35rem 0.35rem; gap: 0.2rem; }
-.card-compact .card-id-row, .card-compact .card-row .rating-group { height: 1.25rem; }
-.card-compact .card-id { font-size: 0.68rem; }
-.card-compact .card-id-link { display: none; }
-.card-compact .card-bookmark-btn { padding: 0 0.15rem; font-size: 0.75rem; }
-.card-compact .rating-group { gap: 0.15rem; }
-.card-compact .rate-btn { flex: 1; font-size: 0.6rem; padding: 0 0.1rem; }
-.card-compact .card-extra { padding: 0 0.35rem 0.35rem; font-size: 0.68rem; }
+/* short_id はサムネイルの左下、ぼかしの上に重ねる。押すとコピー */
+.card-media .card-id {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: 2;
+  height: var(--ctl-h);
+  max-width: 100%;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  font-size: var(--fs-sm);
+  line-height: 1;
+}
+/* 絵の上の ID は青にすると色の絵に沈むので、ホバーでも白のまま下線で示す */
+.card-media .card-id:hover { color: var(--text); text-decoration: underline; }
+/* ワークベンチとリロールはサムネイルの右上。ポインタを載せるかフォーカスで出し、指で触る端末では常に出す */
+.card-id-actions {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 3;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.card:hover .card-id-actions, .card:focus-within .card-id-actions { opacity: 1; }
+@media (hover: none) { .card-id-actions { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .card-id-actions { transition: none; } }
+.card-id-link {
+  width: var(--ctl-h);
+  height: var(--ctl-h);
+  border-radius: var(--radius-ctl);
+  background: rgba(21, 21, 23, 0.85);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fs-md);
+  line-height: 1;
+}
+.card-id-link:hover { background: var(--raised); text-decoration: none; }
+@media (hover: none) {
+  .card:not(.card-compact) .thumb-badges { max-width: calc(100% - 2 * var(--ctl-h) - 22px); }
+}
+.card-row .card-bookmark-btn {
+  flex: none;
+  width: var(--card-rate-h);
+  height: var(--card-rate-h);
+  padding: 0;
+  border-radius: var(--radius-ctl);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-dim);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.card-row .bookmark-btn { opacity: 1; filter: none; font-size: inherit; }
+.card-row .bookmark-btn:hover { color: var(--text); }
+.card-row .bookmark-btn[data-bookmarked="true"] { color: var(--text); }
+.card-row .bookmark-btn[data-bookmarked="true"] svg { fill: currentColor; }
+.card-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 0 0 8px; font-size: var(--fs-xs); color: var(--text-dim); }
+/* 帯・行に並べる小さい版。幅は置く側が決める。面と線の箱に入れ、ワークベンチ / リロールへのリンクは省く。
+ * 幅が 7rem 前後なので、評価は頭文字だけを出す（文字は読み上げ用に残す）。 */
+.card-compact { background: var(--bg-elevated); border-color: var(--border); overflow: hidden; }
+.card-compact .card-media { border-radius: 0; }
+.card-compact .card-media::after { height: 28px; }
+.card-compact .card-media .card-id { height: 24px; padding: 0 6px; font-size: var(--fs-xs); }
+.card-compact .card-id-actions { display: none; }
+.card-compact .card-row { height: auto; padding: 4px; gap: 4px; }
+.card-compact .card-row .rating-group { height: 28px; }
+.card-compact .card-row .card-bookmark-btn { width: 28px; height: 28px; }
+.card-compact .rate-btn::before { font-size: var(--fs-xs); }
+.card-compact .rate-btn[data-rating="bad"]::before { content: 'b'; }
+.card-compact .rate-btn[data-rating="neutral"]::before { content: 'n'; }
+.card-compact .rate-btn[data-rating="good"]::before { content: 'g'; }
+.card-compact .card-extra { padding: 0 4px 4px; }
+@media (pointer: coarse) {
+  .card-compact .card-row .rating-group { height: 36px; }
+  .card-compact .card-row .card-bookmark-btn { width: 36px; height: 36px; }
+}
 
 .rating-group { display: flex; gap: 0.25rem; }
 .rate-btn {
@@ -603,115 +686,48 @@ h2 { font-size: 1.1rem; margin-top: 2rem; }
   font-size: 0.72rem;
 }
 
-.publication-status { color: var(--text-dim); font-size: 0.85rem; display: flex; align-items: center; gap: 0.3rem; margin: 0 0 0.5rem; }
-.publication-status.published { color: #4fd8a4; }
-.publication-list { list-style: none; margin: 0 0 0.6rem; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
-.publication-row { display: flex; align-items: center; gap: 0.5rem; font-size: 0.82rem; flex-wrap: wrap; }
-.publication-time { color: var(--text-dim); font-size: 0.75rem; white-space: nowrap; }
-.publication-nourl { color: var(--text-dim); }
-.publication-url-input {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  color: var(--text);
-  border-radius: 6px;
-  padding: 0.15rem 0.4rem;
-  font-size: 0.75rem;
-  flex: 1;
-  min-width: 8rem;
-}
-.publication-row.deleted a { text-decoration: line-through; color: var(--text-dim); }
-.publication-deleted-label { color: var(--text-dim); font-size: 0.75rem; white-space: nowrap; }
-.publication-deleted-btn { background: none; border: none; color: var(--text-dim); cursor: pointer; padding: 0; font-size: 0.75rem; margin-left: auto; }
-.publication-remove-btn { background: none; border: none; color: var(--text-dim); cursor: pointer; padding: 0; font-size: 0.85rem; }
-.publication-add-form { display: flex; gap: 0.4rem; }
-.publication-add-form input {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  color: var(--text);
-  border-radius: 6px;
-  padding: 0.2rem 0.4rem;
-  font-size: 0.75rem;
-  flex: 1;
-}
-.publication-add-btn {
-  background: none;
-  border: 1px solid #4fd8a4;
-  color: #4fd8a4;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 0.75rem;
-  padding: 0.2rem 0.6rem;
-}
 
-/* sessionStorage の compare set をトグルする (docs/ui.md「Compare entry」) */
-.compare-add-btn {
-  background: none;
-  border: 1px solid var(--border);
-  color: var(--text);
-  border-radius: 6px;
-  padding: 0.3rem 0.7rem;
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-.compare-add-btn.active { border-color: var(--accent); color: var(--accent); }
 
-/* 固定配置のバーが main 末尾を隠さないよう余白を足す */
+/* 下端の中央に浮かせるパネル。main の末尾を隠さないよう --compare-bar-h 分の余白を足す */
 .compare-bar {
   position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: var(--compare-bar-h);
-  background: var(--bg-elevated);
-  border-top: 1px solid var(--border);
-  padding: 0 1.25rem;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  height: 56px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  background: var(--raised);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-pop);
+  padding: 0 8px;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 8px;
   z-index: 20;
 }
 .compare-bar.hidden { display: none; }
 body:has(#compare-bar:not(.hidden)) main { padding-bottom: calc(1.25rem + var(--compare-bar-h)); }
-.compare-chips { flex: 1; min-width: 0; display: flex; gap: 0.4rem; overflow-x: auto; }
-.compare-chip {
-  position: relative;
-  flex: none;
-  width: 2.75rem;
-  height: 2.75rem;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 6px;
+.compare-count {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-left: 12px;
+  margin-right: 8px;
   overflow: hidden;
-  background: var(--checker);
-  cursor: pointer;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  color: var(--text-dim);
 }
-.compare-chip img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.compare-chip-x {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 1rem;
-  height: 1rem;
-  border-radius: 999px;
-  background: rgba(8, 8, 10, 0.8);
-  color: var(--text);
-  font-size: 0.75rem;
-  line-height: 1rem;
-  text-align: center;
-}
-.compare-chip:hover { border-color: var(--bad); }
-.compare-chip:hover .compare-chip-x { background: var(--bad); }
-/* 先頭 9 件だけが /compare に渡る */
-.compare-chip-overflow { opacity: 0.4; }
 .compare-clear {
   flex: none;
-  min-height: 2.75rem;
+  height: var(--ctl-h);
   background: none;
-  border: 1px solid var(--border);
+  border: 0;
   color: var(--text-dim);
-  border-radius: 6px;
-  padding: 0 0.8rem;
-  font-size: 0.8rem;
+  border-radius: var(--radius-ctl);
+  padding: 0 12px;
+  font-size: var(--fs-sm);
   cursor: pointer;
 }
 .compare-clear:hover { color: var(--text); }
@@ -719,18 +735,24 @@ body:has(#compare-bar:not(.hidden)) main { padding-bottom: calc(1.25rem + var(--
   flex: none;
   display: flex;
   align-items: center;
-  min-height: 2.75rem;
+  height: max(40px, var(--ctl-h));
   background: var(--accent);
-  color: #10131c;
-  border-radius: 6px;
-  padding: 0 0.9rem;
+  color: var(--on-accent);
+  border-radius: var(--radius-ctl);
+  padding: 0 20px;
+  font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
 }
+.compare-bar a.compare-go:hover { text-decoration: none; filter: brightness(0.92); }
+/* 2 枚に満たない間は href を外して押せなくする */
+.compare-bar a.compare-go[aria-disabled="true"] { opacity: 0.4; cursor: default; }
+.compare-bar a.compare-go[aria-disabled="true"]:hover { filter: none; }
 @media (max-width: 600px) {
-  .compare-bar { padding: 0 0.75rem; gap: 0.5rem; }
+  .compare-bar { bottom: 12px; }
 }
 
+/* 1 行のツールバー（高さ 60px）。狭い幅では折り返す */
 .gallery-toolbar {
   position: sticky;
   top: var(--nav-h);
@@ -739,87 +761,149 @@ body:has(#compare-bar:not(.hidden)) main { padding-bottom: calc(1.25rem + var(--
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.75rem 0;
-  margin-bottom: 1rem;
+  gap: 8px;
+  padding: 12px 0;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border);
 }
+.toolbar-divider { width: 1px; height: 20px; margin: 0 8px; background: var(--border); }
+.gallery-count { margin-left: auto; font-size: var(--fs-sm); color: var(--text-dim); white-space: nowrap; }
+/* 枚数の右。枚数が無い一覧（ids 指定）ではこれが右端へ寄る */
+.gallery-select-btn {
+  flex: none;
+  margin-left: auto;
+  height: var(--ctl-h);
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-ctl);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.gallery-count ~ .gallery-select-btn { margin-left: 0; }
+.gallery-select-btn:hover { background: var(--raised); }
+.gallery-select-btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.gallery-select-btn[aria-pressed="true"]:hover { filter: brightness(0.92); }
+
+/* 選択モード（body[data-compare-select]）: カードは比較の set のトグルだけになる。評価・ブックマーク・✎ ↻ は
+   場所を残して隠し、サムネイルに重なる ID とバッジは押せなくしてサムネイルへ通す */
+[data-compare-select="true"] [data-gallery-grid] .card-row,
+[data-compare-select="true"] [data-gallery-grid] .card-id-actions { visibility: hidden; }
+[data-compare-select="true"] [data-gallery-grid] .card-id,
+[data-compare-select="true"] [data-gallery-grid] .thumb-badges { pointer-events: none; }
+[data-compare-select="true"] [data-gallery-grid] .card-media[data-compare-order] { cursor: pointer; }
+[data-compare-select="true"] [data-gallery-grid] .card-media[data-compare-order=""] { opacity: 0.75; }
+[data-compare-select="true"] [data-gallery-grid] .card-media[data-compare-order]:not([data-compare-order=""]) { box-shadow: 0 0 0 3px var(--text); }
+/* 右上の丸に選んだ順。選んでいないカードは輪だけ */
+[data-compare-select="true"] [data-gallery-grid] .card-media[data-compare-order]::before {
+  content: attr(data-compare-order);
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 4;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  background: rgba(21, 21, 23, 0.6);
+  box-shadow: inset 0 0 0 1.5px var(--text);
+  color: var(--on-accent);
+  pointer-events: none;
+}
+[data-compare-select="true"] [data-gallery-grid] .card-media[data-compare-order]:not([data-compare-order=""])::before { background: var(--text); }
 
 .view-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  display: inline-grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 264px;
+  max-width: 100%;
+  height: var(--ctl-h);
   padding: 3px;
+  border-radius: var(--radius-ctl);
+  background: var(--bg-elevated);
 }
 .view-switch-item {
-  padding: 0.35rem 0.85rem;
-  border-radius: 6px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--text-dim);
-}
-.view-switch-item:hover { text-decoration: none; }
-.view-switch-item[aria-current="true"] { background: var(--bg); color: var(--text); }
-
-.bad-toggle {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 0.45rem;
-  font-size: 0.85rem;
-  color: var(--text-dim);
-  border: 1px solid var(--border);
+  justify-content: center;
   border-radius: 6px;
-  padding: 0.4rem 0.7rem;
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  white-space: nowrap;
 }
-.bad-toggle:hover { text-decoration: none; color: var(--text); }
-.bad-toggle-box {
-  width: 0.9rem;
-  height: 0.9rem;
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  background: var(--bg);
-  display: inline-block;
-}
-.bad-toggle[aria-pressed="true"] .bad-toggle-box { background: var(--accent); border-color: var(--accent); }
+.view-switch-item:hover { text-decoration: none; color: var(--text); }
+.view-switch-item[aria-current="true"] { background: var(--border); color: var(--text); font-weight: 600; }
 
-/* フェーズの複数選択。並びと見た目はワークベンチのフェーズ列 (.wb-steps) に揃える。 */
-.phase-bar { flex: 1 1 100%; min-width: 0; display: flex; align-items: center; gap: 0.5rem 0.9rem; overflow-x: auto; }
-.phase-chain { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 0.25rem; flex: none; }
-.phase-chain li { display: flex; align-items: center; gap: 0.25rem; }
-.phase-sep { color: var(--text-dim); font-size: 0.8rem; }
-.phase-extra { display: flex; align-items: center; gap: 0.25rem; flex: none; padding-left: 0.9rem; border-left: 1px solid var(--border); }
-.phase-chip {
-  display: inline-flex; align-items: center; justify-content: center; min-width: 3.5rem; min-height: 2rem; padding: 0.15rem 0.6rem;
-  border-radius: 8px; border: 1px solid var(--border); font-size: 0.78rem; color: var(--text-dim); white-space: nowrap;
-}
-.phase-chip:hover { text-decoration: none; color: var(--text); }
-.phase-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #10131c; }
-.phase-clear { flex: none; font-size: 0.78rem; color: var(--text-dim); }
-
-.filter-panel { position: relative; }
+/* チップ: on は明るい枠と文字（塗らない） */
+.bad-toggle,
+.phase-menu > summary,
 .filter-panel summary {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 4px;
+  height: var(--ctl-h);
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  white-space: nowrap;
   list-style: none;
   cursor: pointer;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 0.4rem 0.8rem;
-  font-size: 0.85rem;
-  color: var(--text);
 }
+.bad-toggle:hover,
+.phase-menu > summary:hover,
+.filter-panel summary:hover { text-decoration: none; color: var(--text); }
+.bad-toggle[aria-pressed="true"],
+.phase-menu > summary[aria-pressed="true"],
+.phase-menu[open] > summary,
+.filter-panel[open] summary { border-color: var(--text); color: var(--text); }
+.phase-menu > summary::-webkit-details-marker { display: none; }
+
+.phase-menu { position: relative; }
+.phase-menu-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
+  width: max-content;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 12px;
+  background: var(--raised);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-pop);
+}
+/* フェーズの複数選択。並びはワークベンチのフェーズ列 (.wb-steps) に揃える。 */
+.phase-bar { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.phase-chain { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.phase-chain li { display: flex; align-items: center; gap: 4px; }
+.phase-sep { color: var(--text-dim); font-size: var(--fs-xs); }
+.phase-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-top: 12px; border-top: 1px solid var(--border); align-self: stretch; }
+.phase-chip {
+  display: inline-flex; align-items: center; justify-content: center; height: var(--ctl-h); padding: 0 12px;
+  border-radius: 999px; border: 1px solid var(--border); font-size: var(--fs-sm); color: var(--text-dim); white-space: nowrap;
+}
+.phase-chip:hover { text-decoration: none; color: var(--text); }
+.phase-chip[aria-pressed="true"] { border-color: var(--text); color: var(--text); }
+.phase-clear { font-size: var(--fs-sm); color: var(--text-dim); }
+
+.filter-panel { position: relative; }
 .filter-panel summary::-webkit-details-marker { display: none; }
-.filter-panel[open] summary { border-color: var(--accent); color: var(--accent); }
 .filter-panel .filter-form {
   position: absolute;
-  top: calc(100% + 0.4rem);
+  top: calc(100% + 6px);
   left: 0;
   z-index: 20;
   min-width: 260px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  max-width: calc(100vw - 32px);
+  box-shadow: var(--shadow-pop);
 }
 .filter-form textarea[name="ids"] {
   background: var(--bg);
@@ -833,7 +917,7 @@ body:has(#compare-bar:not(.hidden)) main { padding-bottom: calc(1.25rem + var(--
   min-height: 2rem;
 }
 
-/* 帯はグリッド直前、ピルは帯がスクロールアウトしている間だけ sticky ツールバー直下に浮かぶ (docs/ui.md「Gallery pending changes」) */
+/* 帯はグリッド直前、ピルは帯がスクロールアウトしている間だけ sticky ツールバー直下に浮かぶ (docs/ui-gallery.md「Gallery pending changes」) */
 .gallery-pending-strip {
   display: flex;
   align-items: center;
@@ -863,7 +947,7 @@ body:has(#compare-bar:not(.hidden)) main { padding-bottom: calc(1.25rem + var(--
   align-items: center;
   gap: 0.4rem;
   background: var(--accent);
-  color: #10131c;
+  color: var(--on-accent);
   border: none;
   border-radius: 999px;
   padding: 0.4rem 1rem;
@@ -893,8 +977,12 @@ body:has(#compare-bar:not(.hidden)) main { padding-bottom: calc(1.25rem + var(--
 .load-more:hover,
 .load-newer:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
 
-/* Gallery タイムライン: 15 分枠の見出しはグリッドの全幅アイテム、右端に固定のレール (docs/ui.md「Gallery」) */
+/* Gallery タイムライン: 15 分枠の見出しはグリッドの全幅アイテム、右端に固定のレール (docs/ui-gallery.md「Gallery」) */
 .container:has([data-gallery-grid]) { padding-right: calc(var(--rail-w) + 1rem); }
+/* キュー状態をレールの列の左に寄せる。スマホは nav の幅に余裕が無いので寄せない */
+@media (min-width: 601px) {
+  body:has(.gallery-rail) .nav { padding-right: calc(var(--rail-w) + 16px); }
+}
 .gallery-date-header {
   grid-column: 1 / -1;
   position: sticky;
@@ -961,7 +1049,7 @@ html:has(.gallery-rail)::-webkit-scrollbar { display: none; }
   transform: translateY(-50%);
   border-radius: 9px;
   background: var(--accent);
-  box-shadow: 0 0 0 3px rgba(124, 156, 245, 0.18);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
   opacity: 0.55;
   transition: opacity 0.15s;
 }
@@ -988,31 +1076,14 @@ html:has(.gallery-rail)::-webkit-scrollbar { display: none; }
   .gallery-rail-label { font-size: 0.65rem; }
 }
 
+/* スマホ: ツールバーは固定せず流す。ポップオーバーはツールバーの左端から開く */
 @media (max-width: 600px) {
-  .gallery-toolbar .view-switch { flex: 1 1 100%; }
-  .view-switch-item { flex: 1; min-height: 2.75rem; display: flex; align-items: center; justify-content: center; }
-  .bad-toggle, .filter-panel summary { min-height: 2.75rem; }
-
-  .card .card-bookmark-btn {
-    position: absolute;
-    top: 0.4rem;
-    right: 0.4rem;
-    width: 2.75rem;
-    height: 2.75rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(18, 18, 20, 0.72);
-    border-radius: 999px;
-    z-index: 2;
-  }
-  :root { --card-id-h: 2.75rem; --card-rate-h: 2.75rem; }
-  .card-row .rate-btn { flex: 1; min-height: 2.75rem; display: flex; align-items: center; justify-content: center; }
-  .card-row .card-id { min-height: 2.75rem; }
-  .card-id-link { min-width: 2.75rem; min-height: 2.75rem; display: flex; align-items: center; justify-content: center; }
-  .card-compact .card-id-row, .card-compact .card-row .rating-group { height: 2rem; }
-  .card-compact .card-row .rate-btn, .card-compact .card-row .card-id { min-height: 2rem; }
-  .card.card-compact .card-bookmark-btn { position: static; width: auto; height: 2rem; background: none; }
+  .gallery-toolbar { position: relative; top: auto; }
+  .gallery-toolbar .view-switch { width: 100%; }
+  .gallery-toolbar .toolbar-divider { display: none; }
+  .phase-menu, .filter-panel { position: static; }
+  /* ツールバーの幅に収め、右のレールの下に潜らせない */
+  .phase-menu-panel, .filter-panel .filter-form { left: 0; right: 0; width: auto; min-width: 0; max-width: none; }
 }
 
 details.section {
@@ -1056,7 +1127,7 @@ details.section .section-body { margin-top: 0.6rem; }
   gap: 0.25rem;
 }
 .prompt-chips.negative .prompt-chip { color: var(--text-dim); border-color: var(--border); background: color-mix(in srgb, var(--bg-elevated) 60%, transparent); }
-.prompt-chip.chip-lora { border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); color: var(--accent); }
+.prompt-chip.chip-lora { border-color: color-mix(in srgb, var(--link) 60%, var(--border)); color: var(--link); }
 .prompt-chip.chip-break { border-style: dashed; color: var(--text-dim); }
 .prompt-chip.diff-added { border-color: var(--good); box-shadow: inset 0 0 0 1px var(--good); }
 .prompt-chip.diff-weight { border-color: var(--neutral); box-shadow: inset 0 0 0 1px var(--neutral); }
@@ -1071,56 +1142,236 @@ details.section .section-body { margin-top: 0.6rem; }
 .workflow-pass-head { font-weight: 600; }
 .workflow-line { color: var(--text-dim); font-size: 0.85rem; }
 
-.gen-detail-hero { text-align: center; margin-bottom: 1rem; position: relative; }
-.gen-detail-hero img { max-width: 100%; max-height: 70vh; border-radius: 10px; border: 1px solid var(--border); background: var(--checker); }
-.image-meta { margin-top: 0.4rem; font-size: 0.78rem; color: var(--text-dim); text-align: center; }
 
-.detail-layout { display: block; }
-@media (min-width: 1100px) {
-  .detail-layout {
-    display: grid;
-    grid-template-columns: 2fr 1fr;
-    gap: 1.25rem;
-    height: calc(100vh - var(--nav-h) - 2.5rem);
-    overflow: hidden;
-  }
-  /* hero を height:100% にすると直後の .image-meta が押し出されて見えなくなるため縦 flex にする */
-  .detail-left { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; }
-  .detail-right { overflow-y: auto; min-height: 0; }
 
-  .detail-left .gen-detail-hero { flex: 1; min-height: 0; margin-bottom: 0; }
-  .detail-left .gen-detail-hero img { max-height: 100%; max-width: 100%; object-fit: contain; }
-
-  .detail-right { font-size: 0.85rem; }
-  .detail-right h1 { font-size: 1.15rem; margin: 0 0 0.5rem; }
-  .detail-right details.section { padding: 0.5rem 0.7rem; margin-bottom: 0.5rem; }
-
-  /* compare バー表示中は main に足した余白の分だけ縮め、ページ全体をスクロールさせない */
-  body:has(#compare-bar:not(.hidden)) .detail-layout {
-    height: calc(100vh - var(--nav-h) - 2.5rem - var(--compare-bar-h));
-  }
+/* Generation Detail (docs/ui-generation-detail.md「Generation Detail」)。左に絵だけ、右の列に操作と情報 */
+main:has(> .gd) { padding: 0; }
+body:has(#compare-bar:not(.hidden)) main:has(> .gd) { padding-bottom: var(--compare-bar-h); }
+.gd-image { padding: 16px 16px 0; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.gd-hero { width: 100%; display: flex; justify-content: center; }
+.gd-hero img { display: block; max-width: 100%; max-height: 80vh; border-radius: var(--radius-ctl); background: var(--checker); }
+.image-meta { margin: 8px 0 0; font-size: var(--fs-xs); color: var(--text-dim); text-align: center; overflow-wrap: anywhere; }
+.gd-side { padding: 20px 16px 24px; display: flex; flex-direction: column; gap: 16px; min-width: 0; font-size: var(--fs-sm); }
+.gd-side .copy-id-btn { width: 28px; height: 28px; padding: 0; border-radius: var(--radius-ctl); display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-md); }
+.gd-side .copy-id-btn:hover { background: var(--bg-elevated); }
+@media (pointer: coarse) {
+  .gd-side .copy-id-btn { width: 36px; height: 36px; }
+  .gd-lineage a { padding: 8px 0; }
+  .gd-side .tag-remove-btn { width: 32px; height: 32px; }
 }
 
-.note-form textarea {
-  width: 100%;
-  min-height: 5rem;
-  background: var(--bg);
+.gd-head { display: flex; align-items: center; gap: 4px; }
+.gd-id { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-lg); font-weight: 600; }
+.gd-date { margin-left: auto; color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gd-lineage { margin-top: -8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; color: var(--text-dim); }
+.gd-lineage .detail-from { display: inline-flex; align-items: center; gap: 4px; }
+.gd-lineage a { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.gd-lineage a.gd-lineage-compare { margin-left: auto; font-family: inherit; font-size: var(--fs-xs); color: var(--text); }
+
+.gd-actions { display: flex; gap: 8px; }
+.gd-btn { height: max(40px, var(--ctl-h)); padding: 0 14px; border-radius: var(--radius-ctl); display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; font-size: var(--fs-sm); }
+.gd-btn:hover { text-decoration: none; }
+.gd-btn-primary { flex: 1; min-width: 0; background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 14px; }
+.gd-btn-primary:hover { filter: brightness(0.92); }
+.gd-btn-secondary { flex: none; border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text); }
+.gd-btn-secondary:hover { background: var(--raised); }
+.gd-icon-btn {
+  flex: none;
+  width: max(40px, var(--ctl-h));
+  height: max(40px, var(--ctl-h));
+  padding: 0;
+  border-radius: var(--radius-ctl);
   border: 1px solid var(--border);
-  color: var(--text);
-  border-radius: 6px;
-  padding: 0.5rem;
-  font-family: inherit;
-}
-.note-form button {
-  margin-top: 0.4rem;
-  background: var(--accent);
-  color: #10131c;
-  border: none;
-  border-radius: 6px;
-  padding: 0.35rem 0.9rem;
+  background: var(--bg-elevated);
+  color: var(--text-dim);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
 }
-.save-status { margin-left: 0.5rem; font-size: 0.8rem; color: var(--text-dim); }
+.gd-icon-btn:hover { color: var(--text); }
+.gd-more { position: relative; flex: none; }
+.gd-more > summary { list-style: none; }
+.gd-more > summary::-webkit-details-marker { display: none; }
+.gd-more[open] > summary { color: var(--text); background: var(--raised); }
+.gd-more-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  min-width: 180px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-pop);
+}
+.gd-more-panel .pose-reference-btn,
+.gd-more-panel .card-reference-pill {
+  width: 100%;
+  height: var(--ctl-h);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-ctl);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-align: left;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.gd-more-panel .card-reference-pill { color: var(--text-dim); cursor: default; }
+.gd-more-panel .pose-reference-btn:hover { background: var(--bg-elevated); }
+
+.gd-marks { display: flex; gap: 8px; }
+.gd-marks .rating-group { height: max(40px, var(--ctl-h)); }
+.card-row .rating-group { height: var(--card-rate-h); }
+.gd-marks .rating-group,
+.card-row .rating-group {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-ctl);
+  overflow: hidden;
+}
+:is(.gd-marks, .card-row) .rate-btn { border: 0; border-right: 1px solid var(--border); border-radius: 0; padding: 0; background: var(--bg-elevated); color: var(--text-dim); font-size: var(--fs-sm); }
+:is(.gd-marks, .card-row) .rate-btn:last-child { border-right: 0; }
+:is(.gd-marks, .card-row) .rate-btn:hover { color: var(--text); }
+:is(.gd-marks, .card-row) .rate-btn.active { font-weight: 600; }
+:is(.gd-marks, .card-row) .rate-btn[data-rating="good"].active { background: var(--good); color: var(--on-accent); }
+:is(.gd-marks, .card-row) .rate-btn[data-rating="neutral"].active { background: var(--neutral); color: var(--on-accent); }
+:is(.gd-marks, .card-row) .rate-btn[data-rating="bad"].active { background: var(--bad); color: var(--on-accent); }
+.card-row .rate-btn { font-size: var(--fs-xs); }
+.card-compact .card-row .rate-btn { font-size: 0; }
+.gd-marks .bookmark-btn { opacity: 1; filter: none; font-size: inherit; }
+.gd-marks .bookmark-btn[data-bookmarked="true"] { color: var(--text); }
+.gd-marks .bookmark-btn[data-bookmarked="true"] svg { fill: currentColor; }
+
+/* 見出しと値の表: 44px の見出しの列と値の列、1 項目 1 行 */
+.kv-list { margin: 0; padding-top: 4px; display: flex; flex-direction: column; gap: 12px; }
+.kv-row { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; align-items: baseline; }
+.kv-k { margin: 0; font-size: var(--fs-xs); color: var(--text-dim); }
+.kv-v { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.kv-dim { color: var(--text-dim); font-size: var(--fs-xs); margin-left: 4px; }
+
+.safety-section .kv-v { display: flex; flex-direction: column; gap: 6px; }
+.safety-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.safety-reasons { margin: 0; color: var(--r-questionable); font-size: var(--fs-xs); }
+.safety-cells { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; font-size: var(--fs-xs); color: var(--text-dim); }
+.safety-cell { display: contents; }
+.safety-cell.top .safety-cell-label, .safety-cell.top .safety-cell-value { color: var(--text); }
+.safety-cell-bar { position: relative; height: 6px; border-radius: 3px; background: var(--raised); }
+.safety-cell-bar::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p); border-radius: 3px; background: var(--c); }
+.safety-cell-tick { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text); }
+.safety-cell-value { text-align: right; white-space: nowrap; }
+.safety-cell-limit { color: var(--text-dim); }
+.safety-cell.over .safety-cell-label, .safety-cell.over .safety-cell-value { color: var(--r-questionable); font-weight: 600; }
+.safety-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.safety-tag { height: 22px; padding: 0 8px; display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--border); border-radius: 999px; font-size: var(--fs-xs); color: var(--text-dim); white-space: nowrap; }
+.safety-tag.hot { font-weight: 600; }
+.safety-tags-rest:not([hidden]) { display: contents; }
+.safety-tags-more { height: 22px; padding: 0 6px; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
+.safety-tags-more:hover { text-decoration: underline; }
+.safety-tag.risk-exposure, .safety-tag.risk-certain { border-color: var(--r-explicit); color: var(--text); }
+.safety-tag.risk-suspect { border-color: var(--r-questionable); color: var(--text); }
+
+.publication-section .kv-v { display: flex; flex-direction: column; gap: 8px; }
+.publication-add-form { display: flex; gap: 8px; margin: 0; }
+.publication-add-form input,
+.publication-url-input {
+  flex: 1;
+  min-width: 0;
+  height: var(--ctl-h);
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-ctl);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+.publication-add-btn { flex: none; height: var(--ctl-h); padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-ctl); background: var(--bg-elevated); color: var(--text); font: inherit; font-size: var(--fs-sm); white-space: nowrap; cursor: pointer; }
+.publication-add-btn:hover { background: var(--raised); }
+.publication-status { margin: 0; display: flex; align-items: center; gap: 4px; font-size: var(--fs-xs); color: var(--text-dim); }
+.publication-status.published { color: var(--text); }
+.publication-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.publication-list:empty { display: none; }
+.publication-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; overflow-wrap: anywhere; }
+.publication-row a { min-width: 0; flex: 1; }
+.publication-time { font-size: var(--fs-xs); color: var(--text-dim); white-space: nowrap; }
+.publication-nourl { color: var(--text-dim); }
+.publication-row.deleted a { text-decoration: line-through; color: var(--text-dim); }
+.publication-deleted-label { font-size: var(--fs-xs); color: var(--text-dim); white-space: nowrap; }
+.publication-deleted-btn { flex: none; margin-left: auto; padding: 0 4px; border: 0; background: none; color: var(--text-dim); cursor: pointer; font: inherit; font-size: var(--fs-xs); white-space: nowrap; }
+.publication-deleted-btn:hover { color: var(--text); }
+.publication-remove-btn { flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-ctl); background: none; color: var(--text-dim); cursor: pointer; font-size: var(--fs-md); }
+.publication-remove-btn:hover { color: var(--text); background: var(--bg-elevated); }
+@media (pointer: coarse) { .publication-remove-btn { width: 36px; height: 36px; } }
+
+.gd-side .tag-chips:empty { display: none; }
+.gd-side .tag-chips { margin-bottom: 8px; }
+.gd-side .tag-chip { height: 24px; padding: 0 4px 0 8px; font-size: var(--fs-xs); background: transparent; }
+.gd-side .tag-remove-btn { width: 20px; height: 20px; font-size: var(--fs-sm); }
+.gd-side .tag-add-form { gap: 8px; margin: 0; }
+.gd-side .tag-add-form input { flex: 1; min-width: 0; width: auto; height: var(--ctl-h); padding: 0 12px; border-radius: var(--radius-ctl); background: var(--bg); font: inherit; font-size: var(--fs-sm); }
+.gd-side .tag-add-form button { width: var(--ctl-h); height: var(--ctl-h); border-radius: var(--radius-ctl); background: var(--bg-elevated); font-size: var(--fs-md); }
+
+.gd-same { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
+.gd-same + .gd-folds { margin-top: 0; }
+.gd-same-head { display: flex; align-items: center; gap: 8px; }
+.gd-same-head .kv-k { flex: 1; min-width: 0; }
+.gd-same-compare {
+  flex: none;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-ctl);
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--fs-xs);
+  color: var(--text);
+  white-space: nowrap;
+}
+.gd-same-compare:hover { text-decoration: none; background: var(--bg-elevated); }
+@media (pointer: coarse) { .gd-same-compare { height: var(--ctl-h); } }
+.gd-same-strip { display: flex; flex-wrap: wrap; gap: 8px; }
+.gd-same-thumb { display: block; width: 72px; aspect-ratio: 8 / 9; border-radius: var(--radius-ctl); overflow: hidden; background: var(--checker); }
+.gd-same-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* 白い絵でも輪が絵に溶けないよう、地の色の隙間を挟む */
+.gd-same-thumb[aria-current="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
+
+.gd-folds { margin-top: auto; }
+.gd-side details.gd-fold { margin: 0; padding: 0; background: none; border: 0; border-top: 1px solid var(--border); border-radius: 0; }
+.gd-folds details.gd-fold:last-child { border-bottom: 1px solid var(--border); }
+.gd-side details.gd-fold > summary { padding: 12px 0; min-height: var(--ctl-h); box-sizing: border-box; color: var(--text-dim); font-weight: 400; }
+.gd-side details.gd-fold > summary:hover { color: var(--text); }
+.gd-side details.gd-fold > .section-body { margin: 0 0 14px; }
+.gd-fold-head { margin: 12px 0 4px; font-size: var(--fs-sm); font-weight: 600; }
+.gd-fold .section-sub { margin-top: 8px; }
+.gd-fold .section-sub > summary { font-size: var(--fs-xs); }
+.gd-fold details.section { margin: 8px 0 0; padding: 0; background: none; border: 0; }
+.gd-fold details.section > summary { font-size: var(--fs-xs); font-weight: 400; color: var(--text-dim); }
+.gd-fold pre { overflow-x: auto; font-size: var(--fs-xs); }
+.gd-fold .kv-table td { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+
+@media (min-width: 1100px) {
+  .gd { display: flex; height: calc(100vh - var(--nav-h)); overflow: hidden; }
+  .gd-image { flex: 1; min-height: 0; padding: 24px; }
+  .gd-hero { flex: 1; min-height: 0; align-items: center; }
+  .gd-hero img { max-height: 100%; object-fit: contain; }
+  .gd-side { width: 440px; flex: none; overflow-y: auto; border-left: 1px solid var(--border); padding: 20px 24px; }
+  /* compare バー表示中はバーの分だけ縮め、ページ全体をスクロールさせない */
+  body:has(#compare-bar:not(.hidden)) .gd { height: calc(100vh - var(--nav-h) - var(--compare-bar-h)); }
+}
 
 .dial-label { font-size: 0.8rem; color: var(--text-dim); margin-right: 0.2rem; }
 .dof-tools { display: flex; align-items: center; gap: 0.5rem; flex-basis: 100%; font-size: 0.8rem; color: var(--text-dim); }
@@ -1182,9 +1433,12 @@ details.section .section-body { margin-top: 0.6rem; }
 
 .promote-profile-form { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.6rem; }
 .promote-profile-status { font-size: 0.8rem; color: var(--text-dim); }
+.promote-profile-form input { flex: 1; min-width: 0; height: var(--ctl-h); padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-ctl); background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-sm); }
+.promote-profile-form button { flex: none; height: var(--ctl-h); padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius-ctl); background: var(--bg-elevated); color: var(--text); font: inherit; font-size: var(--fs-sm); white-space: nowrap; cursor: pointer; }
+.promote-profile-form button:hover { background: var(--raised); }
 
 .request-status-list { list-style: none; margin: 0.6rem 0 0; padding: 0; font-size: 0.85rem; }
-.request-status-queued { color: var(--accent); }
+.request-status-queued { color: var(--link); }
 .request-status-running { color: var(--neutral); }
 .request-status-done { color: var(--good); }
 .request-status-failed { color: var(--bad); }
@@ -1193,7 +1447,7 @@ details.section .section-body { margin-top: 0.6rem; }
 
 .style-check-render-btn {
   background: var(--accent);
-  color: #10131c;
+  color: var(--on-accent);
   border: none;
   border-radius: 6px;
   padding: 0.5rem 1rem;
@@ -1299,14 +1553,14 @@ details.section .section-body { margin-top: 0.6rem; }
 .compare-table .tok-uniq { background: rgba(95, 191, 123, 0.3); border-radius: 2px; }
 .compare-table .tok-partial { background: rgba(184, 171, 95, 0.35); border-radius: 2px; }
 .compare-legend { font-size: 0.75rem; color: var(--text-dim); margin: 0.75rem 0 0.25rem; }
-/* Experiment Detail の Compare セクション（Run を列にした Compare 表、docs/ui.md「Experiment View」） */
+/* Experiment Detail の Compare セクション（Run を列にした Compare 表、docs/ui-experiment.md「Experiment View」） */
 .exp-compare { margin-bottom: 1.5rem; }
 .exp-matrix-scroll { overflow-x: auto; }
 .exp-matrix { border-collapse: separate; border-spacing: 0.5rem; }
 .exp-matrix th { font-weight: 600; text-align: left; vertical-align: top; white-space: nowrap; }
 .exp-matrix-seed { font-family: ui-monospace, monospace; color: var(--text-dim); font-size: 0.8rem; }
 .exp-matrix-cell { width: 180px; min-width: 180px; vertical-align: top; }
-.exp-matrix-empty .card { border-style: dashed; background: transparent; }
+.exp-matrix-empty .card { border-style: dashed; border-color: var(--border); background: transparent; }
 .exp-matrix-empty .exp-matrix-wait { display: flex; align-items: center; justify-content: center; aspect-ratio: var(--thumb-ar); color: var(--text-dim); }
 .exp-matrix-empty .exp-matrix-wait-row { height: var(--card-row-h); }
 .exp-compare-seeds { display: flex; flex-wrap: wrap; gap: 0.4rem 0.75rem; align-items: baseline; font-size: 0.85rem; color: var(--text-dim); }
@@ -1333,7 +1587,7 @@ details.section .section-body { margin-top: 0.6rem; }
   background: color-mix(in srgb, var(--neutral) 22%, transparent);
   color: var(--neutral);
 }
-.status-badge[data-value="active"] { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
+.status-badge[data-value="active"] { background: color-mix(in srgb, var(--link) 22%, transparent); color: var(--link); }
 .status-badge[data-value="stabilized"] { background: color-mix(in srgb, var(--good) 22%, transparent); color: var(--good); }
 .status-badge[data-value="promoted"] { background: color-mix(in srgb, var(--good) 22%, transparent); color: var(--good); }
 .status-badge[data-value="abandoned"] { background: color-mix(in srgb, var(--text-dim) 22%, transparent); color: var(--text-dim); }
@@ -1373,7 +1627,7 @@ details.section .section-body { margin-top: 0.6rem; }
 .exp-delta-path { color: var(--text-dim); }
 .exp-delta-added { color: var(--good); }
 .exp-delta-removed { color: var(--bad); }
-.exp-delta-changed { color: var(--accent); }
+.exp-delta-changed { color: var(--link); }
 .exp-delta-kept { color: var(--text-dim); }
 .exp-delta-reason { color: var(--text-dim); font-style: italic; }
 .exp-delta-empty { color: var(--text-dim); font-style: italic; }
@@ -1489,7 +1743,7 @@ details.section .section-body { margin-top: 0.6rem; }
 .ab-reveal-line { color: var(--text); font-size: 0.9rem; margin-bottom: 0.75rem; }
 .ab-next {
   background: var(--accent);
-  color: var(--bg);
+  color: var(--on-accent);
   border: none;
   border-radius: 8px;
   font-size: 1rem;
@@ -1501,11 +1755,11 @@ details.section .section-body { margin-top: 0.6rem; }
 .exp-facts { margin-bottom: 0.4rem; }
 .exp-facts th { text-align: left; padding: 0.2rem 0.8rem 0.2rem 0; font-size: 0.78rem; color: var(--text-dim); font-weight: 600; }
 .exp-facts td { padding: 0.2rem 0.8rem 0.2rem 0; font-size: 0.85rem; }
-.exp-facts-diff { background: rgba(124, 156, 245, 0.18); }
+.exp-facts-diff { background: color-mix(in srgb, var(--link) 18%, transparent); }
 .exp-facts-legend { color: var(--text-dim); font-size: 0.78rem; margin-bottom: 1rem; }
 .exp-facts-patches td { color: var(--text-dim); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; }
 
-/* ---- 枠エディタ (/frame/:shortId, docs/ui.md「枠」) ---- */
+/* ---- 枠エディタ (/frame/:shortId, docs/ui-workbench.md「枠」) ---- */
 .fr [hidden] { display: none !important; }
 .fr { padding: 0.8rem 1rem 2rem; max-width: 100%; box-sizing: border-box; }
 .fr-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1rem; margin-bottom: 0.6rem; }
@@ -1527,7 +1781,7 @@ details.section .section-body { margin-top: 0.6rem; }
 .fr-over { color: var(--bad); }
 .fr-submit { width: 100%; }
 
-/* ---- ワークベンチ (/work, docs/ui.md「Workbench」) と フチ / ボケの共通部品 ---- */
+/* ---- ワークベンチ (/work, docs/ui-workbench.md「Workbench」) と フチ / ボケの共通部品 ---- */
 .wb [hidden], .outline-editor [hidden], .dof-viewfinder [hidden] { display: none !important; }
 .wb-pill {
   font: inherit;
@@ -1547,14 +1801,14 @@ details.section .section-body { margin-top: 0.6rem; }
 }
 .wb-pill:hover:not(:disabled) { border-color: var(--accent); text-decoration: none; }
 .wb-pill:disabled { opacity: 0.4; cursor: default; }
-.wb-pill-on { background: var(--accent); border-color: var(--accent); color: #10131c; }
+.wb-pill-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .wb-radio-pill { position: relative; display: inline-flex; }
 .wb-radio-pill input { position: absolute; opacity: 0; pointer-events: none; }
 .wb-radio-pill span {
   display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0.3rem 0.8rem;
   border-radius: 999px; border: 1px solid var(--border); background: var(--bg-elevated); cursor: pointer; font-size: 0.85rem;
 }
-.wb-radio-pill input:checked + span { background: var(--accent); border-color: var(--accent); color: #10131c; }
+.wb-radio-pill input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .wb-radio-pill input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .icon-btn {
@@ -1570,12 +1824,6 @@ details.section .section-body { margin-top: 0.6rem; }
 .outline-stroke .compass-btn { width: 2.25rem; height: 2.25rem; }
 
 .outline-editor { display: flex; flex-direction: column; gap: 0.5rem; }
-.outline-rows { display: flex; flex-direction: column; gap: 0.4rem; }
-.outline-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; min-width: 0; padding-bottom: 0.3rem; border-bottom: 1px solid var(--border); }
-.outline-n { width: 0.9rem; font-size: 0.75rem; color: var(--text-dim); font-family: ui-monospace, monospace; }
-.outline-color { flex: none; width: 2rem; height: 2rem; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-elevated); }
-.outline-width { order: 9; flex: 1 1 100%; min-width: 0; margin: 0; }
-.outline-pct { flex: none; width: 3.4rem; margin-right: auto; text-align: left; white-space: nowrap; font-size: 0.72rem; font-family: ui-monospace, monospace; }
 .outline-actions { display: flex; gap: 0.4rem; }
 .outline-actions .wb-pill { flex: 1 1 0; }
 .outline-stroke { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: var(--text-dim); }
@@ -1583,26 +1831,6 @@ details.section .section-body { margin-top: 0.6rem; }
 .dof-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.9rem; margin: 0.3rem 0; padding: 0; border: 0; font-size: 0.85rem; }
 .dof-scope legend { float: left; padding: 0; margin-right: 0.5rem; color: var(--text-dim); }
 .dof-viewfinder, .ref-pose-follow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0.3rem 0; font-size: 0.85rem; }
-.detail-workbench { margin: 0.6rem 0 0; }
-.workbench-open-link {
-  display: inline-block;
-  padding: 0.5rem 1.1rem;
-  border-radius: 6px;
-  background: var(--accent);
-  color: #10131c;
-  font-weight: 600;
-}
-.workbench-open-link:hover { filter: brightness(1.12); text-decoration: none; }
-.detail-workbench { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.reroll-open-link {
-  display: inline-block;
-  padding: 0.5rem 1.1rem;
-  border-radius: 6px;
-  border: 1px solid var(--accent);
-  color: var(--accent);
-  font-weight: 600;
-}
-.reroll-open-link:hover { background: rgba(124, 156, 245, 0.15); text-decoration: none; }
 
 .work-filters { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem; }
 .work-filter-group { display: flex; flex-wrap: wrap; gap: 0.4rem; }
@@ -1650,7 +1878,7 @@ details.section .section-body { margin-top: 0.6rem; }
 .wb-step-kind { font-size: 0.68rem; opacity: 0.75; }
 .wb-steps-fixed .wb-step { width: 7rem; min-height: 2rem; align-items: center; justify-content: center; }
 .wb-steps-fixed .wb-step-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wb-step-on { background: var(--accent); border-color: var(--accent); color: #10131c; }
+.wb-step-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .wb-step-open:not(.wb-step-on) { border-style: dashed; }
 
 .wb-main { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-start; }
@@ -1687,9 +1915,31 @@ details.section .section-body { margin-top: 0.6rem; }
 }
 .wb-loupe-pixel { image-rendering: pixelated; }
 .wb-loupe-cross { position: absolute; inset: 0; }
+.wb-loupe-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .wb-loupe-cross::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; border-left: 1px solid rgba(255, 0, 140, 0.85); }
 .wb-loupe-cross::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid rgba(255, 0, 140, 0.85); }
 .wb-focus { z-index: 1; }
+.wb-trail-preview { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.wb-trail-guide { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 1; }
+.wb-trail-guide polyline { fill: none; stroke-width: 2; stroke-dasharray: 6 4; stroke-linecap: round; filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.8)); }
+.wb-trail-pt {
+  position: absolute; z-index: 2; width: 20px; height: 20px; margin: -10px 0 0 -10px; box-sizing: border-box; border-radius: 50%;
+  border: 2px solid #fff; background: #ffb347; color: var(--on-accent); font-size: 11px; font-weight: 700; line-height: 16px; text-align: center;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.75); pointer-events: none;
+}
+.wb-trail-pt-back { background: #6fa8fd; }
+.wb-trail-templates { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.wb-trail-template {
+  display: flex; flex-direction: column; align-items: center; gap: 0.15rem; padding: 0.25rem; font: inherit; font-size: 0.75rem;
+  border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text-dim); cursor: pointer;
+}
+.wb-trail-template:hover { border-color: var(--accent); }
+.wb-trail-template-on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); color: var(--text); }
+.wb-trail-template canvas { width: 40px; height: 60px; display: block; }
+.wb-trail-fronts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
+.wb-trail-front { display: flex; align-items: center; gap: 0.4rem; }
+.wb-trail-front .wb-pill { min-width: 3rem; }
+.wb-trail-no { font-weight: 700; font-size: 0.8rem; color: var(--text-dim); min-width: 1em; }
 
 .wb-all { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.5rem; }
 .wb-tile {
@@ -1713,10 +1963,10 @@ details.section .section-body { margin-top: 0.6rem; }
 .wb-mini-running { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.6); font-size: 0.8rem; color: var(--neutral); }
 .wb-adopt {
   font: inherit; font-size: 0.9rem; font-weight: 700; min-height: 2.5rem; padding: 0 1rem; border: 0; border-radius: 10px;
-  background: var(--accent); color: #10131c; cursor: pointer;
+  background: var(--accent); color: var(--on-accent); cursor: pointer;
 }
 .wb-adopt:disabled { background: var(--border); color: var(--text-dim); cursor: not-allowed; }
-.wb-done { margin: 0; padding: 0.5rem 0.8rem; border-radius: 8px; background: rgba(124, 156, 245, 0.15); font-size: 0.85rem; }
+.wb-done { margin: 0; padding: 0.5rem 0.8rem; border-radius: 8px; background: color-mix(in srgb, var(--link) 15%, transparent); font-size: 0.85rem; }
 
 .wb-panel {
   flex: 1 1 18rem; min-width: 0; max-width: 380px; height: calc(100dvh - var(--wb-panel-top, 6rem) - 1.5rem); overflow: hidden;
@@ -1750,7 +2000,7 @@ details.section .section-body { margin-top: 0.6rem; }
 .wb-acc-body { display: flex; flex-direction: column; gap: 0.4rem; font-size: 0.85rem; }
 .wb-run {
   font: inherit; font-size: 0.95rem; font-weight: 700; align-self: flex-end; min-width: 8rem; max-width: 100%; min-height: 3rem; padding: 0 1.2rem; border: 0; border-radius: 10px;
-  background: var(--accent); color: #10131c; cursor: pointer;
+  background: var(--accent); color: var(--on-accent); cursor: pointer;
 }
 .wb-run:disabled { background: var(--border); color: var(--text-dim); cursor: not-allowed; }
 
@@ -1861,6 +2111,16 @@ export const appJs = `
 
   // 連続コピー時に前回のタイマーが ✓ を早く消さないよう、ボタンごとに保持する
   var copyIdTextTimers = new WeakMap();
+
+  function initSafetyTagsMore() {
+    document.addEventListener('click', function (ev) {
+      const btn = ev.target.closest('.safety-tags-more');
+      if (!btn) return;
+      const rest = btn.parentElement.querySelector('.safety-tags-rest');
+      if (rest) rest.hidden = false;
+      btn.remove();
+    });
+  }
 
   function initCopyIdButtons() {
     document.addEventListener('click', function (ev) {
@@ -2225,29 +2485,6 @@ export const appJs = `
     });
   }
 
-  function initNoteForm() {
-    document.addEventListener('submit', async function (ev) {
-      const form = ev.target.closest('.note-form');
-      if (!form) return;
-      ev.preventDefault();
-      const kind = form.getAttribute('data-kind');
-      const id = form.getAttribute('data-id');
-      const textarea = qs('textarea[name="note"]', form);
-      const status = qs('.save-status', form);
-      try {
-        await api('/api/v1/' + kind + '/' + id, 'PATCH', { note: textarea.value });
-        if (status) {
-          status.textContent = 'saved';
-          setTimeout(function () { status.textContent = ''; }, 1500);
-        }
-        track('note.save', { kind: kind, id: id, length: textarea.value.length });
-      } catch (e) {
-        trackError('note.save', e, { kind: kind, id: id });
-        if (status) status.textContent = 'failed: ' + e.message;
-      }
-    });
-  }
-
   // 'MM-DD HH:mm'（UTC）。src/ui/pages/GenerationDetail.tsx の formatPublishedAt と同じ書式。
   function formatPublishedAt(iso) {
     var d = new Date(iso);
@@ -2457,83 +2694,44 @@ export const appJs = `
     });
   }
 
-  // ---- フチ (outline list) editor ----
-  function outlineRows(editor) {
-    return qsa('[data-outline-row]', editor);
+  // ---- フチ editor: the outline style and the light direction ----
+  function outlineStyleValue(editor) {
+    return qs('[data-outline-style]', editor).getAttribute('data-value') || 'extruded';
   }
 
-  function outlineNumberLabel(width) {
-    return String(Number(Number(width).toFixed(2)));
+  function outlineStrokeValue(editor) {
+    return qs('[data-compass="stroke"]', editor).getAttribute('data-value') || 'n';
   }
 
-  function renumberOutlineRows(editor) {
-    var rows = outlineRows(editor);
-    rows.forEach(function (row, i) {
-      qs('.outline-n', row).textContent = String(i + 1);
-      qs('[data-outline-up]', row).disabled = i === 0;
-      qs('[data-outline-down]', row).disabled = i === rows.length - 1;
+  // e.g. 「立体 · 光 n」 or 「平ら」.
+  function outlineSummaryText(editor) {
+    return outlineStyleValue(editor) === 'flat' ? '平ら' : '立体 · 光 ' + outlineStrokeValue(editor);
+  }
+
+  function refreshOutlineEditor(editor) {
+    var style = outlineStyleValue(editor);
+    qsa('[data-style-value]', editor).forEach(function (b) {
+      b.classList.toggle('wb-pill-on', b.getAttribute('data-style-value') === style);
     });
-    var max = Number(editor.getAttribute('data-outline-max-count')) || 6;
-    qs('[data-outline-add]', editor).disabled = rows.length >= max;
-    qs('[data-outline-stroke]', editor).hidden = rows.length === 0;
+    qs('[data-outline-stroke]', editor).hidden = style === 'flat';
     var summary = editor.closest('details') ? qs('[data-wb-outline-summary]', editor.closest('details')) : null;
     if (summary) summary.textContent = outlineSummaryText(editor);
   }
 
-  var OUTLINE_COLOR_NAMES = { '#ffffff': '白', '#885b80': '紫' };
-
-  // e.g. 「白 0.8 + 紫 3」; a directional shading is appended, an even one is the unremarkable default.
-  function outlineSummaryText(editor) {
-    var list = outlinesFrom(editor);
-    if (list.length === 0) return 'なし';
-    var text = list.map(function (o) {
-      return (OUTLINE_COLOR_NAMES[o.color.toLowerCase()] || o.color) + ' ' + outlineNumberLabel(o.width);
-    }).join(' + ');
-    var stroke = outlineStrokeValue(editor);
-    return stroke === 'even' ? text : text + ' · 陰影 ' + stroke;
-  }
-
-  function addOutlineRow(editor, color, width) {
-    var template = qs('[data-outline-row-template]', editor);
-    var row = template.content.firstElementChild.cloneNode(true);
-    qs('[data-outline-color]', row).value = color;
-    var range = qs('[data-outline-width]', row);
-    range.value = String(width);
-    qs('[data-outline-pct]', row).textContent = outlineNumberLabel(range.value) + '%';
-    qs('[data-outline-rows]', editor).appendChild(row);
-  }
-
-  function setOutlineList(editor, list) {
-    qs('[data-outline-rows]', editor).textContent = '';
-    list.forEach(function (o) { addOutlineRow(editor, o.color, o.width); });
-    renumberOutlineRows(editor);
-  }
-
-  function outlineDefaults(editor) {
-    try { return JSON.parse(editor.getAttribute('data-outline-default') || '[]'); } catch (e) { return []; }
-  }
-
-  // [{color, width}, ...] inside -> outside, as the deliver option wants it.
-  function outlinesFrom(editor) {
-    return outlineRows(editor).map(function (row) {
-      return { color: qs('[data-outline-color]', row).value, width: Number(qs('[data-outline-width]', row).value) };
-    });
-  }
-
-  function outlineStrokeValue(editor) {
-    return qs('[data-outline-stroke]', editor).getAttribute('data-value') || 'even';
+  function setOutlineStyle(editor, value) {
+    qs('[data-outline-style]', editor).setAttribute('data-value', value);
+    refreshOutlineEditor(editor);
   }
 
   function setOutlineStroke(editor, value) {
-    var box = qs('[data-outline-stroke]', editor);
-    var dir = value !== 'even';
-    box.setAttribute('data-value', value);
-    qsa('[data-stroke-mode]', box).forEach(function (b) {
-      b.classList.toggle('wb-pill-on', (b.getAttribute('data-stroke-mode') === 'dir') === dir);
-    });
-    qs('[data-outline-stroke-compass]', box).hidden = !dir;
-    if (dir) setCompassValue(qs('[data-compass="stroke"]', box), value);
-    renumberOutlineRows(editor);
+    setCompassValue(qs('[data-compass="stroke"]', editor), value);
+    refreshOutlineEditor(editor);
+  }
+
+  // The deliver options the editor stands for: extruded from a light direction, or the recipe's rows flat.
+  function outlineOptionsFrom(editor) {
+    if (outlineStyleValue(editor) === 'flat') return { outline_style: 'flat', stroke_light: 'even' };
+    return { outline_style: 'extruded', stroke_light: outlineStrokeValue(editor) };
   }
 
   function setCompassValue(compass, value) {
@@ -2546,49 +2744,20 @@ export const appJs = `
   }
 
   function initOutlineEditors() {
-    qsa('[data-outline-editor]').forEach(renumberOutlineRows);
+    qsa('[data-outline-editor]').forEach(refreshOutlineEditor);
     document.addEventListener('click', function (ev) {
       var t = ev.target.closest ? ev.target : null;
       if (!t) return;
       var editor = t.closest('[data-outline-editor]');
       if (!editor) return;
-      var row = t.closest('[data-outline-row]');
-      if (t.closest('[data-outline-add]')) {
-        if (outlineRows(editor).length >= (Number(editor.getAttribute('data-outline-max-count')) || 6)) return;
-        addOutlineRow(editor, '#d9c6ee', 0.8);
-      } else if (t.closest('[data-outline-reset]')) {
-        setOutlineList(editor, outlineDefaults(editor));
-        setOutlineStroke(editor, editor.getAttribute('data-stroke-default') || 'even');
-        return;
-      } else if (row && t.closest('[data-outline-remove]')) {
-        row.remove();
-      } else if (row && t.closest('[data-outline-up]')) {
-        if (row.previousElementSibling) row.parentNode.insertBefore(row, row.previousElementSibling);
-      } else if (row && t.closest('[data-outline-down]')) {
-        if (row.nextElementSibling) row.parentNode.insertBefore(row.nextElementSibling, row);
-      } else if (t.closest('[data-stroke-mode]')) {
-        var mode = t.closest('[data-stroke-mode]').getAttribute('data-stroke-mode');
-        var current = qs('[data-compass="stroke"]', editor).getAttribute('data-value') || 'nw';
-        setOutlineStroke(editor, mode === 'dir' ? current : 'even');
-        return;
+      if (t.closest('[data-outline-reset]')) {
+        setOutlineStyle(editor, editor.getAttribute('data-outline-style-default') || 'extruded');
+        setOutlineStroke(editor, editor.getAttribute('data-stroke-default') || 'n');
+      } else if (t.closest('[data-style-value]')) {
+        setOutlineStyle(editor, t.closest('[data-style-value]').getAttribute('data-style-value'));
       } else if (t.closest('[data-compass="stroke"] [data-compass-dir]')) {
         setOutlineStroke(editor, t.closest('[data-compass-dir]').getAttribute('data-compass-dir'));
-        return;
-      } else {
-        return;
       }
-      renumberOutlineRows(editor);
-    });
-    document.addEventListener('input', function (ev) {
-      var range = ev.target;
-      if (!(range instanceof HTMLInputElement) || !range.hasAttribute('data-outline-width')) return;
-      var pct = qs('[data-outline-pct]', range.closest('[data-outline-row]'));
-      if (pct) pct.textContent = outlineNumberLabel(range.value) + '%';
-      renumberOutlineRows(range.closest('[data-outline-editor]'));
-    });
-    document.addEventListener('input', function (ev) {
-      var color = ev.target;
-      if (color instanceof HTMLInputElement && color.hasAttribute('data-outline-color')) renumberOutlineRows(color.closest('[data-outline-editor]'));
     });
   }
 
@@ -2629,7 +2798,7 @@ export const appJs = `
     return slider && stops.length > 0 ? stops[Number(slider.value)] : undefined;
   }
 
-  // worker-protocol.md「deliver」. Returns null when the form can't become options; quiet mode
+  // worker-protocol-payload.md「deliver」. Returns null when the form can't become options; quiet mode
   // (used by the preview) silences the alert on a malformed backdrop colour. Every control is optional
   // so the workbench's slimmer deliver form can share it.
   function deliverOptionsFrom(form, quiet) {
@@ -2639,7 +2808,7 @@ export const appJs = `
     var backdrop = backdropMode === 'transparent' ? null : backdropMode;
     // ランダムは送る時点で柄を 1 つに決める。Request には実際に使った柄が残る。
     if (backdropMode === 'random') {
-      var patternNames = qsa('input[name="backdrop"][data-backdrop-pattern]', form).map(function (r) { return r.value; });
+      var patternNames = qsa('input[name="backdrop"][data-backdrop-pattern]:not([data-backdrop-night])', form).map(function (r) { return r.value; });
       backdrop = patternNames[Math.floor(Math.random() * patternNames.length)];
     }
     if (backdropMode === 'color') {
@@ -2657,8 +2826,9 @@ export const appJs = `
 
     var editor = qs('[data-outline-editor]', form);
     if (editor) {
-      options.outlines = outlinesFrom(editor);
-      if (options.outlines.length > 0) options.stroke_light = outlineStrokeValue(editor);
+      var outlineOptions = outlineOptionsFrom(editor);
+      options.outline_style = outlineOptions.outline_style;
+      options.stroke_light = outlineOptions.stroke_light;
     }
 
     // A light scene given here carries its own direction.
@@ -3399,11 +3569,10 @@ export const appJs = `
     if (!strip || !pill) return;
     var show = false;
     if (!strip.classList.contains('hidden')) {
-      var toolbar = qs('.gallery-toolbar');
-      var toolbarBottom = toolbar ? toolbar.getBoundingClientRect().bottom : 0;
+      var toolbarBottom = galleryStickyBottom();
       show = strip.getBoundingClientRect().bottom <= toolbarBottom;
-      // toolbar の高さは折り返しで変わるので、CSS の既定位置ではなく実測した直下に置く
-      if (show && toolbar) pill.style.top = toolbarBottom + 8 + 'px';
+      // toolbar の高さは折り返しで変わり、スマホでは流れるので、CSS の既定位置ではなく実測した直下に置く
+      if (show) pill.style.top = toolbarBottom + 8 + 'px';
     }
     pill.classList.toggle('hidden', !show);
   }
@@ -3754,7 +3923,7 @@ export const appJs = `
   // Opening one closes the others with no extra logic: this listener fires before the <details>
   // summary's own toggle, so the popover about to open is still closed here and is skipped.
   function popoverDetailsEls() {
-    return qsa('details.nav-more, details.nav-queue, details.filter-panel');
+    return qsa('details.nav-more, details.nav-queue, details.filter-panel, details.phase-menu, details.gd-more');
   }
 
   function initPopoverClose() {
@@ -3780,20 +3949,24 @@ export const appJs = `
     window.addEventListener('scroll', updateGalleryPendingPill, { passive: true });
   }
 
-  // 「比較に追加」ボタンが sessionStorage の compare set をトグルし、#compare-bar がこの set を
-  // 描画する (docs/ui.md「Compare entry」)。要素は { id, short_id }: short_id を持つのはチップの
-  // サムネイルをカードと同じ画像 URL にしてブラウザキャッシュを共有するため。
+  // sessionStorage の compare set（タブ内限定、要素は { id, short_id }。docs/ui-compare.md「Compare entry」）。
+  // Gallery の選択モードでカードを押すとトグルし、#compare-bar がこの set を描く。
   var COMPARE_SET_KEY = 'chimera-compare-set';
   var COMPARE_MAX = 9;
+  var compareHintTimer = null;
+  var compareCardsObserver = null;
+  var compareSyncQueued = false;
 
   function readCompareSet() {
     try {
       var raw = sessionStorage.getItem(COMPARE_SET_KEY);
       var parsed = raw ? JSON.parse(raw) : [];
       if (!Array.isArray(parsed)) return [];
-      return parsed.filter(function (e) {
-        return e && typeof e.id === 'string';
-      });
+      return parsed
+        .filter(function (e) {
+          return e && typeof e.id === 'string';
+        })
+        .slice(0, COMPARE_MAX);
     } catch (e) {
       return [];
     }
@@ -3814,91 +3987,187 @@ export const appJs = `
     }
     return -1;
   }
-  function renderCompareChips(container, entries) {
-    var key = entries.map(compareRef).join(',');
-    if (container.getAttribute('data-ids') === key) return;
-    container.setAttribute('data-ids', key);
-    container.textContent = '';
-    entries.forEach(function (entry, i) {
-      var chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = i < COMPARE_MAX ? 'compare-chip' : 'compare-chip compare-chip-overflow';
-      chip.setAttribute('data-generation-id', entry.id);
-      chip.title = compareRef(entry) + ' を比較から外す';
-      chip.setAttribute('aria-label', chip.title);
-      var img = document.createElement('img');
-      img.src = '/g/' + encodeURIComponent(compareRef(entry)) + '/preview';
-      img.alt = '';
-      var x = document.createElement('span');
-      x.className = 'compare-chip-x';
-      x.setAttribute('aria-hidden', 'true');
-      x.textContent = '×';
-      chip.appendChild(img);
-      chip.appendChild(x);
-      container.appendChild(chip);
-    });
+  function compareSelecting() {
+    return document.body.getAttribute('data-compare-select') === 'true';
+  }
+  function compareCountText(count) {
+    return count + ' 枚を選択中' + (compareSelecting() ? '（' + COMPARE_MAX + ' 枚まで）' : '');
   }
   function updateCompareBar() {
     var entries = readCompareSet();
     var bar = document.getElementById('compare-bar');
     if (bar) {
-      bar.classList.toggle('hidden', entries.length === 0);
+      bar.classList.toggle('hidden', entries.length === 0 && !compareSelecting());
+      if (!compareHintTimer) qs('#compare-count', bar).textContent = compareCountText(entries.length);
       var link = qs('#compare-link', bar);
-      link.textContent = '比較 (' + Math.min(entries.length, COMPARE_MAX) + ')';
-      link.setAttribute('href', '/compare?ids=' + entries.slice(0, COMPARE_MAX).map(compareRef).join(','));
-      renderCompareChips(qs('#compare-chips', bar), entries);
+      if (entries.length >= 2) {
+        link.setAttribute('href', '/compare?ids=' + entries.map(compareRef).map(encodeURIComponent).join(','));
+        link.removeAttribute('aria-disabled');
+      } else {
+        link.removeAttribute('href');
+        link.setAttribute('aria-disabled', 'true');
+      }
     }
-    qsa('.compare-add-btn').forEach(function (btn) {
-      var active = compareIndexOf(entries, btn.getAttribute('data-generation-id')) !== -1;
-      btn.classList.toggle('active', active);
-      btn.textContent = active ? '比較から外す' : '比較に追加';
+    syncCompareCards(entries);
+  }
+  // 上限で押されたとき、枚数の欄を 2 秒だけ上限の知らせに差し替える。
+  function showCompareLimitHint() {
+    var count = qs('#compare-count');
+    if (!count) return;
+    if (compareHintTimer) clearTimeout(compareHintTimer);
+    count.textContent = '選べるのは ' + COMPARE_MAX + ' 枚まで';
+    compareHintTimer = setTimeout(function () {
+      compareHintTimer = null;
+      updateCompareBar();
+    }, 2000);
+  }
+
+  function clearCompareLimitHint() {
+    if (!compareHintTimer) return;
+    clearTimeout(compareHintTimer);
+    compareHintTimer = null;
+  }
+
+  function compareCardId(media) {
+    var card = media.closest('.card');
+    var group = card ? qs('.rating-group', card) : null;
+    return group ? group.getAttribute('data-generation-id') : null;
+  }
+  // 選択の印はカードの JSX に持たせず、.card-media の data 属性と .thumb-link の aria で付け外しする。
+  // 無限スクロール・スケルトンの差し替え・新着で入ったカードにも付くよう、モード中はグリッドの追加を見て描き直す。
+  function syncCompareCards(entries) {
+    var grid = galleryGrid();
+    if (!grid) return;
+    var selecting = compareSelecting();
+    var order = {};
+    entries.forEach(function (e, i) {
+      order[e.id] = i + 1;
+    });
+    qsa('.card-media', grid).forEach(function (media) {
+      var link = qs('.thumb-link', media);
+      var id = compareCardId(media);
+      if (!link || !id) return;
+      if (!selecting) {
+        if (!media.hasAttribute('data-compare-order')) return;
+        media.removeAttribute('data-compare-order');
+        link.removeAttribute('role');
+        link.removeAttribute('aria-pressed');
+        link.removeAttribute('aria-label');
+        return;
+      }
+      var n = order[id];
+      var value = n ? String(n) : '';
+      if (media.getAttribute('data-compare-order') === value && link.hasAttribute('aria-pressed')) return;
+      media.setAttribute('data-compare-order', value);
+      link.setAttribute('role', 'button');
+      link.setAttribute('aria-pressed', n ? 'true' : 'false');
+      link.setAttribute('aria-label', link.getAttribute('data-short-id') + ' を比較に入れる');
     });
   }
-  function toggleCompare(id, shortId) {
-    if (!id) return;
-    var entries = readCompareSet();
-    var idx = compareIndexOf(entries, id);
-    if (idx === -1) entries.push({ id: id, short_id: shortId || null });
-    else entries.splice(idx, 1);
-    writeCompareSet(entries);
-    updateCompareBar();
-    track('compare.add', { generation_id: id, count: entries.length });
+  function scheduleCompareSync() {
+    if (compareSyncQueued) return;
+    compareSyncQueued = true;
+    requestAnimationFrame(function () {
+      compareSyncQueued = false;
+      if (compareSelecting()) syncCompareCards(readCompareSet());
+    });
   }
-  function removeFromCompare(id) {
+  function setCompareSelecting(on) {
+    clearCompareLimitHint();
+    if (on) document.body.setAttribute('data-compare-select', 'true');
+    else document.body.removeAttribute('data-compare-select');
+    var btn = qs('[data-compare-select-toggle]');
+    if (btn) {
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.textContent = on ? '選ぶのをやめる' : '選んで比べる';
+    }
+    var grid = galleryGrid();
+    if (grid && window.MutationObserver) {
+      if (on && !compareCardsObserver) {
+        compareCardsObserver = new MutationObserver(scheduleCompareSync);
+        compareCardsObserver.observe(grid, { childList: true, subtree: true });
+      } else if (!on && compareCardsObserver) {
+        compareCardsObserver.disconnect();
+        compareCardsObserver = null;
+      }
+    }
+    updateCompareBar();
+  }
+  function toggleCompareCard(media) {
+    var id = compareCardId(media);
+    var link = qs('.thumb-link', media);
+    if (!id || !link) return;
     var entries = readCompareSet();
     var idx = compareIndexOf(entries, id);
-    if (idx === -1) return;
-    entries.splice(idx, 1);
+    if (idx === -1) {
+      if (entries.length >= COMPARE_MAX) {
+        showCompareLimitHint();
+        return;
+      }
+      entries.push({ id: id, short_id: link.getAttribute('data-short-id') || null });
+      track('compare.add', { generation_id: id, count: entries.length });
+    } else {
+      entries.splice(idx, 1);
+      track('compare.remove', { generation_id: id, count: entries.length });
+    }
+    clearCompareLimitHint();
     writeCompareSet(entries);
     updateCompareBar();
-    track('compare.remove', { generation_id: id, count: entries.length });
   }
   function clearCompare() {
     var count = readCompareSet().length;
+    clearCompareLimitHint();
     writeCompareSet([]);
     updateCompareBar();
     track('compare.clear', { count: count });
   }
+  function selectingCardMedia(target) {
+    if (!compareSelecting() || !target.closest) return null;
+    var media = target.closest('.card-media');
+    return media && media.closest('[data-gallery-grid]') ? media : null;
+  }
   function initCompareBar() {
+    // 選択モード中のカードは遷移せず set をトグルする。capture で先に拾い、既定の遷移だけを止める。
+    document.addEventListener(
+      'click',
+      function (ev) {
+        var media = selectingCardMedia(ev.target);
+        if (!media) return;
+        ev.preventDefault();
+        toggleCompareCard(media);
+      },
+      true,
+    );
+    // Enter は <a> の click になるので、ボタンとして足すのは Space だけ。
+    document.addEventListener(
+      'keydown',
+      function (ev) {
+        if (ev.key === 'Escape' && compareSelecting()) {
+          setCompareSelecting(false);
+          return;
+        }
+        if (ev.key !== ' ') return;
+        var media = selectingCardMedia(ev.target);
+        if (!media || !ev.target.closest('.thumb-link')) return;
+        ev.preventDefault();
+        toggleCompareCard(media);
+      },
+      true,
+    );
     document.addEventListener('click', function (ev) {
       if (!ev.target.closest) return;
-      var addBtn = ev.target.closest('.compare-add-btn');
-      if (addBtn) {
-        toggleCompare(addBtn.getAttribute('data-generation-id'), addBtn.getAttribute('data-short-id'));
-        return;
-      }
-      var chip = ev.target.closest('.compare-chip');
-      if (chip) {
-        removeFromCompare(chip.getAttribute('data-generation-id'));
+      if (ev.target.closest('[data-compare-select-toggle]')) {
+        setCompareSelecting(!compareSelecting());
         return;
       }
       if (ev.target.closest('#compare-clear')) {
         clearCompare();
         return;
       }
-      if (ev.target.closest('#compare-link')) track('compare.open', { count: readCompareSet().length });
+      var go = ev.target.closest('#compare-link');
+      if (go && go.hasAttribute('href')) track('compare.open', { count: readCompareSet().length });
     });
-    // 別ページで set を変えてから Back で戻ったとき (bfcache 復元) にバーを描き直す
+    // 別ページで set を変えてから Back で戻ったとき (bfcache 復元) にバーと印を描き直す
     window.addEventListener('pageshow', function (ev) {
       if (ev.persisted) updateCompareBar();
     });
@@ -4252,7 +4521,7 @@ export const appJs = `
     });
   }
 
-  // ---- Gallery timeline: 15-minute JST slot headers + the right-edge rail (docs/ui.md「Gallery」) ----
+  // ---- Gallery timeline: 15-minute JST slot headers + the right-edge rail (docs/ui-gallery.md「Gallery」) ----
   var GALLERY_WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
   var galleryTimeline = { ready: false, slots: [], counts: {}, index: {}, days: {}, dayOrder: [], starts: [], total: 0, fraction: 0, dragging: false, dragFraction: 0, refreshTimer: null, frame: 0 };
 
@@ -4382,6 +4651,8 @@ export const appJs = `
       tl.days[date].slots += 1;
     });
     tl.ready = slots.length > 0 && tl.total > 0;
+    const count = qs('[data-gallery-count]');
+    if (count) count.textContent = tl.total.toLocaleString() + ' 枚';
   }
 
   function galleryRailSlotAt(f) {
@@ -4431,10 +4702,16 @@ export const appJs = `
     return Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height));
   }
 
-  function galleryStickyOffset(grid) {
+  // nav と、sticky なら toolbar の下端。スマホの toolbar は流れるので、スクロールで nav の下へ消えたら nav の下端になる。
+  function galleryStickyBottom() {
     const toolbar = qs('.gallery-toolbar');
     const nav = qs('.nav');
-    const top = toolbar ? toolbar.getBoundingClientRect().bottom : nav ? nav.getBoundingClientRect().bottom : 0;
+    const navBottom = nav ? nav.getBoundingClientRect().bottom : 0;
+    return toolbar ? Math.max(navBottom, toolbar.getBoundingClientRect().bottom) : navBottom;
+  }
+
+  function galleryStickyOffset(grid) {
+    const top = galleryStickyBottom();
     const dateHeader = qs('.gallery-date-header', grid);
     return top + (dateHeader ? dateHeader.offsetHeight : 0);
   }
@@ -4588,7 +4865,7 @@ export const appJs = `
     syncGalleryThumb();
   }
 
-  // ---- Gallery skeleton layout: every slot's frames exist up front (docs/ui.md「Gallery timeline」) ----
+  // ---- Gallery skeleton layout: every slot's frames exist up front (docs/ui-gallery.md「Gallery timeline」) ----
   // The inline timeline (#gallery-timeline-data) names every slot and its count, so the whole list is
   // laid out with fixed-size frames at once; real cards replace them one-for-one as they near the viewport.
   var galleryFill = { inFlight: 0, busy: {}, retryAt: {}, headers: null, frame: 0, timer: 0 };
@@ -4912,7 +5189,8 @@ export const appJs = `
     const toolbar = qs('.gallery-toolbar');
     const nav = qs('.nav');
     if (!grid || !toolbar || !nav) return;
-    grid.style.setProperty('--gallery-sticky-top', nav.offsetHeight + toolbar.offsetHeight + 'px');
+    const sticky = getComputedStyle(toolbar).position === 'sticky';
+    grid.style.setProperty('--gallery-sticky-top', nav.offsetHeight + (sticky ? toolbar.offsetHeight : 0) + 'px');
   }
 
   function initGalleryTimeline() {
@@ -4932,14 +5210,15 @@ export const appJs = `
     else fetchGalleryTimeline();
   }
 
-  // ---- ワークベンチ (/work/:shortId, docs/ui.md「Workbench」) ----
+  // ---- ワークベンチ (/work/:shortId, docs/ui-workbench.md「Workbench」) ----
   var WB_PHASES = [
     { no: 1, label: '描き直し' },
-    { no: 2, label: 'フチ' },
-    { no: 3, label: '彩度' },
+    { no: 2, label: '彩度' },
+    { no: 3, label: 'フチ' },
     { no: 4, label: '背景' },
-    { no: 5, label: '光' },
-    { no: 6, label: 'ボケ' },
+    { no: 5, label: '軌跡' },
+    { no: 6, label: '光' },
+    { no: 7, label: 'ボケ' },
   ];
   var WB_LAST = WB_PHASES.length;
 
@@ -4960,6 +5239,546 @@ export const appJs = `
     var w = imageWidth * scale;
     var h = imageHeight * scale;
     return [(paneWidth - w) / 2, (paneHeight - h) / 2, w, h];
+  }
+
+  // 5 軌跡 (docs/worker-protocol-payload-finish.md「trail」): the same centripetal Catmull-Rom as the worker, in pixel space, phantom ends 2*p0 - p1.
+  function wbCatmull(p0, p1, p2, p3, t) {
+    function knot(a, b) { return Math.max(1e-3, Math.sqrt(Math.hypot(b[0] - a[0], b[1] - a[1]))); }
+    var t1 = knot(p0, p1);
+    var t2 = t1 + knot(p1, p2);
+    var t3 = t2 + knot(p2, p3);
+    var tt = t1 + (t2 - t1) * t;
+    function lerp(a, b, ta, tb) {
+      return [((tb - tt) * a[0] + (tt - ta) * b[0]) / (tb - ta), ((tb - tt) * a[1] + (tt - ta) * b[1]) / (tb - ta)];
+    }
+    var a1 = lerp(p0, p1, 0, t1);
+    var a2 = lerp(p1, p2, t1, t2);
+    var a3 = lerp(p2, p3, t2, t3);
+    return lerp(lerp(a1, a2, 0, t2), lerp(a2, a3, t1, t3), t1, t2);
+  }
+
+  // Per control segment, its stretches in px and whether each is in front under rule (both / split / start).
+  function wbTrailPieces(points, front, rule, curve, w, h, ox, oy) {
+    ox = ox || 0;
+    oy = oy || 0;
+    var p = points.map(function (q) { return [ox + q[0] * w, oy + q[1] * h]; });
+    var ext = [[2 * p[0][0] - p[1][0], 2 * p[0][1] - p[1][1]]].concat(p, [[2 * p[3][0] - p[2][0], 2 * p[3][1] - p[2][1]]]);
+    var out = [];
+    for (var i = 0; i < 3; i++) {
+      var a = !!front[i];
+      var b = !!front[i + 1];
+      var stretches = rule === 'start' ? [[0, 1, a]] : rule === 'split' ? (a === b ? [[0, 1, a]] : [[0, 0.5, a], [0.5, 1, b]]) : [[0, 1, a && b]];
+      for (var s = 0; s < stretches.length; s++) {
+        var st = stretches[s];
+        var pts = [];
+        for (var j = 0; j <= 16; j++) {
+          var t = st[0] + (st[1] - st[0]) * (j / 16);
+          pts.push(curve ? wbCatmull(ext[i], ext[i + 1], ext[i + 2], ext[i + 3], t) : [p[i][0] + (p[i + 1][0] - p[i][0]) * t, p[i][1] + (p[i + 1][1] - p[i][1]) * t]);
+        }
+        out.push({ front: st[2], pts: pts });
+      }
+    }
+    return out;
+  }
+
+  // The trail plan (docs/worker-protocol-payload-finish.md「trail」): a literal port of the worker's imaging/trail.py plan(), checked against the
+  // shared fixture, so a seed draws the same particles here as on the worker.
+  function wbTrailRng(seed) {
+    var state = seed >>> 0;
+    function random() {
+      state = (state + 0x6d2b79f5) >>> 0;
+      var a = state;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a) >>> 0;
+      t = (((t + (Math.imul(t ^ (t >>> 7), 61 | t) >>> 0)) >>> 0) ^ t) >>> 0;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    function gauss() {
+      var u1 = random();
+      var u2 = random();
+      return Math.sqrt(-2 * Math.log(u1 + 1e-12)) * Math.cos(2 * Math.PI * u2);
+    }
+    return { random: random, gauss: gauss };
+  }
+
+  // Python's round(): halves go to the even neighbour.
+  function wbPyRound(x) {
+    var f = Math.floor(x);
+    var d = x - f;
+    if (d > 0.5) return f + 1;
+    if (d < 0.5) return f;
+    return f % 2 === 0 ? f : f + 1;
+  }
+
+  function wbInterp(x, xp, fp) {
+    var n = xp.length;
+    if (x <= xp[0]) return fp[0];
+    if (x >= xp[n - 1]) return fp[n - 1];
+    var lo = 0;
+    var hi = n - 1;
+    while (hi - lo > 1) {
+      var mid = (lo + hi) >> 1;
+      if (xp[mid] <= x) lo = mid;
+      else hi = mid;
+    }
+    var dx = xp[lo + 1] - xp[lo];
+    return dx === 0 ? fp[lo] : fp[lo] + (x - xp[lo]) * (fp[lo + 1] - fp[lo]) / dx;
+  }
+
+  function wbTrailPath(points, curve) {
+    var p = points;
+    var ext = [[2 * p[0][0] - p[1][0], 2 * p[0][1] - p[1][1]]].concat(p, [[2 * p[3][0] - p[2][0], 2 * p[3][1] - p[2][1]]]);
+    var xy = [];
+    var segment = [];
+    var localT = [];
+    for (var i = 0; i < p.length - 1; i++) {
+      var n = Math.max(4, Math.ceil(Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]) / 8));
+      var count = n + (i === p.length - 2 ? 1 : 0);
+      for (var j = 0; j < count; j++) {
+        var t = j / n;
+        xy.push(curve ? wbCatmull(ext[i], ext[i + 1], ext[i + 2], ext[i + 3], t) : [p[i][0] + (p[i + 1][0] - p[i][0]) * t, p[i][1] + (p[i + 1][1] - p[i][1]) * t]);
+        segment.push(i);
+        localT.push(t);
+      }
+    }
+    var arc = [0];
+    for (var k = 1; k < xy.length; k++) arc.push(arc[k - 1] + Math.hypot(xy[k][0] - xy[k - 1][0], xy[k][1] - xy[k - 1][1]));
+    var tangent = [];
+    var normal = [];
+    var last = xy.length - 1;
+    for (var m = 0; m <= last; m++) {
+      var ahead = xy[Math.min(last, m + 1)];
+      var behind = xy[Math.max(0, m - 1)];
+      var dx = ahead[0] - behind[0];
+      var dy = ahead[1] - behind[1];
+      var len = Math.max(Math.hypot(dx, dy), 1e-9);
+      tangent.push([dx / len, dy / len]);
+      normal.push([dy / len, -(dx / len)]);
+    }
+    var cols = function (rows, c) { return rows.map(function (r) { return r[c]; }); };
+    return {
+      xy: xy, segment: segment, localT: localT, arc: arc, tangent: tangent, normal: normal, length: arc[last],
+      xs: cols(xy, 0), ys: cols(xy, 1), nxs: cols(normal, 0), nys: cols(normal, 1),
+    };
+  }
+
+  // Per control segment, its [t0, t1, front] stretches under rule.
+  function wbTrailStretches(front, rule) {
+    var out = [];
+    for (var i = 0; i < front.length - 1; i++) {
+      var a = front[i];
+      var b = front[i + 1];
+      if (rule === 'both') out.push([[0, 1, a && b]]);
+      else if (rule === 'start') out.push([[0, 1, a]]);
+      else out.push(a === b ? [[0, 1, a]] : [[0, 0.5, a], [0.5, 1, b]]);
+    }
+    return out;
+  }
+
+  function wbTrailFrontPolygons(path, front, rule, reach) {
+    var polys = [];
+    var last = path.xy.length - 1;
+    wbTrailStretches(front, rule).forEach(function (stretches, i) {
+      stretches.forEach(function (st) {
+        if (!st[2]) return;
+        var ks = [];
+        for (var k = 0; k <= last; k++) {
+          if (path.segment[k] === i && path.localT[k] >= st[0] - 1e-6 && path.localT[k] <= st[1] + 1e-6) ks.push(k);
+        }
+        if (ks.length === 0) return;
+        var end = ks[ks.length - 1];
+        if (end < last && path.localT[end] < st[1]) ks.push(end + 1);
+        var left = ks.map(function (k) { return [path.xy[k][0] + path.normal[k][0] * reach, path.xy[k][1] + path.normal[k][1] * reach]; });
+        var right = ks.map(function (k) { return [path.xy[k][0] - path.normal[k][0] * reach, path.xy[k][1] - path.normal[k][1] * reach]; });
+        if (ks[0] === 0) {
+          var bx = path.tangent[0][0] * reach * 2;
+          var by = path.tangent[0][1] * reach * 2;
+          left.unshift([left[0][0] - bx, left[0][1] - by]);
+          right.unshift([right[0][0] - bx, right[0][1] - by]);
+        }
+        if (ks[ks.length - 1] === last) {
+          var fx = path.tangent[last][0] * reach * 2;
+          var fy = path.tangent[last][1] * reach * 2;
+          left.push([left[left.length - 1][0] + fx, left[left.length - 1][1] + fy]);
+          right.push([right[right.length - 1][0] + fx, right[right.length - 1][1] + fy]);
+        }
+        polys.push(left.concat(right.reverse()));
+      });
+    });
+    return polys;
+  }
+
+  // Toward white for f > 0, toward black for f < 0.
+  function wbMix(rgb, f) {
+    var target = f > 0 ? 255 : 0;
+    return rgb.map(function (v) { return v + (target - v) * Math.abs(f); });
+  }
+
+  function wbStar(cx, cy, outer, inner, points, rot) {
+    var out = [];
+    for (var k = 0; k < points * 2; k++) {
+      var r = k % 2 ? inner : outer;
+      out.push([cx + Math.cos(rot + k * Math.PI / points) * r, cy + Math.sin(rot + k * Math.PI / points) * r]);
+    }
+    return out;
+  }
+
+  function wbAlong(path) {
+    return function (s, off) {
+      var x = wbInterp(s, path.arc, path.xs);
+      var y = wbInterp(s, path.arc, path.ys);
+      var nx = wbInterp(s, path.arc, path.nxs);
+      var ny = wbInterp(s, path.arc, path.nys);
+      var nl = Math.max(Math.hypot(nx, ny), 1e-9);
+      return [x + nx / nl * off, y + ny / nl * off];
+    };
+  }
+
+  function wbPick(rng, count, length, qOf, density) {
+    var out = [];
+    for (var i = 0; i < count * 3; i++) {
+      var s = rng.random() * length;
+      var q = qOf(s);
+      if (rng.random() < density(q)) {
+        out.push([s, q]);
+        if (out.length === count) break;
+      }
+    }
+    return out;
+  }
+
+  function wbTrailBody(path, w, base, rng, headAtEnd, k) {
+    var length = path.length;
+    var at = wbAlong(path);
+    var prims = [];
+    function qOf(s) { return headAtEnd ? (length - s) / length : s / length; }
+    function sd(q) { return w * (0.18 + 1.1 * q); }
+
+    var light = wbMix(base, 0.45);
+    var steps = Math.ceil(length / (w * 0.2));
+    for (var n = 0; n < steps; n++) {
+      var s = n * w * 0.2;
+      var q = qOf(s);
+      if (q < 0.03) continue;
+      var p = at(s, rng.gauss() * sd(q) * 0.35);
+      var a = 0.2 * Math.pow(1 - q, 0.5) * Math.min(1, q / 0.12);
+      prims.push(['radial', p[0], p[1], sd(q) * 1.3, [[0, light, a], [1, light, 0]]]);
+    }
+
+    for (var i = 0; i < 2; i++) {
+      var phase = rng.random() * 2 * Math.PI;
+      var period = w * (1.9 + i * 0.8);
+      var run = [];
+      var colour = wbMix(base, 0.15 + i * 0.1);
+      var samples = Math.floor(length / 4) + 1;
+      for (var m = 0; m < samples; m++) {
+        var rs = m * 4;
+        var rq = qOf(rs);
+        if (rq >= 0.01 && rq <= 0.9) {
+          run.push(at(rs, sd(rq) * (0.55 + 0.35 * i) * Math.sin(rs / period + phase) * (0.4 + rq)));
+        } else if (run.length) {
+          prims.push(['polyline', run, (1 + i * 0.4) * k, colour, 0.8]);
+          run = [];
+        }
+      }
+      if (run.length) prims.push(['polyline', run, (1 + i * 0.4) * k, colour, 0.8]);
+    }
+
+    wbPick(rng, wbPyRound(length * 8 / k), length, qOf, function (q) {
+      return q < 0.02 ? 0 : Math.min(1, q / 0.15) * Math.pow(1 - q, 0.9);
+    }).forEach(function (sq) {
+      var p = at(sq[0], rng.gauss() * sd(sq[1]) * 0.45);
+      var radius = (0.6 + Math.pow(rng.random(), 2) * 2) * k;
+      var tone = rng.random() * 0.7 - 0.25;
+      prims.push(['disc', p[0], p[1], radius, wbMix(base, tone), 0.55 + 0.45 * rng.random()]);
+    });
+
+    wbPick(rng, wbPyRound(length / 8 / k), length, qOf, function (q) {
+      return q < 0.02 ? 0 : Math.pow(1 - q, 0.5);
+    }).forEach(function (sq) {
+      var p = at(sq[0], rng.gauss() * sd(sq[1]) * 1.5);
+      var r = (1.5 + Math.pow(rng.random(), 2) * 7) * k;
+      if (rng.random() < 0.4) {
+        var soft = wbMix(base, 0.5);
+        prims.push(['radial', p[0], p[1], r * 2.2, [[0, soft, 0.35], [1, soft, 0]]]);
+      } else {
+        prims.push(['radial', p[0], p[1], r, [[0, wbMix(base, 0.45), 0.95], [1, wbMix(base, -0.05), 0.8]]]);
+      }
+    });
+
+    wbPick(rng, wbPyRound(length / 55 / k), length, qOf, function (q) {
+      return q < 0.03 ? 0 : 0.3 + 0.7 * (1 - q);
+    }).forEach(function (sq) {
+      var p = at(sq[0], rng.gauss() * sd(sq[1]) * 1.9);
+      var r;
+      if (rng.random() < 0.8) {
+        r = (3 + rng.random() * 7) * k;
+        r *= rng.random() < 0.15 ? 2 : 1;
+        var glow = wbMix(base, 0.6);
+        prims.push(['radial', p[0], p[1], r * 0.9, [[0, glow, 0.45], [1, glow, 0]]]);
+        prims.push(['poly', wbStar(p[0], p[1], r, r * 0.14, 4, -Math.PI / 2), wbMix(base, 0.35), 0.95]);
+      } else {
+        r = (5 + rng.random() * 6) * k;
+        prims.push(['poly', wbStar(p[0], p[1], r, r * 0.45, 5, -Math.PI / 2 + rng.random()), wbMix(base, 0.1), 0.9]);
+      }
+    });
+    return prims;
+  }
+
+  // Light burst: halo, a streak trailing behind, cross rays and a white core.
+  function wbTrailFlare(x, y, direction, w, base, lightGround) {
+    var r = w;
+    var white = [255, 255, 255];
+    var core = lightGround ? wbMix(base, 0.25) : white;
+    var edge = wbMix(base, lightGround ? -0.1 : 0.2);
+    var fade = wbMix(base, 0.3);
+    var halo = lightGround
+      ? [[0, base.slice(), 0.95], [0.25, wbMix(base, -0.05), 0.5], [1, base.slice(), 0]]
+      : [[0, wbMix(base, 0.35), 0.75], [0.3, wbMix(base, 0.1), 0.35], [1, base.slice(), 0]];
+    var prims = [['radial', x, y, r * 2.8, halo], ['streak', x, y, Math.atan2(direction[1], direction[0]), r, wbMix(base, 0.55), 0.6]];
+    [[-Math.PI / 2, 3.4], [Math.PI / 2, 3.0], [0, 2.6], [Math.PI, 2.6]].forEach(function (al) {
+      prims.push(['ray', x, y, al[0], r * al[1], r * 0.09 * 2.6, edge, 0.8, fade]);
+      prims.push(['ray', x, y, al[0], r * al[1], r * 0.09, core, 1.0, fade]);
+    });
+    [1, 3, 5, 7].forEach(function (j) {
+      var a = j * Math.PI / 4 + 0.08;
+      prims.push(['ray', x, y, a, r * 1.3, r * 0.05 * 2.6, edge, 0.8, fade]);
+      prims.push(['ray', x, y, a, r * 1.3, r * 0.05, core, 1.0, fade]);
+    });
+    prims.push(['radial', x, y, r * 0.55, [[0, white, 1.0], [0.25, white, 1.0], [0.5, core, 1.0], [1, wbMix(base, 0.2), 0]]]);
+    return prims;
+  }
+
+  function wbTrailSparkleHead(x, y, w, base, rng) {
+    var r = w * 1.3;
+    var glow = wbMix(base, 0.3);
+    var prims = [
+      ['radial', x, y, r * 1.6, [[0, glow, 0.55], [1, glow, 0]]],
+      ['poly', wbStar(x, y, r * 0.5, r * 0.12, 4, -Math.PI / 4), wbMix(base, 0.2), 0.85],
+      ['poly', wbStar(x, y, r, r * 0.11, 4, -Math.PI / 2), wbMix(base, 0.05), 1.0],
+      ['poly', wbStar(x, y, r * 0.55, r * 0.1, 4, -Math.PI / 2), wbMix(base, 0.6), 1.0],
+    ];
+    for (var i = 0; i < 6; i++) {
+      var a = rng.random() * 2 * Math.PI;
+      var d = r * (0.7 + rng.random() * 0.9);
+      var rr = r * (0.1 + rng.random() * 0.16);
+      prims.push(['poly', wbStar(x + Math.cos(a) * d, y + Math.sin(a) * d, rr, rr * 0.18, 4, -Math.PI / 2), wbMix(base, 0.35), 0.95]);
+    }
+    return prims;
+  }
+
+  // What to draw, in drawing order: { body, head, front (polygons), head_in_front }, in the picture's pixels.
+  function wbTrailPlan(trail, height, width, lightGround) {
+    var longest = Math.max(height, width);
+    var k = longest / 1440;
+    var w = trail.width / 100 * longest;
+    var path = wbTrailPath(trail.points.map(function (q) { return [q[0] * width, q[1] * height]; }), trail.path === 'curve');
+    var base = [1, 3, 5].map(function (i) { return parseInt(trail.color.slice(i, i + 2), 16); });
+    var rng = wbTrailRng(trail.seed);
+    var body = wbTrailBody(path, w, base, rng, trail.head_at_end, k);
+    var end = trail.head_at_end ? path.xy.length - 1 : 0;
+    var hx = path.xy[end][0];
+    var hy = path.xy[end][1];
+    var direction = trail.head_at_end ? path.tangent[end] : [-path.tangent[0][0], -path.tangent[0][1]];
+    var head = trail.head === 'sparkle' ? wbTrailSparkleHead(hx, hy, w, base, rng) : wbTrailFlare(hx, hy, direction, w, base, lightGround);
+    var stretches = wbTrailStretches(trail.front, trail.rule);
+    var stretch = stretches[trail.head_at_end ? stretches.length - 1 : 0];
+    return {
+      body: body,
+      head: head,
+      front: wbTrailFrontPolygons(path, trail.front, trail.rule, w * 3.2),
+      head_in_front: !!stretch[trail.head_at_end ? stretch.length - 1 : 0][2],
+    };
+  }
+
+  function wbRgba(c, a) {
+    function ch(v) { return Math.max(0, Math.min(255, Math.round(v))); }
+    return 'rgba(' + ch(c[0]) + ', ' + ch(c[1]) + ', ' + ch(c[2]) + ', ' + Math.max(0, Math.min(1, a)) + ')';
+  }
+
+  function wbTracePath(ctx, pts) {
+    ctx.beginPath();
+    pts.forEach(function (q, i) { if (i === 0) ctx.moveTo(q[0], q[1]); else ctx.lineTo(q[0], q[1]); });
+  }
+
+  // Draws plan primitives in order. A radial is filled as its disc: past its radius the worker draws nothing, even where a stop ends above 0.
+  function wbTrailDraw(ctx, prims) {
+    prims.forEach(function (p) {
+      var kind = p[0];
+      var g;
+      if (kind === 'radial') {
+        if (!(p[3] > 0)) return;
+        g = ctx.createRadialGradient(p[1], p[2], 0, p[1], p[2], p[3]);
+        p[4].forEach(function (st) { g.addColorStop(Math.max(0, Math.min(1, st[0])), wbRgba(st[1], st[2])); });
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(p[1], p[2], p[3], 0, 2 * Math.PI);
+        ctx.fill();
+      } else if (kind === 'disc') {
+        ctx.fillStyle = wbRgba(p[4], p[5]);
+        ctx.beginPath();
+        ctx.arc(p[1], p[2], Math.max(0, p[3]), 0, 2 * Math.PI);
+        ctx.fill();
+      } else if (kind === 'poly') {
+        ctx.fillStyle = wbRgba(p[2], p[3]);
+        wbTracePath(ctx, p[1]);
+        ctx.closePath();
+        ctx.fill();
+      } else if (kind === 'polyline') {
+        if (p[1].length < 2) return;
+        ctx.strokeStyle = wbRgba(p[3], p[4]);
+        ctx.lineWidth = p[2];
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        wbTracePath(ctx, p[1]);
+        ctx.stroke();
+      } else if (kind === 'ray') {
+        var x = p[1], y = p[2], len = p[4], half = p[5] / 2;
+        var dx = Math.cos(p[3]), dy = Math.sin(p[3]);
+        g = ctx.createLinearGradient(x, y, x + dx * len, y + dy * len);
+        g.addColorStop(0, wbRgba(p[6], p[7]));
+        g.addColorStop(1, wbRgba(p[8], 0));
+        ctx.fillStyle = g;
+        wbTracePath(ctx, [[x - dy * half, y + dx * half], [x + dx * len, y + dy * len], [x + dy * half, y - dx * half]]);
+        ctx.closePath();
+        ctx.fill();
+      } else if (kind === 'streak') {
+        var r = p[4];
+        if (!(r > 0)) return;
+        var cx = (-0.35 * r) / 3.2;
+        ctx.save();
+        ctx.translate(p[1], p[2]);
+        ctx.rotate(p[3]);
+        ctx.scale(3.2, 0.7);
+        g = ctx.createRadialGradient(cx, 0, 0, cx, 0, r);
+        g.addColorStop(0, wbRgba(p[5], p[6]));
+        g.addColorStop(1, wbRgba(p[5], 0));
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(cx, 0, r, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.restore();
+      }
+    });
+  }
+
+  // The worker's compositing (imaging/trail.py trail_pngs) at scale s of the picture: backdrop, back layer, outline, figure, front layer.
+  // layers: { backdrop, outline, figure } images at the picture's size; backBox: [x0, y0, x1, y1] shares or null.
+  function wbTrailComposite(canvas, layers, drawn, backBox, s) {
+    var W = layers.backdrop.naturalWidth;
+    var H = layers.backdrop.naturalHeight;
+    var cw = Math.max(1, Math.round(W * s));
+    var ch = Math.max(1, Math.round(H * s));
+    if (canvas.width !== cw) canvas.width = cw;
+    if (canvas.height !== ch) canvas.height = ch;
+    // Scratch layers are kept on the canvas and reused while its size holds.
+    var pool = canvas.wbTrailLayers && canvas.wbTrailLayers.w === cw && canvas.wbTrailLayers.h === ch ? canvas.wbTrailLayers : { w: cw, h: ch, list: [] };
+    canvas.wbTrailLayers = pool;
+    var used = 0;
+    function layer() {
+      var l = pool.list[used];
+      if (!l) {
+        var c = document.createElement('canvas');
+        c.width = cw;
+        c.height = ch;
+        l = pool.list[used] = { c: c, x: c.getContext('2d') };
+      }
+      used += 1;
+      l.x.setTransform(1, 0, 0, 1, 0, 0);
+      l.x.globalCompositeOperation = 'source-over';
+      l.x.clearRect(0, 0, cw, ch);
+      l.x.setTransform(s, 0, 0, s, 0, 0);
+      return l;
+    }
+    function stamp(dst, src, op) {
+      dst.x.setTransform(1, 0, 0, 1, 0, 0);
+      dst.x.globalCompositeOperation = op || 'source-over';
+      dst.x.drawImage(src.c, 0, 0);
+      dst.x.globalCompositeOperation = 'source-over';
+    }
+    var body = layer();
+    wbTrailDraw(body.x, drawn.body);
+    var mask = layer();
+    mask.x.fillStyle = '#000';
+    drawn.front.forEach(function (poly) {
+      wbTracePath(mask.x, poly);
+      mask.x.closePath();
+      mask.x.fill();
+    });
+    var front = layer();
+    stamp(front, body);
+    stamp(front, mask, 'destination-in');
+    var back = layer();
+    stamp(back, body);
+    stamp(back, mask, 'destination-out');
+    var head = layer();
+    wbTrailDraw(head.x, drawn.head);
+    stamp(drawn.head_in_front ? front : back, head);
+    if (backBox) {
+      var x0 = Math.max(0, wbPyRound(backBox[0] * W)) * s;
+      var y0 = Math.max(0, wbPyRound(backBox[1] * H)) * s;
+      var x1 = wbPyRound(backBox[2] * W) * s;
+      var y1 = wbPyRound(backBox[3] * H) * s;
+      back.x.globalCompositeOperation = 'destination-in';
+      back.x.fillRect(x0, y0, Math.max(0, x1 - x0), Math.max(0, y1 - y0));
+      back.x.globalCompositeOperation = 'source-over';
+    }
+    var out = canvas.getContext('2d');
+    out.setTransform(1, 0, 0, 1, 0, 0);
+    out.clearRect(0, 0, cw, ch);
+    out.drawImage(layers.backdrop, 0, 0, cw, ch);
+    out.drawImage(back.c, 0, 0);
+    out.drawImage(layers.outline, 0, 0, cw, ch);
+    out.drawImage(layers.figure, 0, 0, cw, ch);
+    out.drawImage(front.c, 0, 0);
+  }
+
+  // The worker's light_ground: mean luminance of the backdrop above 150.
+  function wbLightGround(img) {
+    var c = document.createElement('canvas');
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    var x = c.getContext('2d');
+    x.drawImage(img, 0, 0);
+    var d = x.getImageData(0, 0, c.width, c.height).data;
+    var sum = 0;
+    for (var i = 0; i < d.length; i += 4) sum += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
+    return sum / (d.length / 4) > 150;
+  }
+
+  // The stage frame's box as shares of the staged picture (chagama application/stage.py _back_box), or null without a frame.
+  function wbTrailBackBox(parameters) {
+    var frame = parameters && parameters.frame;
+    if (!frame || !frame.box) return null;
+    var c = frame.canvas || [0, 0, 1, 1];
+    var b = frame.box;
+    return [(b[0] - c[0]) / (c[2] - c[0]), (b[1] - c[1]) / (c[3] - c[1]), (b[2] - c[0]) / (c[2] - c[0]), (b[3] - c[1]) / (c[3] - c[1])];
+  }
+
+  var WB_TRAIL_FRONT = '#ffb347';
+  var WB_TRAIL_BACK = '#6fa8fd';
+
+  // A 40x60 thumbnail: the frame (the picture) inset so points outside it still show, and the path coloured by front / back.
+  function wbTrailThumb(canvas, points, front, rule, curve) {
+    var ctx = canvas.getContext && canvas.getContext('2d');
+    if (!ctx) return;
+    var W = canvas.width;
+    var H = canvas.height;
+    var fw = W / 1.6;
+    var fh = H / 1.6;
+    var ox = (W - fw) / 2;
+    var oy = (H - fh) / 2;
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(ox + 0.5, oy + 0.5, fw - 1, fh - 1);
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    wbTrailPieces(points, front, rule, curve, fw, fh, ox, oy).forEach(function (piece) {
+      ctx.strokeStyle = piece.front ? WB_TRAIL_FRONT : WB_TRAIL_BACK;
+      ctx.beginPath();
+      piece.pts.forEach(function (q, k) { if (k === 0) ctx.moveTo(q[0], q[1]); else ctx.lineTo(q[0], q[1]); });
+      ctx.stroke();
+    });
   }
 
   var WB_LOUPE_ZOOMS = [2, 3, 5, 8];
@@ -5051,6 +5870,7 @@ export const appJs = `
       overlay.style.height = box[3] + 'px';
       overlay.hidden = false;
       scheduleLoupes();
+      if (wb.onLayout) wb.onLayout();
     }
 
     // Fills a pane with the image of a Generation (or a placeholder for a pending one). role: 'input' | 'cmp'.
@@ -5084,6 +5904,16 @@ export const appJs = `
           guideClip.appendChild(wbEl('div', 'dof-guide-circle wb-guide'));
           overlay.appendChild(guideClip);
           overlay.appendChild(wbEl('div', 'dof-focus-marker wb-focus'));
+          var trailGuide = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          trailGuide.setAttribute('class', 'wb-trail-guide');
+          trailGuide.style.display = 'none';
+          overlay.appendChild(trailGuide);
+          for (var ti = 0; ti < 4; ti++) {
+            var trailPt = wbEl('div', 'wb-trail-pt', String(ti + 1));
+            trailPt.setAttribute('data-wb-trail-pt', String(ti));
+            trailPt.hidden = true;
+            overlay.appendChild(trailPt);
+          }
           pane.appendChild(overlay);
           if (resizeObserver) resizeObserver.observe(pane);
         } else if (pendingItem) {
@@ -5133,9 +5963,33 @@ export const appJs = `
         loupe.hidden = !(show && !overlay.hidden && img && width > 0 && height > 0);
         if (loupe.hidden) return;
         var l = wbLoupeLayout(wb.cursor, { width: width, height: height }, wb.loupe.zoom, 280);
-        var src = (img.currentSrc || img.src).replace(/"/g, '%22');
-        var layers = 'url("' + src + '") ' + l.bgX + 'px ' + l.bgY + 'px / ' + l.bgW + 'px ' + l.bgH + 'px no-repeat, ';
-        loupe.style.background = layers + (pane.classList.contains('wb-checker') ? 'var(--checker)' : 'var(--bg-elevated)');
+        // A live preview canvas drawn over the image (5 軌跡) is what the loupe magnifies while it is shown.
+        var preview = qs('.wb-trail-preview', overlay);
+        var loupeCanvas = qs('.wb-loupe-canvas', loupe);
+        if (preview && !preview.hidden && preview.width > 0) {
+          if (!loupeCanvas) {
+            loupeCanvas = document.createElement('canvas');
+            loupeCanvas.className = 'wb-loupe-canvas';
+            loupe.insertBefore(loupeCanvas, loupe.firstChild);
+          }
+          var dpr = window.devicePixelRatio || 1;
+          var side = Math.max(1, Math.round(l.size * dpr));
+          if (loupeCanvas.width !== side) loupeCanvas.width = side;
+          if (loupeCanvas.height !== side) loupeCanvas.height = side;
+          var lctx = loupeCanvas.getContext('2d');
+          lctx.setTransform(1, 0, 0, 1, 0, 0);
+          lctx.clearRect(0, 0, side, side);
+          lctx.imageSmoothingEnabled = wb.loupe.zoom < 5;
+          lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          lctx.drawImage(preview, l.bgX, l.bgY, l.bgW, l.bgH);
+          loupeCanvas.hidden = false;
+          loupe.style.background = 'var(--bg-elevated)';
+        } else {
+          if (loupeCanvas) loupeCanvas.hidden = true;
+          var src = (img.currentSrc || img.src).replace(/"/g, '%22');
+          var layers = 'url("' + src + '") ' + l.bgX + 'px ' + l.bgY + 'px / ' + l.bgW + 'px ' + l.bgH + 'px no-repeat, ';
+          loupe.style.background = layers + (pane.classList.contains('wb-checker') ? 'var(--checker)' : 'var(--bg-elevated)');
+        }
         loupe.classList.toggle('wb-loupe-pixel', wb.loupe.zoom >= 5);
         loupe.style.left = l.left + 'px';
         loupe.style.top = l.top + 'px';
@@ -5235,7 +6089,7 @@ export const appJs = `
     var wb = {
       nodes: (initial.tree && initial.tree.nodes) || [],
       pending: (initial.tree && initial.tree.pending) || [],
-      picks: initial.picks || {},
+      picks: {},
       active: 1,
       compareId: null,
       mode: 'pair',
@@ -5249,11 +6103,22 @@ export const appJs = `
       stageMode: 'pattern',
       photo: null,
       place: null,
-      shadow: true,
       framed: true,
       lightingDir: '',
       lightingScene: '',
       card: null,
+      trail: null,
+      trailSeed: Math.floor(Math.random() * 2147483648),
+    };
+    var trailCatalog = initial.trail || null;
+    // A pane laid out after its image loads shows its overlay only then: draw the markers and the preview on it without waiting for the pointer.
+    var overlaysFrame = 0;
+    wb.onLayout = function () {
+      if (overlaysFrame) return;
+      overlaysFrame = requestAnimationFrame(function () {
+        overlaysFrame = 0;
+        updateOverlays();
+      });
     };
     var viewer = wbViewer(root, wb);
     var fillPane = viewer.fillPane;
@@ -5275,6 +6140,13 @@ export const appJs = `
     function pick(k) {
       return wb.picks[String(k)] || null;
     }
+
+    // A pick saved under another phase than its Generation's (one adopted before 彩度 came before フチ) is not a pick.
+    Object.keys(initial.picks || {}).forEach(function (k) {
+      var p = initial.picks[k];
+      var n = p && !p.skip ? nodeById(p.generation_id) : null;
+      if (p && (p.skip || !n || n.phase === Number(k))) wb.picks[k] = p;
+    });
 
     // The input of phase k is the pick of phase k-1; a skipped phase passes its own input on.
     function inputOf(k) {
@@ -5320,13 +6192,13 @@ export const appJs = `
       return list;
     }
 
-    // The stage options a picture was set with: its own when it is a stage output, its source's for a lighting output.
+    // The stage options a picture was set with: its own when it is a stage output, its source's for a trail or lighting output.
     function stageOf(node) {
       var guard = 0;
       while (node && guard < 10) {
         guard += 1;
         if (node.kind === 'stage') return node.options || {};
-        if (node.kind !== 'lighting') return null;
+        if (node.kind !== 'lighting' && node.kind !== 'trail') return null;
         node = nodeById(node.refines_generation_id);
       }
       return null;
@@ -5334,8 +6206,8 @@ export const appJs = `
 
     var WB_SCENE_LABELS = { sunset: '夕日', moon: '月明かり' };
 
-    // 4 背景の既定の枠。座標は納品キャンバスに対する分数。
-    var WB_FRAME_BOX = [0.05, 0.05, 0.95, 0.95];
+    // 4 背景の既定の枠。MCP の frame: "default" と同じ定義 (lib/request-rules.ts の DEFAULT_STAGE_FRAME)。
+    var WB_DEFAULT_FRAME = ${JSON.stringify(DEFAULT_STAGE_FRAME)};
 
     // The light scene a picture was drawn or delivered in: the nearest light redraw (or a deliver's own light) up its lineage.
     function sceneOf(node) {
@@ -5348,31 +6220,6 @@ export const appJs = `
         node = node.refines_generation_id ? nodeById(node.refines_generation_id) : null;
       }
       return null;
-    }
-
-    // The stroke_light of the deliver a picture was cut out by, or undefined when that deliver left it to the worker.
-    function strokeLightOf(node) {
-      var guard = 0;
-      while (node && guard < 50) {
-        guard += 1;
-        if (node.kind === 'deliver') {
-          var o = node.options || {};
-          if (o.outlines && o.outlines.length === 0) return 'even';
-          return o.stroke_light;
-        }
-        node = node.refines_generation_id ? nodeById(node.refines_generation_id) : null;
-      }
-      return undefined;
-    }
-
-    // The shadow falls from the same light as the outermost outline's shading, else from the scene's light.
-    // undefined leaves the direction to the worker, which resolves it the same way.
-    function shadowDirection(node, sceneOn) {
-      var stroke = strokeLightOf(node);
-      if (stroke === undefined) return undefined;
-      if (stroke && stroke !== 'even') return stroke;
-      var scene = sceneOn ? sceneOf(node) : null;
-      return scene ? scene.from : null;
     }
 
     function photoStaged(node) {
@@ -5413,7 +6260,10 @@ export const appJs = `
       if (kind === 'repair') return o.parts ? o.parts.join('+') : '手と足';
       if (kind === 'masked_redraw') return (o.regions ? o.regions.length : 0) + ' か所 · ' + (o.prompt_patch || '');
       if (kind === 'deliver') {
-        var bands = o.outlines ? 'フチ ' + o.outlines.length + ' 本' : 'フチ 既定';
+        var bands = o.outlines && o.outlines.length === 0 ? 'フチなし'
+          : o.outline_style === 'extruded' ? 'フチ 立体'
+          : o.outline_style === 'flat' ? 'フチ 平ら'
+          : o.outlines ? 'フチ ' + o.outlines.length + ' 本' : 'フチ 既定';
         return (o.backdrop === null ? '透過' : '背景あり') + ' · ' + bands;
       }
       if (kind === 'dof') {
@@ -5423,6 +6273,9 @@ export const appJs = `
         if (o.photo) return '写真 ' + o.photo + (o.height !== undefined ? ' · 高さ ' + o.height : '');
         return (o.backdrop || '既定の柄') + (o.shadow_from ? ' · 影 ' + o.shadow_from : '') + (o.light === null ? ' · シーンなし' : '');
       }
+      if (kind === 'trail') {
+        return trailLabel(o.template) + ' · ' + (o.path === 'line' ? '折れ線' : '曲線');
+      }
       if (kind === 'lighting') {
         var sceneLabel = o.scene === 'sunset' ? ' · 夕日' : o.scene === 'moon' ? ' · 月明かり' : '';
         return '光 ' + (o.strength !== undefined ? o.strength : '') + sceneLabel + (o.direction ? ' · from ' + o.direction : '');
@@ -5431,6 +6284,180 @@ export const appJs = `
       if (kind === 'photo') return '写真 ' + (o.photo || '') + (o.focus === 'subject' || !o.focus ? ' · キャラにピント' : ' · [' + o.focus[0] + ', ' + o.focus[1] + '] にピント') + (o.focal_length ? ' · ' + o.focal_length : '');
       if (kind === 'lens') return (o.strength < 0 ? '逆魚眼' : '魚眼') + (o.strength !== undefined ? ' ' + o.strength : '');
       return '';
+    }
+
+    function trailTemplate(name) {
+      var list = trailCatalog ? trailCatalog.templates : [];
+      for (var i = 0; i < list.length; i++) if (list[i].name === name) return list[i];
+      return null;
+    }
+
+    function trailLabel(name) {
+      var t = trailTemplate(name);
+      return t ? t.label : name || '既定';
+    }
+
+    function loadTrailTemplate(name) {
+      var t = trailTemplate(name);
+      if (!t) return;
+      var prev = wb.trail || { path: 'curve', rule: 'both', head: 'light' };
+      wb.trail = {
+        template: t.name,
+        points: t.points.map(function (q) { return [q[0], q[1]]; }),
+        front: t.front.slice(),
+        path: prev.path,
+        rule: prev.rule,
+        head: prev.head,
+      };
+    }
+
+    function trailEditing() {
+      return wb.active === 5 && !!wb.trail && unavailableText() === '';
+    }
+
+    function drawTrailThumbs() {
+      if (!wb.trail) return;
+      qsa('[data-wb-trail-thumb]', root).forEach(function (canvas) {
+        var t = trailTemplate(canvas.getAttribute('data-wb-trail-thumb'));
+        if (t) wbTrailThumb(canvas, t.points, t.front, wb.trail.rule, wb.trail.path !== 'line');
+      });
+    }
+
+    // The trail options a run sends; the preview draws from the same ones.
+    function trailOptions() {
+      var form = phaseForm(5);
+      var options = {
+        template: wb.trail.template,
+        points: wb.trail.points.map(function (q) { return [wbRound(q[0]), wbRound(q[1])]; }),
+        front: wb.trail.front.slice(),
+        path: wb.trail.path,
+        rule: wb.trail.rule,
+        width: rangeValue('wb_trail_width'),
+        head: wb.trail.head,
+        head_at_end: qs('input[name="wb_trail_head_at_end"]', form).checked,
+        in_frame: qs('input[name="wb_trail_in_frame"]', form).checked,
+        seed: wb.trailSeed,
+      };
+      // Without a recipe colour the worker picks it, unless the user changed the swatch.
+      var colorInput = qs('input[name="wb_trail_color"]', form);
+      if (colorInput.getAttribute('data-wb-trail-color-default') || colorInput.hasAttribute('data-wb-touched')) options.color = colorInput.value;
+      return options;
+    }
+
+    // The input's layers for the live preview, loaded once per input; a failed load leaves the plain image.
+    var trailLayers = { key: '', status: '', layers: null, light: false, frame: null };
+    function trailLayersReady(node) {
+      if (trailLayers.key === node.short_id) return trailLayers.status === 'ready';
+      var key = node.short_id;
+      trailLayers = { key: key, status: 'loading', layers: null, light: false, frame: null };
+      function image(role) {
+        return new Promise(function (resolve, reject) {
+          var img = new Image();
+          img.onload = function () { resolve(img); };
+          img.onerror = reject;
+          img.src = '/g/' + encodeURIComponent(key) + '/assets/' + role;
+        });
+      }
+      var context = fetch('/api/v1/generations/' + encodeURIComponent(node.id) + '/context')
+        .then(function (res) { return res.ok ? res.json() : null; })
+        .catch(function () { return null; });
+      Promise.all([image('layer-backdrop'), image('layer-outline'), image('layer-figure'), context])
+        .then(function (res) {
+          if (trailLayers.key !== key) return;
+          var parameters = res[3] && res[3].request ? res[3].request.parameters : null;
+          trailLayers.layers = { backdrop: res[0], outline: res[1], figure: res[2] };
+          trailLayers.light = wbLightGround(res[0]);
+          trailLayers.frame = wbTrailBackBox(parameters);
+          trailLayers.status = 'ready';
+          updateOverlays();
+        })
+        .catch(function () {
+          if (trailLayers.key === key) trailLayers.status = 'failed';
+        });
+      return false;
+    }
+
+    var trailPreviewFrame = 0;
+    var trailPreviewCanvas = null;
+    function scheduleTrailPreview(canvas) {
+      trailPreviewCanvas = canvas;
+      if (trailPreviewFrame) return;
+      trailPreviewFrame = requestAnimationFrame(function () {
+        trailPreviewFrame = 0;
+        if (trailEditing() && trailLayers.status === 'ready') drawTrailPreview(trailPreviewCanvas);
+      });
+    }
+
+    function drawTrailPreview(canvas) {
+      var layers = trailLayers.layers;
+      var W = layers.backdrop.naturalWidth;
+      var H = layers.backdrop.naturalHeight;
+      var o = trailOptions();
+      var spec = {
+        points: o.points,
+        front: o.front,
+        path: o.path,
+        rule: o.rule,
+        width: o.width,
+        color: qs('input[name="wb_trail_color"]', phaseForm(5)).value,
+        head: o.head,
+        head_at_end: o.head_at_end,
+        seed: o.seed,
+      };
+      try {
+        var drawn = wbTrailPlan(spec, H, W, trailLayers.light);
+        wbTrailComposite(canvas, layers, drawn, o.in_frame ? trailLayers.frame : null, Math.min(1, 1024 / Math.max(W, H)));
+        canvas.hidden = false;
+        scheduleLoupes();
+      } catch (e) {
+        canvas.hidden = true;
+      }
+    }
+
+    // The live composite under the markers on the input pane.
+    function updateTrailPreview(overlay, show) {
+      var canvas = qs('.wb-trail-preview', overlay);
+      var input = show ? activeInputNode() : null;
+      if (!input || !trailLayersReady(input)) {
+        if (canvas) canvas.hidden = true;
+        return;
+      }
+      if (!canvas) {
+        canvas = document.createElement('canvas');
+        canvas.className = 'wb-trail-preview';
+        canvas.hidden = true;
+        overlay.insertBefore(canvas, overlay.firstChild);
+      }
+      scheduleTrailPreview(canvas);
+    }
+
+    // The markers and the dashed guide, on every image pane; segments are coloured by whether they cross in front.
+    function updateTrail(overlay, role) {
+      var svg = qs('.wb-trail-guide', overlay);
+      var pts = qsa('[data-wb-trail-pt]', overlay);
+      var show = trailEditing() && role === 'input' && overlay.offsetWidth > 0;
+      if (svg) svg.style.display = show ? '' : 'none';
+      pts.forEach(function (el) { el.hidden = !show; });
+      updateTrailPreview(overlay, show);
+      if (!show || !svg) return;
+      var w = overlay.offsetWidth;
+      var h = overlay.offsetHeight;
+      svg.setAttribute('width', String(w));
+      svg.setAttribute('height', String(h));
+      svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+      svg.innerHTML = wbTrailPieces(wb.trail.points, wb.trail.front, wb.trail.rule, wb.trail.path !== 'line', w, h)
+        .map(function (piece) {
+          var d = piece.pts.map(function (q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' ');
+          return '<polyline points="' + d + '" stroke="' + (piece.front ? WB_TRAIL_FRONT : WB_TRAIL_BACK) + '" />';
+        })
+        .join('');
+      pts.forEach(function (el) {
+        var i = Number(el.getAttribute('data-wb-trail-pt'));
+        var q = wb.trail.points[i];
+        el.style.left = q[0] * 100 + '%';
+        el.style.top = q[1] * 100 + '%';
+        el.classList.toggle('wb-trail-pt-back', !wb.trail.front[i]);
+      });
     }
 
     function itemKind(item) {
@@ -5534,6 +6561,7 @@ export const appJs = `
         if (!overlay) return;
         var role = pane.getAttribute('data-wb-role');
         updateCard(overlay, role === 'input' && stagingPhoto() && !!wb.place);
+        updateTrail(overlay, role);
         var marker = qs('.wb-focus', overlay);
         marker.hidden = !(role === 'input' && wb.active === WB_LAST && wb.focus);
         if (!marker.hidden) {
@@ -5591,13 +6619,16 @@ export const appJs = `
 
     function needsCutOut() {
       var input = activeInputNode();
-      return !!input && [3, 4, 5, 6].indexOf(wb.active) >= 0 && !isCutOut(input) && ['stage', 'lighting'].indexOf(input.kind) < 0;
+      return !!input && [4, 6, 7].indexOf(wb.active) >= 0 && !isCutOut(input) && ['stage', 'trail', 'lighting'].indexOf(input.kind) < 0;
     }
 
     function unavailableText() {
       var input = activeInputNode();
       if (!input) return '';
       if (wb.active === 2 && input.delivered) return '納品済み';
+      if (wb.active === 3 && input.delivered && input.phase !== 2) return '納品済み';
+      if (wb.active === 5 && !trailCatalog) return 'カタログに軌跡がありません';
+      if (wb.active === 5 && input.kind !== 'stage') return '先に 4 背景 を付けてください';
       if (needsCutOut()) return '切り抜かれていません';
       return '';
     }
@@ -5671,6 +6702,7 @@ export const appJs = `
       var hint = '';
       if (wb.active === WB_LAST) hint = 'クリックでピント';
       else if (stagingPhoto()) hint = 'クリックで台座';
+      else if (trailEditing()) hint = '番号の点をドラッグ';
       qs('[data-wb-pane-hint]', root).textContent = hint;
       inputPane.classList.toggle('wb-pane-active', hint !== '');
       if (input && stagingPhoto()) {
@@ -5734,7 +6766,7 @@ export const appJs = `
         if (!wb.place) return '台座の位置をクリックしてください';
       }
       if (wb.active === WB_LAST && !wb.focus) return 'ピントを置いてください';
-      if (wb.active === 5 && !hasBackdrop(activeInputNode()) && !wb.lightingDir && !wb.lightingScene) return '背景が無いので、向きかシーンを選んでください';
+      if (wb.active === 6 && !hasBackdrop(activeInputNode()) && !wb.lightingDir && !wb.lightingScene) return '背景が無いので、向きかシーンを選んでください';
       return null;
     }
 
@@ -5780,20 +6812,24 @@ export const appJs = `
         }
       }
       if (wb.active === 4) {
-        qsa('[data-wb-shadow]', root).forEach(function (b) {
-          b.classList.toggle('wb-pill-on', (b.getAttribute('data-wb-shadow') === 'on') === wb.shadow);
-        });
         qsa('[data-wb-framed]', root).forEach(function (b) {
           b.classList.toggle('wb-pill-on', (b.getAttribute('data-wb-framed') === 'on') === wb.framed);
         });
-        var shadowDir = shadowDirection(activeInputNode(), qs('input[name="wb_stage_scene"]', root).checked);
-        qs('[data-wb-shadow-readout]', root).textContent = !wb.shadow
-          ? ''
-          : shadowDir === undefined
-            ? '2 のフチの陰影の向き'
-            : shadowDir
-              ? 'from ' + shadowDir + '（2 のフチの陰影と同じ）'
-              : '向きが無いので付きません（2 のフチの陰影が均一）';
+      }
+      if (wb.active === 5 && wb.trail) {
+        qsa('[data-wb-trail-template]', root).forEach(function (b) {
+          b.classList.toggle('wb-trail-template-on', b.getAttribute('data-wb-trail-template') === wb.trail.template);
+        });
+        qsa('[data-wb-trail-front]', root).forEach(function (b) {
+          var front = !!wb.trail.front[Number(b.getAttribute('data-wb-trail-front'))];
+          b.textContent = front ? '前' : '裏';
+          b.setAttribute('aria-pressed', front ? 'true' : 'false');
+          b.classList.toggle('wb-pill-on', front);
+        });
+        qsa('[data-wb-trail-path]', root).forEach(function (b) { b.classList.toggle('wb-pill-on', b.getAttribute('data-wb-trail-path') === wb.trail.path); });
+        qsa('[data-wb-trail-rule]', root).forEach(function (b) { b.classList.toggle('wb-pill-on', b.getAttribute('data-wb-trail-rule') === wb.trail.rule); });
+        qsa('[data-wb-trail-head]', root).forEach(function (b) { b.classList.toggle('wb-pill-on', b.getAttribute('data-wb-trail-head') === wb.trail.head); });
+        drawTrailThumbs();
       }
       var dofPhoto = qs('[data-wb-dof-photo]', root);
       var stagedInPhoto = wb.active === WB_LAST && photoStaged(activeInputNode());
@@ -5919,13 +6955,15 @@ export const appJs = `
         return { kind: 'redraw', options: redrawOptions };
       }
       if (k === 2) {
+        return { kind: 'saturation', options: { strength: rangeValue('wb_saturation_strength') } };
+      }
+      if (k === 3) {
         var options = deliverOptionsFrom(form, false);
         if (!options) return null;
         options.transparent = true;
+        // A skipped 2 is no compression; after 2 the worker delivers at the saturation's strength.
+        if (activeInputNode().kind !== 'saturation') options.saturation = 0;
         return { kind: 'deliver', options: options };
-      }
-      if (k === 3) {
-        return { kind: 'saturation', options: { strength: rangeValue('wb_saturation_strength') } };
       }
       if (k === 4) {
         if (wb.stageMode === 'photo') {
@@ -5934,18 +6972,15 @@ export const appJs = `
         var backdropOptions = deliverOptionsFrom(form, false);
         if (!backdropOptions) return null;
         var stageOptions = { backdrop: backdropOptions.backdrop };
-        if (wb.framed) stageOptions.frame = { box: WB_FRAME_BOX.slice(), sides: { top: 'out', right: 'out', bottom: 'out', left: 'out' } };
+        if (wb.framed) stageOptions.frame = JSON.parse(JSON.stringify(WB_DEFAULT_FRAME));
         var sceneOn = qs('input[name="wb_stage_scene"]', form).checked;
-        if (!wb.shadow) stageOptions.shadow_from = null;
-        else {
-          var dir = shadowDirection(activeInputNode(), sceneOn);
-          if (dir !== undefined) stageOptions.shadow_from = dir;
-        }
+        stageOptions.shadow_from = null;
         // The scene is inherited by the worker; unchecking it asks for none.
         if (sceneOf(activeInputNode()) && !sceneOn) stageOptions.light = null;
         return { kind: 'stage', options: stageOptions };
       }
-      if (k === 5) {
+      if (k === 5) return { kind: 'trail', options: trailOptions() };
+      if (k === 6) {
         var lightingOptions = { strength: rangeValue('wb_lighting_strength'), direction: wb.lightingDir || null };
         if (wb.lightingScene) lightingOptions.scene = wb.lightingScene;
         return { kind: 'lighting', options: lightingOptions };
@@ -6000,27 +7035,27 @@ export const appJs = `
       render();
     }
 
-    // A picture that is not cut out yet gets a deliver with no outlines, which lands as a phase-2 candidate for the user to pick.
+    // A picture that is not cut out yet gets a deliver with no outlines and no compression, which lands as a phase-3 candidate for the user to pick.
     async function cutOut() {
       var input = activeInputNode();
       if (!input || !needsCutOut()) return;
       wb.error = '';
-      var options = { transparent: true, outlines: [] };
+      var options = { transparent: true, outlines: [], saturation: 0 };
       try {
         var request = await postOptionRequest('deliver', input.short_id, options, null, 'gui:workbench:deliver:' + input.short_id + ':' + crypto.randomUUID());
         wb.pending.push({
           request_id: request.id,
           kind: 'deliver',
           method: null,
-          phase: 2,
+          phase: 3,
           options: options,
           source_generation_id: input.id,
           status: request.status || 'queued',
           created_at: request.created_at || '',
         });
-        track('workbench.run', { phase: 2, kind: 'deliver', generation_id: input.short_id });
-        goStep(2);
-        if (inputOf(2) !== input.id) wb.forcedInput = input.id;
+        track('workbench.run', { phase: 3, kind: 'deliver', generation_id: input.short_id });
+        goStep(3);
+        if (inputOf(3) !== input.id) wb.forcedInput = input.id;
         wb.compareId = 'p:' + request.id;
         startPolling();
       } catch (e) {
@@ -6156,10 +7191,37 @@ export const appJs = `
         wb.framed = framePill.getAttribute('data-wb-framed') === 'on';
         return render();
       }
-      var shadowPill = t.closest('[data-wb-shadow]');
-      if (shadowPill) {
-        wb.shadow = shadowPill.getAttribute('data-wb-shadow') === 'on';
-        return render();
+      var trailPick = t.closest('[data-wb-trail-template]');
+      if (trailPick) {
+        var trailName = trailPick.getAttribute('data-wb-trail-template');
+        loadTrailTemplate(trailName);
+        track('trail.template_select', { template: trailName });
+        renderPanel();
+        return updateOverlays();
+      }
+      var trailFront = t.closest('[data-wb-trail-front]');
+      if (trailFront && wb.trail) {
+        var frontIndex = Number(trailFront.getAttribute('data-wb-trail-front'));
+        wb.trail.front[frontIndex] = !wb.trail.front[frontIndex];
+        renderPanel();
+        return updateOverlays();
+      }
+      if (t.closest('[data-wb-trail-mirror]') && wb.trail) {
+        wb.trail.points = wb.trail.points.map(function (q) { return [wbRound(1 - q[0]), q[1]]; });
+        renderPanel();
+        return updateOverlays();
+      }
+      if (t.closest('[data-wb-trail-reseed]')) {
+        wb.trailSeed = Math.floor(Math.random() * 2147483648);
+        return updateOverlays();
+      }
+      var trailOption = t.closest('[data-wb-trail-path], [data-wb-trail-rule], [data-wb-trail-head]');
+      if (trailOption && wb.trail) {
+        if (trailOption.hasAttribute('data-wb-trail-path')) wb.trail.path = trailOption.getAttribute('data-wb-trail-path');
+        if (trailOption.hasAttribute('data-wb-trail-rule')) wb.trail.rule = trailOption.getAttribute('data-wb-trail-rule');
+        if (trailOption.hasAttribute('data-wb-trail-head')) wb.trail.head = trailOption.getAttribute('data-wb-trail-head');
+        renderPanel();
+        return updateOverlays();
       }
       var lightingDir = t.closest('[data-compass="lighting"] [data-compass-dir]');
       if (lightingDir) {
@@ -6245,7 +7307,79 @@ export const appJs = `
       }
       if (input.name === 'wb_saturation_strength') qs('[data-wb-saturation-readout]', root).textContent = input.value;
       if (input.name === 'wb_lighting_strength') qs('[data-wb-lighting-readout]', root).textContent = input.value;
+      if (input.name === 'wb_trail_width') qs('[data-wb-trail-width-readout]', root).textContent = input.value;
+      if (input.name === 'wb_trail_color') input.setAttribute('data-wb-touched', '');
+      if (/^wb_trail_/.test(input.name)) updateOverlays();
       if (/^wb_dof_(tilt|nearer|bokeh)$/.test(input.name)) qs('[data-wb-dof-readout="' + input.name.slice(7) + '"]', root).textContent = input.value;
+    });
+
+    // A trail point drags on any image pane, out to the point range or the pane's edge, whichever is nearer.
+    var trailDrag = null;
+    function nearestTrailPoint(pane, ev) {
+      var overlay = qs('.wb-overlay', pane);
+      var p = pointIn(pane, ev);
+      if (!p || !overlay) return -1;
+      var r = overlay.getBoundingClientRect();
+      var best = -1;
+      var bestD = 16;
+      wb.trail.points.forEach(function (q, i) {
+        var d = Math.hypot((p.x - q[0]) * r.width, (p.y - q[1]) * r.height);
+        if (d < bestD) { bestD = d; best = i; }
+      });
+      return best;
+    }
+
+    function trailPointAt(pane, ev) {
+      var overlay = qs('.wb-overlay', pane);
+      var p = pointIn(pane, ev);
+      if (!p || !overlay) return null;
+      var r = overlay.getBoundingClientRect();
+      var pr = pane.getBoundingClientRect();
+      var range = trailCatalog.pointRange || [-1, 2];
+      var x = Math.min(Math.min(range[1], (pr.right - r.left) / r.width), Math.max(Math.max(range[0], (pr.left - r.left) / r.width), p.x));
+      var y = Math.min(Math.min(range[1], (pr.bottom - r.top) / r.height), Math.max(Math.max(range[0], (pr.top - r.top) / r.height), p.y));
+      return [wbRound(x), wbRound(y)];
+    }
+
+    root.addEventListener('pointerdown', function (ev) {
+      if (!trailEditing() || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
+      var pane = ev.target.closest ? ev.target.closest('[data-wb-imgpane]') : null;
+      if (!pane || pane.getAttribute('data-wb-role') !== 'input') return;
+      var index = nearestTrailPoint(pane, ev);
+      if (index < 0) return;
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      try { pane.setPointerCapture(ev.pointerId); } catch (e) {}
+      trailDrag = { pane: pane, index: index };
+    });
+
+    root.addEventListener('pointermove', function (ev) {
+      if (!trailDrag) return;
+      var q = trailPointAt(trailDrag.pane, ev);
+      if (q) wb.trail.points[trailDrag.index] = q;
+      ev.stopImmediatePropagation();
+      updateOverlays();
+    });
+
+    // The click that ends a drag over a tile in 「全部並べる」 must not pick that tile.
+    var trailDragEnded = false;
+    root.addEventListener('pointerup', function (ev) {
+      if (!trailDrag) return;
+      trailDrag = null;
+      trailDragEnded = true;
+      setTimeout(function () { trailDragEnded = false; }, 0);
+      ev.stopImmediatePropagation();
+      updateOverlays();
+    });
+    root.addEventListener('click', function (ev) {
+      if (!trailDragEnded) return;
+      trailDragEnded = false;
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+    }, true);
+
+    root.addEventListener('pointercancel', function () {
+      trailDrag = null;
     });
 
     var drawing = null;
@@ -6339,13 +7473,14 @@ export const appJs = `
     }
     var stageForm = phaseForm(4);
     if (stageForm) syncBackdropColor(stageForm);
+    if (trailCatalog) loadTrailTemplate(trailCatalog.defaultTemplate);
     window.addEventListener('resize', function () { fitPanel(); imagePanes().forEach(layoutPane); });
     render();
     if (wb.pending.length > 0) startPolling();
   }
 
   // リロール (/reroll/{short_id}): 左 = 元絵、右 = seed だけ変えた generate の 4 枚。比較ペイン・ルーペ・キャプションの操作はワークベンチと共有する。
-  // docs/ui.md「Photos」: shrink to the longest side, store as PNG, and register it as an
+  // docs/ui-pages.md「Photos」: shrink to the longest side, store as PNG, and register it as an
   // import Request (parameters.kind = photo) with one job and one Generation.
   async function photoToPng(file, maxSide) {
     var bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
@@ -6412,7 +7547,7 @@ export const appJs = `
     });
   }
 
-  // docs/ui.md「参考画像」: shrink like a photo, POST /api/v1/references (multipart), then open the reference's page.
+  // docs/ui-pages.md「参考画像」: shrink like a photo, POST /api/v1/references (multipart), then open the reference's page.
   // One idempotency key per press, reused on a retry of the same press.
   var REFERENCE_PREVIEW_KEY = 'reference-preview:';
 
@@ -6490,7 +7625,7 @@ export const appJs = `
     });
   }
 
-  // /references/{short_id}: tag chips → reference_render, and the pictures drawn from this reference (docs/ui.md「参考画像」).
+  // /references/{short_id}: tag chips → reference_render, and the pictures drawn from this reference (docs/ui-pages.md「参考画像」).
   function initReferencePage() {
     var root = qs('[data-reference-page]');
     if (!root) return;
@@ -6767,7 +7902,6 @@ export const appJs = `
     initTagAdd();
     initTagRemove();
     initTagSuggestions();
-    initNoteForm();
     initPublicationAdd();
     initPublicationUrlSave();
     initPublicationRemove();
@@ -6791,6 +7925,7 @@ export const appJs = `
     initPopoverClose();
     initCompareBar();
     initCopyIdButtons();
+    initSafetyTagsMore();
     initCompareCols();
     initCompareSame();
     initExperimentStatus();

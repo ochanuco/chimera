@@ -1,6 +1,6 @@
 import { fnv1a } from './static';
 
-// 枠エディタ (/frame/:shortId, docs/ui.md「枠」) のクライアント。合成の規則は docs/worker-protocol.md「stage」の frame と同じ。
+// 枠エディタ (/frame/:shortId, docs/ui-workbench.md「枠」) のクライアント。合成の規則は docs/worker-protocol-payload-finish.md「stage」の frame と同じ。
 // テンプレートリテラルなのでバッククォートと ${ は書かない。
 export const frameJs = `
 (function () {
@@ -20,7 +20,7 @@ export const frameJs = `
   var MIN_SIZE = 0.02;
   var HEX_RE = /^#[0-9a-fA-F]{6}$/;
   var DEFAULT_LINE_COLOR = '#4a3152';
-  // 斜線の線の柄（docs/worker-protocol.md「stage」の frame）。値は線の幅 w に対する比。
+  // 斜線の線の柄（docs/worker-protocol-payload-finish.md「stage」の frame）。値は線の幅 w に対する比。
   var SLASH = { period: 2.2, thickness: 0.14, offset: 0.34 };
   // 斜線が見える太さの下限（長辺に対する %）。斜線に切り替えたとき、これより細ければここまで上げる。
   var SLASH_MIN_WIDTH = 1.2;
@@ -174,7 +174,7 @@ export const frameJs = `
     return [x0 / w, y0 / h, (x1 + 1) / w, (y1 + 1) / h];
   }
 
-  // ---- keep-mask (docs/worker-protocol.md「stage」の frame) ----
+  // ---- keep-mask (docs/worker-protocol-payload-finish.md「stage」の frame) ----
   function drawStroke(mctx, stroke, from) {
     var pts = stroke.points;
     mctx.save();

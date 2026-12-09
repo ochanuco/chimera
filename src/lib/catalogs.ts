@@ -2,7 +2,6 @@
 
 import { nowIso } from './db';
 import type { RecipeCatalogDoc } from '../schemas/catalogs';
-import { MAX_OUTLINES } from './request-rules';
 import type { RecipeCatalogRow } from '../types';
 
 function extractNames(value: unknown): string[] {
@@ -22,7 +21,6 @@ export async function putCatalog(
   db: D1Database,
   recipeRef: string,
   doc: RecipeCatalogDoc,
-  workerId?: string,
 ): Promise<RecipeCatalogRow> {
   const now = nowIso();
   const existing = await db
@@ -33,16 +31,15 @@ export async function putCatalog(
 
   await db
     .prepare(
-      `INSERT INTO recipe_catalogs (recipe_ref, catalog_json, git_commit, git_branch, worker_id, published_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO recipe_catalogs (recipe_ref, catalog_json, git_commit, git_branch, published_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT (recipe_ref) DO UPDATE SET
          catalog_json = excluded.catalog_json,
          git_commit = excluded.git_commit,
          git_branch = excluded.git_branch,
-         worker_id = excluded.worker_id,
          updated_at = excluded.updated_at`,
     )
-    .bind(recipeRef, JSON.stringify(doc), doc.git_commit ?? null, doc.git_branch ?? null, workerId ?? null, publishedAt, now)
+    .bind(recipeRef, JSON.stringify(doc), doc.git_commit ?? null, doc.git_branch ?? null, publishedAt, now)
     .run();
 
   const row = await db.prepare('SELECT * FROM recipe_catalogs WHERE recipe_ref = ?').bind(recipeRef).first<RecipeCatalogRow>();
@@ -62,7 +59,6 @@ export async function getCatalog(db: D1Database, recipeRef: string): Promise<Cat
 
 export interface CatalogListItem extends ReturnType<typeof summarizeCatalog> {
   recipe_ref: string;
-  worker_id: string | null;
   published_at: string;
   updated_at: string;
 }
@@ -75,7 +71,6 @@ export async function listCatalogs(db: D1Database): Promise<CatalogListItem[]> {
 
   return (results ?? []).map((r) => ({
     recipe_ref: r.recipe_ref,
-    worker_id: r.worker_id,
     published_at: r.published_at,
     updated_at: r.updated_at,
     ...summarizeCatalog(JSON.parse(r.catalog_json) as RecipeCatalogDoc),
@@ -114,10 +109,11 @@ export function summarizeCatalog(doc: RecipeCatalogDoc) {
       if (key in r) summary[key] = r[key];
     }
     // dials: {redraw?, deliver?, repair?, patches?} の word -> number map。chimera は表示にしか使わず、
-    // word の実在確認や number への解決は worker が行う (docs/worker-protocol.md「deliver profile」)。
+    // word の実在確認や number への解決は worker が行う (docs/worker-protocol-payload.md「deliver profile」)。
     if ('dials' in r) summary.dials = r.dials;
-    if ('deliver' in r) summary.deliver = r.deliver;
+    if ('deliver' in r) summary.deliver = stripBackdropThumbnails(r.deliver);
     if ('redraw' in r) summary.redraw = r.redraw;
+    if ('trail' in r) summary.trail = r.trail;
     return summary;
   });
   const backdrops = findBackdrops(doc);
@@ -128,11 +124,12 @@ export function summarizeCatalog(doc: RecipeCatalogDoc) {
     ...('lens' in doc ? { lens: (doc as { lens?: unknown }).lens } : {}),
     ...('saturation' in doc ? { saturation: (doc as { saturation?: unknown }).saturation } : {}),
     ...('photo' in doc ? { photo: (doc as { photo?: unknown }).photo } : {}),
+    ...('trail' in doc ? { trail: (doc as { trail?: unknown }).trail } : {}),
     git_commit: doc.git_commit ?? null,
     git_branch: doc.git_branch ?? null,
     generated_at: doc.generated_at ?? null,
     // name + label only — thumbnail の base64 は summary から常に落とす (PUT 応答 / GET 一覧 / MCP list_catalog 共通)。
-    ...(backdrops.length > 0 ? { backdrops: backdrops.map(({ name, label }) => ({ name, label })) } : {}),
+    ...(backdrops.length > 0 ? { backdrops: backdrops.map(({ name, label, night }) => ({ name, label, night })) } : {}),
   };
 }
 
@@ -140,18 +137,36 @@ export interface CatalogBackdrop {
   name: string;
   label: string;
   thumbnail: string;
+  /** 夜の柄（`<pattern>-night`）。「ランダム」はこれを選ばない。 */
+  night: boolean;
 }
 
-/** Top-level `backdrops` (chagama の斜めストライプ等のパターン一覧、サムネイル付き)。キーが無い旧カタログでは空配列。 */
-export function findBackdrops(doc: RecipeCatalogDoc): CatalogBackdrop[] {
-  const raw = (doc as { backdrops?: unknown }).backdrops;
+function stripBackdropThumbnails(deliver: unknown): unknown {
+  const block = plainObject(deliver);
+  if (!block || !Array.isArray(block.backdrops)) return deliver;
+  return { ...block, backdrops: parseBackdrops(block.backdrops).map(({ name, label, night }) => ({ name, label, night })) };
+}
+
+/**
+ * パターン背景の一覧 (サムネイル付き)。`recipe` を渡すとその recipe の `deliver.backdrops` (背景色が recipe ごと) を返し、
+ * それが無い旧カタログでは top-level `backdrops` に戻る。どちらも無ければ空配列。
+ */
+export function findBackdrops(doc: RecipeCatalogDoc, recipe?: string | null): CatalogBackdrop[] {
+  if (recipe) {
+    const own = parseBackdrops(plainObject(findRecipe(doc, recipe)?.deliver)?.backdrops);
+    if (own.length > 0) return own;
+  }
+  return parseBackdrops((doc as { backdrops?: unknown }).backdrops);
+}
+
+function parseBackdrops(raw: unknown): CatalogBackdrop[] {
   if (!Array.isArray(raw)) return [];
   const result: CatalogBackdrop[] = [];
   for (const item of raw) {
     if (!item || typeof item !== 'object') continue;
-    const { name, label, thumbnail } = item as Record<string, unknown>;
+    const { name, label, thumbnail, night } = item as Record<string, unknown>;
     if (typeof name === 'string' && typeof label === 'string' && typeof thumbnail === 'string') {
-      result.push({ name, label, thumbnail });
+      result.push({ name, label, thumbnail, night: night === true });
     }
   }
   return result;
@@ -166,10 +181,20 @@ export interface StageFrameDefaults {
   expand: boolean | Record<string, boolean> | null;
 }
 
-/** Top-level `stage.frame` (chagama が埋める frame の既定値)。枠エディタの初期値にだけ使い、request には埋めない。セクションが無ければ null。 */
-export function findStageFrameDefaults(doc: RecipeCatalogDoc): StageFrameDefaults | null {
-  const frame = plainObject(plainObject((doc as { stage?: unknown }).stage)?.frame);
-  if (!frame) return null;
+/**
+ * Top-level `stage.frame` (chagama が埋める frame の既定値)。`recipe` を渡すと、その recipe の `stage.frame` の line / rim
+ * (枠の色が recipe ごと) を上に重ねる。枠エディタの初期値にだけ使い、request には埋めない。セクションが無ければ null。
+ */
+export function findStageFrameDefaults(doc: RecipeCatalogDoc, recipe?: string | null): StageFrameDefaults | null {
+  const shared = plainObject(plainObject((doc as { stage?: unknown }).stage)?.frame);
+  if (!shared) return null;
+  const own = recipe ? plainObject(plainObject(findRecipe(doc, recipe)?.stage)?.frame) : null;
+  const band = (key: 'line' | 'rim') => {
+    const base = plainObject(shared[key]);
+    const over = plainObject(own?.[key]);
+    return base && over ? { ...base, ...over } : (over ?? shared[key]);
+  };
+  const frame: Record<string, unknown> = { ...shared, line: band('line'), rim: band('rim') };
   const stroke = (value: unknown) => {
     const entry = plainObject(value);
     return entry ? { color: typeof entry.color === 'string' ? entry.color : undefined, width: typeof entry.width === 'number' ? entry.width : undefined } : null;
@@ -187,9 +212,9 @@ export function findStageFrameDefaults(doc: RecipeCatalogDoc): StageFrameDefault
   };
 }
 
-/** Decodes `name`'s `data:image/png;base64,...` thumbnail to raw PNG bytes. null when `name` isn't published or the data URI is malformed — the route's caller turns that into a 404. */
-export function decodeBackdropThumbnail(doc: RecipeCatalogDoc, name: string): Uint8Array | null {
-  const backdrop = findBackdrops(doc).find((b) => b.name === name);
+/** Decodes `name`'s `data:image/png;base64,...` thumbnail (of `recipe`'s list, see findBackdrops) to raw PNG bytes. null when `name` isn't published or the data URI is malformed — the route's caller turns that into a 404. */
+export function decodeBackdropThumbnail(doc: RecipeCatalogDoc, name: string, recipe?: string | null): Uint8Array | null {
+  const backdrop = findBackdrops(doc, recipe).find((b) => b.name === name);
   if (!backdrop) return null;
   const match = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(backdrop.thumbnail);
   if (!match) return null;
@@ -312,35 +337,6 @@ export function findDof(doc: RecipeCatalogDoc): DofCatalog | null {
   };
 }
 
-export interface DeliverOutline {
-  color: string;
-  width: number;
-}
-
-export interface DeliverOutlines {
-  /** `deliver.outlines.default`: innermost first. */
-  default: DeliverOutline[];
-  /** `deliver.outlines.max_count`: most outlines a delivery takes. */
-  maxCount: number;
-  /** `deliver.outlines.max_width`: largest width, in percent of the long side. */
-  maxWidth: number;
-}
-
-/** `recipes[].deliver.outlines` for one recipe name — the default outline list plus its limits. null when absent or any default entry is not `{color: #rrggbb, width: number}`. */
-export function findDeliverOutlines(doc: RecipeCatalogDoc, recipeName: string): DeliverOutlines | null {
-  const outlines = plainObject(plainObject(findRecipe(doc, recipeName)?.deliver)?.outlines);
-  if (!outlines || !Array.isArray(outlines.default)) return null;
-  const list: DeliverOutline[] = [];
-  for (const item of outlines.default) {
-    const entry = plainObject(item);
-    if (!entry || typeof entry.color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(entry.color) || typeof entry.width !== 'number') return null;
-    list.push({ color: entry.color, width: entry.width });
-  }
-  const maxCount = typeof outlines.max_count === 'number' ? outlines.max_count : MAX_OUTLINES;
-  const maxWidth = typeof outlines.max_width === 'number' ? outlines.max_width : 5;
-  return { default: list, maxCount, maxWidth };
-}
-
 /** Looks up a single pose record (full body, prompts included) by recipe name + pose name. Either miss returns null. */
 export function findCatalogPose(doc: RecipeCatalogDoc, recipeName: string, poseName: string): unknown | null {
   const recipe = doc.recipes.find((r) => (r as { name: string }).name === recipeName);
@@ -359,4 +355,54 @@ export function findCatalogPose(doc: RecipeCatalogDoc, recipeName: string, poseN
 export function findSaturation(doc: RecipeCatalogDoc): { strength: number } | null {
   const strength = plainObject(plainObject((doc as { saturation?: unknown }).saturation)?.strength)?.default;
   return typeof strength === 'number' && strength >= 0 && strength <= 1 ? { strength } : null;
+}
+
+export interface TrailTemplate {
+  name: string;
+  label: string;
+  points: [number, number][];
+  front: boolean[];
+}
+
+export interface TrailCatalog {
+  templates: TrailTemplate[];
+  defaultTemplate: string;
+  width: { min: number; max: number; default: number };
+  pointRange: [number, number];
+}
+
+function parseTrailTemplate(raw: unknown): TrailTemplate | null {
+  const entry = plainObject(raw);
+  if (!entry || typeof entry.name !== 'string' || typeof entry.label !== 'string') return null;
+  const { points, front } = entry;
+  if (!Array.isArray(points) || points.length !== 4) return null;
+  if (!points.every((p) => Array.isArray(p) && p.length === 2 && p.every((v) => typeof v === 'number' && Number.isFinite(v)))) return null;
+  if (!Array.isArray(front) || front.length !== 4 || !front.every((f) => typeof f === 'boolean')) return null;
+  return { name: entry.name, label: entry.label, points: points as [number, number][], front: front as boolean[] };
+}
+
+/** Top-level `trail` — the templates and ranges of the `trail` request kind. null when absent or without a usable template. */
+export function findTrail(doc: RecipeCatalogDoc): TrailCatalog | null {
+  const trail = plainObject((doc as { trail?: unknown }).trail);
+  if (!trail || !Array.isArray(trail.templates)) return null;
+  const templates = trail.templates.map(parseTrailTemplate).filter((t): t is TrailTemplate => t !== null);
+  if (templates.length === 0) return null;
+  const named = typeof trail.default_template === 'string' && templates.some((t) => t.name === trail.default_template);
+  const width = plainObject(trail.width);
+  const num = (v: unknown, fallback: number) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
+  const range = trail.point_range;
+  const pointRange: [number, number] =
+    Array.isArray(range) && range.length === 2 && range.every((v) => typeof v === 'number') ? [range[0] as number, range[1] as number] : [-1, 2];
+  return {
+    templates,
+    defaultTemplate: named ? (trail.default_template as string) : templates[0]!.name,
+    width: { min: num(width?.min, 1), max: num(width?.max, 15), default: num(width?.default, 5) },
+    pointRange,
+  };
+}
+
+/** `recipes[].trail.color` — the recipe's default trail colour. null when absent or not #rrggbb. */
+export function findTrailColor(doc: RecipeCatalogDoc, recipeName: string): string | null {
+  const color = plainObject(findRecipe(doc, recipeName)?.trail)?.color;
+  return typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color) ? color : null;
 }

@@ -16,6 +16,7 @@ import { uuidv7 } from './uuidv7';
 import { FINALIZE_CREATION_MESSAGE, PARTIAL_FIX_CREATION_MESSAGE, REFERENCE_RENDER_POSE } from './request-rules';
 import { assertPatchGrammar, type PatchList } from './patch-grammar';
 import { applyDeliverProfile, extractPins, pinPresets } from './presets';
+import { applyFinishDefaults } from './finish-defaults';
 import { stableStringify } from './json-canonical';
 import { createUniqueRequestShortId } from './shortid';
 import { normalizeResolution, resolutionStatements, type ResolutionInput } from './request-resolution';
@@ -75,7 +76,7 @@ export function buildRunRequestPayload(experiment: ExperimentRow, run: Experimen
 /** `resolveDerivationSource` が遡れる仕上げ連鎖の上限。循環データに対する安全弁。 */
 const MAX_DERIVATION_HOPS = 10;
 
-const REFINING_KINDS: readonly RequestKind[] = ['finalize', 'redraw', 'repair', 'masked_redraw', 'deliver', 'dof', 'lens', 'photo', 'stage', 'lighting', 'saturation'];
+const REFINING_KINDS: readonly RequestKind[] = ['finalize', 'redraw', 'repair', 'masked_redraw', 'deliver', 'dof', 'lens', 'photo', 'stage', 'trail', 'lighting', 'saturation'];
 
 export interface DerivationSource {
   generation: GenerationRow;
@@ -126,7 +127,7 @@ export interface BuildDerivedRequestPayloadInput {
   parentParameters: JsonObject;
   /** Parent Request's `patches_json` (the request's own patch layer; the pinned preset's patches are not included), or `[]` if absent. */
   parentPatches: unknown[];
-  /** Parent Request's `preset_versions_json` pins, or `[]` if absent (docs/worker-protocol.md「preset の pin」). */
+  /** Parent Request's `preset_versions_json` pins, or `[]` if absent (docs/worker-protocol-payload.md「preset の pin」). */
   parentPresets: { kind: string; name: string; version: number }[];
   /** Whether the parent recipe has any Preset row at all (`recipeHasPresets` in ./presets) — a recipe with none has no preset body that can drift, so replaying its patches without a pin stays safe. */
   parentRecipeHasPresets: boolean;
@@ -152,7 +153,7 @@ export function buildDerivedRequestPayload(input: BuildDerivedRequestPayloadInpu
     throw conflict('parent request has no recipe; a graph-mode request cannot be derived');
   }
   // patches は書かれた時点の preset 本文への差分。pin が無いと worker が現行版を解決し、差分の宛先がずれて
-  // text op が needle 不在で落ちる (docs/worker-protocol.md「preset の pin」)。参考画像の pose は worker 内の層だけで
+  // text op が needle 不在で落ちる (docs/worker-protocol-payload.md「preset の pin」)。参考画像の pose は worker 内の層だけで
   // preset 行を持たず、pin が無いのが正しい状態なので対象外。
   const parentIsReferencePose = input.parentParameters.pose === REFERENCE_RENDER_POSE;
   if (!input.replacePatches && input.parentPatches.length > 0 && input.parentPresets.length === 0 && input.parentRecipeHasPresets && !parentIsReferencePose) {
@@ -169,7 +170,7 @@ export function buildDerivedRequestPayload(input: BuildDerivedRequestPayloadInpu
 
   // A pin carries forward only for a kind the caller didn't override. The parent Request's `parameters_json` holds the
   // worker-resolved `recipe_pose`, not the preset name, so the carried pin's `name` overwrites
-  // `mergedParameters[kind]` to keep the two in sync (docs/worker-protocol.md「preset の pin」).
+  // `mergedParameters[kind]` to keep the two in sync (docs/worker-protocol-payload.md「preset の pin」).
   const overriddenKinds = new Set(Object.keys(input.parameters ?? {}));
   const carriedPresets = input.parentPresets.filter((pin) => !overriddenKinds.has(pin.kind));
   for (const pin of carriedPresets) mergedParameters[pin.kind] = pin.name;
@@ -209,7 +210,7 @@ export async function getRequestOr404(db: D1Database, id: string): Promise<Reque
 /** 納品された絵を産んだ Request か。deliver・dof・lens・photo と古い finalize、および deliver_only の repair や hires-chain の出力。
  * worker (chagama の picture_source.is_delivered) と同じ判定で、redraw / repair / deliver の入力にできない。 */
 export function isDeliveredRequest(request: Pick<RequestRow, 'kind' | 'parameters_json'>): boolean {
-  if (request.kind === 'deliver' || request.kind === 'dof' || request.kind === 'lens' || request.kind === 'photo' || request.kind === 'stage' || request.kind === 'lighting' || request.kind === 'saturation' || request.kind === 'finalize') return true;
+  if (request.kind === 'deliver' || request.kind === 'dof' || request.kind === 'lens' || request.kind === 'photo' || request.kind === 'stage' || request.kind === 'trail' || request.kind === 'lighting' || request.kind === 'saturation' || request.kind === 'finalize') return true;
   const parameters = parseJsonObject(request.parameters_json);
   return parameters.kind === 'deliver' || parameters.kind === 'hires-chain' || (parameters.kind === 'repair' && parameters.deliver_only === true);
 }
@@ -219,7 +220,7 @@ export async function findProducingRequest(db: D1Database, generationId: string)
   return db
     .prepare(
       `SELECT * FROM requests
-       WHERE kind IN ('finalize', 'redraw', 'repair', 'masked_redraw', 'deliver', 'dof', 'lens', 'photo', 'stage', 'lighting', 'saturation') AND result_json IS NOT NULL
+       WHERE kind IN ('finalize', 'redraw', 'repair', 'masked_redraw', 'deliver', 'dof', 'lens', 'photo', 'stage', 'trail', 'lighting', 'saturation') AND result_json IS NOT NULL
        AND EXISTS (SELECT 1 FROM json_each(result_json, '$.generation_ids') WHERE value = ?)
        ORDER BY created_at DESC LIMIT 1`,
     )
@@ -293,15 +294,18 @@ export async function createRequest(
   if (input.kind === 'repair' || input.kind === 'masked_redraw') throw badRequest(PARTIAL_FIX_CREATION_MESSAGE);
   if (input.kind === 'import') return createImportRequest(db, input, options);
   if (input.payload === undefined) throw badRequest('payload is required');
-  // generate の preset pin (worker-protocol.md「preset の pin」)、
-  // deliver profile の展開 (worker-protocol.md「deliver profile」) は payload をハッシュする前にここで行う
+  // generate の preset pin (worker-protocol-payload.md「preset の pin」)、
+  // deliver profile の展開 (worker-protocol-payload.md「deliver profile」) は payload をハッシュする前にここで行う
   // — 内部呼び出しや idempotency 再送もこの正規化を通す。
-  const payload =
+  // backdrop "random" / frame "default" の置き換え (worker-protocol-payload-finish.md「柄のランダム」「既定の枠」) も同じく、profile の展開の後に行う。
+  const recipeRef = input.recipe_ref ?? options.defaultRecipeRef ?? 'production';
+  const profiled =
     input.kind === 'generate'
       ? await pinPresets(db, input.payload)
       : input.kind === 'deliver'
         ? await applyDeliverProfile(db, input.payload)
         : input.payload;
+  const payload = await applyFinishDefaults(db, profiled, { kind: input.kind, recipeRef, idempotencyKey: input.idempotency_key });
   const payloadHash = await canonicalPayloadHash(input.kind, payload);
 
   const existing = await db
@@ -310,7 +314,6 @@ export async function createRequest(
     .first<RequestRow>();
   if (existing) return replayOrConflict(existing, input.kind, payloadHash);
 
-  const recipeRef = input.recipe_ref ?? options.defaultRecipeRef ?? 'production';
   if (options.checkPatches) {
     await assertPatchGrammar(db, recipeRef, options.checkPatches.patches, options.checkPatches.basePath);
   }
@@ -493,7 +496,7 @@ export async function listRequests(
   if (filters.generation_id) {
     const generation = await getGenerationByIdOrShortId(db, filters.generation_id);
     if (!generation) return [];
-    conditions.push("kind IN ('finalize', 'redraw', 'repair', 'masked_redraw', 'deliver', 'dof', 'lens', 'photo', 'stage', 'lighting', 'saturation') AND json_extract(payload_json, '$.generation_id') IN (?, ?)");
+    conditions.push("kind IN ('finalize', 'redraw', 'repair', 'masked_redraw', 'deliver', 'dof', 'lens', 'photo', 'stage', 'trail', 'lighting', 'saturation') AND json_extract(payload_json, '$.generation_id') IN (?, ?)");
     binds.push(generation.id, generation.short_id);
   }
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
@@ -558,8 +561,8 @@ export async function claimRequest(
   // 1) stale な running 行を回収する。claim の直前にだけ走査するので cron は要らない。
   const requeued = await requeueStaleRunning(db, nowIso());
 
-  // 2) queued の最古の1件を1文で running にする。複数 worker が同時に呼んでも同じ行を2度渡さない (worker-protocol.md「Claim」)。
-  const kindsList = kinds && kinds.length > 0 ? kinds : (['generate', 'redraw', 'repair', 'masked_redraw', 'deliver', 'dof', 'lens', 'photo', 'stage', 'lighting', 'saturation', 'reference', 'reference_render'] as RequestKind[]);
+  // 2) queued の最古の1件を1文で running にする。複数 worker が同時に呼んでも同じ行を2度渡さない (worker-protocol-api.md「Claim」)。
+  const kindsList = kinds && kinds.length > 0 ? kinds : (['generate', 'redraw', 'repair', 'masked_redraw', 'deliver', 'dof', 'lens', 'photo', 'stage', 'trail', 'lighting', 'saturation', 'reference', 'reference_render'] as RequestKind[]);
   const placeholders = kindsList.map(() => '?').join(', ');
   const claimedAt = nowIso();
   const row = await db
@@ -594,7 +597,7 @@ export async function updateRequest(db: D1Database, row: RequestRow, body: Updat
   const now = nowIso();
 
   if (body.status === 'cancelled') {
-    // queued 以外からの cancelled は409 (worker-protocol.md「Update Request」)。
+    // queued 以外からの cancelled は409 (worker-protocol-api.md「Update Request」)。
     if (row.status !== 'queued') throw conflict('cancelled is only allowed from a queued request');
     await db
       .prepare('UPDATE requests SET status = ?, finished_at = ?, updated_at = ? WHERE id = ?')

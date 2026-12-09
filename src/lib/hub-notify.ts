@@ -58,7 +58,7 @@ export interface HubNotifyGeneration {
   created_at: string;
 }
 
-/** Notifies viewers of a freshly-ingested Generation (Gallery live insertion, docs/ui.md「Gallery」). */
+/** Notifies viewers of a freshly-ingested Generation (Gallery live insertion, docs/ui-gallery.md「Gallery」). */
 export async function notifyHubGeneration(env: Bindings, generation: HubNotifyGeneration): Promise<void> {
   try {
     const stub = getWorkerHubStub(env);
@@ -72,7 +72,7 @@ export async function notifyHubGeneration(env: Bindings, generation: HubNotifyGe
   }
 }
 
-/** 判定 (PUT /safety) が後から届いた Generation の viewer に、カードのバッジ更新を促す (docs/ui.md「Gallery」)。 */
+/** 判定 (PUT /safety) が後から届いた Generation の viewer に、カードのバッジ更新を促す (docs/ui-gallery.md「Gallery」)。 */
 export async function notifyHubSafety(env: Bindings, safety: { generation_id: string; short_id: string }): Promise<void> {
   try {
     const stub = getWorkerHubStub(env);

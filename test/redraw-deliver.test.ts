@@ -72,6 +72,7 @@ describe('deliver request', () => {
       outlines: [{ color: '#ffffff', width: 0.4 }, { color: '#885b80', width: 1.04 }],
       light: { scene: 'moon', from: 'w' },
       see_through: 3,
+      saturation: 0.5,
     };
     const full = await create('deliver', { generation_id: generation.id, options });
     expect(full.status).toBe(201);
@@ -80,16 +81,24 @@ describe('deliver request', () => {
     expect((await create('deliver', { generation_id: generation.id })).status).toBe(201);
   });
 
-  it('rejects the removed options recolor, skin, keep_legwear, deliver_size and repin', async () => {
+  it('rejects side and lean on an outline band', async () => {
     const { generation } = await createGeneration();
-    for (const options of [{ recolor: true }, { skin: true }, { keep_legwear: 0.5 }, { keep_legwear: true }, { deliver_size: 1536 }, { repin: true }]) {
+    for (const extra of [{ side: 'away' }, { lean: 0.5 }]) {
+      const bad = await create('deliver', { generation_id: generation.id, options: { outlines: [{ color: '#ffffff', width: 1, ...extra }] } });
+      expect(bad.status).toBe(400);
+    }
+  });
+
+  it('rejects the removed options recolor, skin, keep_legwear, deliver_size, repin and stroke_shadow', async () => {
+    const { generation } = await createGeneration();
+    for (const options of [{ recolor: true }, { skin: true }, { keep_legwear: 0.5 }, { keep_legwear: true }, { deliver_size: 1536 }, { repin: true }, { stroke_shadow: 'deep' }]) {
       expect((await create('deliver', { generation_id: generation.id, options })).status).toBe(400);
     }
   });
 
   it('rejects unknown keys, including finalize-only and redraw-only options', async () => {
     const { generation } = await createGeneration();
-    for (const options of [{ bogus: true }, { denoise: 0.5 }, { method: 'canvas' }, { deliver_only: true }, { repair: ['hands'] }, { hires: 3072 }, { see_through: 0.5 }, { see_through: 6 }]) {
+    for (const options of [{ bogus: true }, { denoise: 0.5 }, { method: 'canvas' }, { deliver_only: true }, { repair: ['hands'] }, { hires: 3072 }, { see_through: 0.5 }, { see_through: 6 }, { saturation: -0.1 }, { saturation: 1.5 }, { saturation: null }]) {
       expect((await create('deliver', { generation_id: generation.id, options })).status).toBe(400);
     }
   });

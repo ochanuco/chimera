@@ -42,15 +42,17 @@ import {
   findCatalogPose,
   findDeliverBackdropColor,
   findDeliverDefaults,
-  findDeliverOutlines,
   findDof,
   findSaturation,
+  findTrail,
+  findTrailColor,
   findRedrawDefaults,
   getCatalog,
 } from '../lib/catalogs';
 import type { RecipeCatalogDoc } from '../schemas/catalogs';
 import type { AppEnv, ExperimentRunRow, GenerationRow, RequestRow } from '../types';
 import type { GenerationCardData } from '../ui/components/GenerationCard';
+import type { OutlineStyle } from '../ui/components/OutlineEditor';
 
 export const pages = new Hono<AppEnv>();
 
@@ -60,7 +62,7 @@ function parseGalleryView(raw: string | undefined, defaultView: GalleryView): Ga
   return raw === 'raw' || raw === 'refined' || raw === 'all' ? raw : defaultView;
 }
 
-/** Back 復元で一度に返す件数の上限 (docs/ui.md「Gallery」)。 */
+/** Back 復元で一度に返す件数の上限 (docs/ui-gallery.md「Gallery」)。 */
 const GALLERY_RESTORE_MAX_ITEMS = 2000;
 const GALLERY_RESTORE_CHUNK = 200;
 /** `until` にこの値を渡すと、末尾まで読み込み済みだったことを表す (上限までページングする)。 */
@@ -154,7 +156,7 @@ pages.get('/gallery', async (c) => {
   const apiParams = new URLSearchParams();
   if (ids) {
     // ids が指定されたときは view / bad 非表示を無視し、指定した Generation だけを返す
-    // (docs/ui.md「Gallery」)。
+    // (docs/ui-gallery.md「Gallery」)。
     apiParams.set('ids', ids);
   } else {
     if (view !== 'all') apiParams.set('origin', view);
@@ -168,7 +170,7 @@ pages.get('/gallery', async (c) => {
   if (filters.reference) apiParams.set('reference', filters.reference);
   if (filters.model) apiParams.set('model', filters.model);
   if (filters.phase) apiParams.set('phase', filters.phase);
-  // タイムライン (docs/ui.md「Gallery」) は一覧と同じ絞り込みで枚数を数える。ids 指定では出さない。
+  // タイムライン (docs/ui-gallery.md「Gallery」) は一覧と同じ絞り込みで枚数を数える。ids 指定では出さない。
   const timelineQuery = ids ? undefined : apiParams.toString();
   if (!ids && q.partial === '1' && (q.slot_from || q.slot_to)) {
     const fromIso = slotStartIso(q.slot_from ?? '');
@@ -618,8 +620,9 @@ pages.get('/work/:shortId', async (c) => {
   const catalog = recipeRef ? await getCatalog(db, recipeRef) : null;
   const doc = catalog && recipe ? catalog.doc : null;
   const deliverDefaults = doc && recipe ? findDeliverDefaults(doc, recipe) : null;
-  const catalogStroke = typeof deliverDefaults?.stroke_light === 'string' ? deliverDefaults.stroke_light : 'even';
-  const strokeDefault = catalogStroke === 'even' || ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'].includes(catalogStroke) ? catalogStroke : 'even';
+  const catalogStroke = typeof deliverDefaults?.stroke_light === 'string' ? deliverDefaults.stroke_light : 'n';
+  const strokeDefault = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'].includes(catalogStroke) ? catalogStroke : 'n';
+  const outlineStyle: OutlineStyle = deliverDefaults?.outline_style === 'flat' ? 'flat' : 'extruded';
 
   const data: WorkbenchData = {
     root: { id: generation.id, short_id: generation.short_id },
@@ -628,15 +631,18 @@ pages.get('/work/:shortId', async (c) => {
     at: c.req.query('at') || null,
     redrawDefaults: doc && recipe ? findRedrawDefaults(doc, recipe) : null,
     deliverDefaults,
-    outlines: doc && recipe ? findDeliverOutlines(doc, recipe) : null,
+    outlineStyle,
     strokeDefault,
-    backdrops: doc ? findBackdrops(doc).map(({ name, label }) => ({ name, label })) : [],
+    backdrops: doc ? findBackdrops(doc, recipe).map(({ name, label, night }) => ({ name, label, night })) : [],
     recipeRef,
+    recipe,
     catalogVersion: catalog?.row.updated_at ?? null,
     backdropColor: doc && recipe ? findDeliverBackdropColor(doc, recipe) : null,
     dof: doc ? findDof(doc) : null,
     saturation: doc ? findSaturation(doc) : null,
     photos,
+    trail: doc ? findTrail(doc) : null,
+    trailColor: doc && recipe ? findTrailColor(doc, recipe) : null,
   };
   return c.html(<WorkbenchPage path={c.req.path} data={data} />);
 });
@@ -651,14 +657,15 @@ pages.get('/frame/:shortId', async (c) => {
   const root = await findRootGeneration(db, base);
   const detailRes = await internalApiRequest(c, `/api/v1/generations/${root.id}`);
   const detail = (await detailRes.json()) as { request: { recipe: string | null } | null };
-  const recipeRef = detail.request?.recipe ? defaultRecipeRef(c.env) : null;
+  const recipe = detail.request?.recipe ?? null;
+  const recipeRef = recipe ? defaultRecipeRef(c.env) : null;
   const catalog = recipeRef ? await getCatalog(db, recipeRef) : null;
   const backdrops =
     catalog && recipeRef
-      ? findBackdrops(catalog.doc).map(({ name, label }) => ({
+      ? findBackdrops(catalog.doc, recipe).map(({ name, label }) => ({
           name,
           label,
-          thumbnail: backdropThumbnailUrl(recipeRef, catalog.row.updated_at, name),
+          thumbnail: backdropThumbnailUrl(recipeRef, catalog.row.updated_at, name, recipe),
         }))
       : [];
   return c.html(
@@ -670,7 +677,7 @@ pages.get('/frame/:shortId', async (c) => {
         layers: { figure: `/g/${base.short_id}/assets/layer-figure`, outline: `/g/${base.short_id}/assets/layer-outline` },
         backdrops,
         initial,
-        defaults: catalog ? findStageFrameDefaults(catalog.doc) : null,
+        defaults: catalog ? findStageFrameDefaults(catalog.doc, recipe) : null,
       }}
     />,
   );

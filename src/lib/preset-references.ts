@@ -1,4 +1,4 @@
-// pose の基準 render の pin (docs/domain-model.md「Preset」基準 render の pin)。resolveDerivationSource
+// pose の基準 render の pin (docs/domain-model-preset.md「Preset」基準 render の pin)。resolveDerivationSource
 // (lib/requests.ts) と getPresetRow (lib/presets.ts) の両方に依存するため独立ファイル — presets.ts が
 // requests.ts を import しない片方向依存を保つため。
 
@@ -267,7 +267,7 @@ export interface SetPoseReferenceForGenerationInput {
 }
 
 /**
- * GUI 版 set_pose_reference (docs/domain-model.md「基準 render の pin」): recipe/pose を知らない呼び出し側
+ * GUI 版 set_pose_reference (docs/domain-model-preset.md「基準 render の pin」): recipe/pose を知らない呼び出し側
  * (Generation Detail) のため resolveDerivationSource で raw Request から推測し、setPoseReference に委譲する。
  * setPoseReference が内部で同じ解決をやり直すのは、409 の理由付けを1箇所にまとめるため。
  */

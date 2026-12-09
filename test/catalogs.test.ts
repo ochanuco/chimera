@@ -8,6 +8,8 @@ function uniqueRecipeRef(): string {
 // 1x1 PNG, same fixture used across the backdrop thumbnail tests below.
 const TINY_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 
+const OTHER_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==';
+
 function catalogWithBackdrops() {
   return {
     schema_version: 1,
@@ -310,6 +312,31 @@ describe('Recipe Catalog base_pose', () => {
   });
 });
 
+describe('Recipe Catalog trail', () => {
+  it('passes the top-level trail section and each recipe trail colour through the summary and list_catalog', async () => {
+    const recipeRef = uniqueRecipeRef();
+    const trail = {
+      templates: [{ name: 'tsu', label: 'つ', points: [[0.2, 0.2], [0.8, 0.3], [0.7, 0.8], [0.3, 0.9]], front: [false, false, true, true] }],
+      default_template: 'tsu',
+      paths: ['curve', 'line'],
+      rules: ['both', 'split', 'start'],
+      heads: ['light', 'sparkle'],
+      width: { min: 1, max: 15, default: 5 },
+      point_range: [-1, 2],
+    };
+    const doc = { schema_version: 3, recipes: [{ name: 'yukari', poses: [], trail: { color: '#6f5c78' } }], patches: {}, trail };
+    const put = await postJson<{ trail?: unknown; recipes: { name: string; trail?: unknown }[] }>(`/api/v1/catalogs/${recipeRef}`, doc, 'PUT');
+    expect(put.status).toBe(200);
+    expect(put.body.trail).toEqual(trail);
+    expect(put.body.recipes[0]?.trail).toEqual({ color: '#6f5c78' });
+
+    const tool = await mcpToolCall<{ trail?: unknown; recipes: { name: string; trail?: unknown }[] }>('list_catalog', { recipe_ref: recipeRef });
+    expect(tool.isError).toBe(false);
+    expect(tool.data?.trail).toEqual(trail);
+    expect(tool.data?.recipes[0]?.trail).toEqual({ color: '#6f5c78' });
+  });
+});
+
 describe('Recipe Catalog backdrops', () => {
   it('PUT summary lists backdrops as name/label only, no thumbnail bytes', async () => {
     const recipeRef = uniqueRecipeRef();
@@ -320,8 +347,8 @@ describe('Recipe Catalog backdrops', () => {
     );
     expect(res.status).toBe(200);
     expect(res.body.backdrops).toEqual([
-      { name: 'stripes', label: '斜めストライプ' },
-      { name: 'dots', label: '水玉' },
+      { name: 'stripes', label: '斜めストライプ', night: false },
+      { name: 'dots', label: '水玉', night: false },
     ]);
     expect(JSON.stringify(res.body)).not.toContain(TINY_PNG_BASE64);
   });
@@ -342,8 +369,8 @@ describe('Recipe Catalog backdrops', () => {
     );
     const item = list.body.items.find((i) => i.recipe_ref === recipeRef);
     expect(item?.backdrops).toEqual([
-      { name: 'stripes', label: '斜めストライプ' },
-      { name: 'dots', label: '水玉' },
+      { name: 'stripes', label: '斜めストライプ', night: false },
+      { name: 'dots', label: '水玉', night: false },
     ]);
   });
 
@@ -364,8 +391,8 @@ describe('Recipe Catalog backdrops', () => {
     const tool = await mcpToolCall<{ backdrops?: { name: string; label: string }[] }>('list_catalog', { recipe_ref: recipeRef });
     expect(tool.isError).toBe(false);
     expect(tool.data?.backdrops).toEqual([
-      { name: 'stripes', label: '斜めストライプ' },
-      { name: 'dots', label: '水玉' },
+      { name: 'stripes', label: '斜めストライプ', night: false },
+      { name: 'dots', label: '水玉', night: false },
     ]);
     expect(JSON.stringify(tool.data)).not.toContain(TINY_PNG_BASE64);
   });
@@ -397,6 +424,26 @@ describe('Recipe Catalog backdrops', () => {
 
     const res = await req(`/api/v1/catalogs/${recipeRef}/backdrops/stripes.png`);
     expect(res.status).toBe(404);
+  });
+
+  it("?recipe= serves that recipe's deliver.backdrops thumbnail, and falls back to the top-level list", async () => {
+    const recipeRef = uniqueRecipeRef();
+    const doc = catalogWithBackdrops();
+    doc.recipes = [
+      { name: 'yukari', poses: [] },
+      { name: 'akari', poses: [], deliver: { backdrops: [{ name: 'stripes', label: '斜めストライプ', thumbnail: `data:image/png;base64,${OTHER_PNG_BASE64}` }] } },
+    ] as typeof doc.recipes;
+    await postJson(`/api/v1/catalogs/${recipeRef}`, doc, 'PUT');
+
+    const own = await req(`/api/v1/catalogs/${recipeRef}/backdrops/stripes.png?recipe=akari`);
+    expect(new Uint8Array(await own.arrayBuffer())).toEqual(new Uint8Array(Buffer.from(OTHER_PNG_BASE64, 'base64')));
+    const fallback = await req(`/api/v1/catalogs/${recipeRef}/backdrops/stripes.png?recipe=yukari`);
+    expect(new Uint8Array(await fallback.arrayBuffer())).toEqual(new Uint8Array(Buffer.from(TINY_PNG_BASE64, 'base64')));
+    expect((await req(`/api/v1/catalogs/${recipeRef}/backdrops/dots.png?recipe=akari`)).status).toBe(404);
+
+    const tool = await mcpToolCall<{ recipes: { name: string; deliver?: { backdrops?: unknown } }[] }>('list_catalog', { recipe_ref: recipeRef });
+    expect(tool.data?.recipes.find((r) => r.name === 'akari')?.deliver?.backdrops).toEqual([{ name: 'stripes', label: '斜めストライプ', night: false }]);
+    expect(JSON.stringify(tool.data)).not.toContain(OTHER_PNG_BASE64);
   });
 
   it('backdrop thumbnail route 404s for an unpublished recipe_ref', async () => {

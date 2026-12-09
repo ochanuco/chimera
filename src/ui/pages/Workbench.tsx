@@ -1,8 +1,8 @@
 import { Layout } from '../layout';
 import type { WorkbenchPicks } from '../../schemas/workbenches';
 import type { WorkbenchTree } from '../../lib/workbench';
-import type { DeliverDefaults, DeliverOutlines, DofCatalog, RedrawDefaults } from '../../lib/catalogs';
-import { Compass, OutlineEditor } from '../components/OutlineEditor';
+import type { DeliverDefaults, DofCatalog, RedrawDefaults, TrailCatalog } from '../../lib/catalogs';
+import { Compass, OutlineEditor, type OutlineStyle } from '../components/OutlineEditor';
 import { DofFields, FALLBACK_DOF } from '../components/DofFields';
 import { CapActions } from '../components/CapActions';
 import { GenerationCardTemplate } from '../components/GenerationCard';
@@ -11,6 +11,8 @@ import { PHOTO_MAX_SIDE, type PhotoItem } from '../../lib/photos';
 export interface BackdropOption {
   name: string;
   label: string;
+  /** 夜の柄。「ランダム」はこれを選ばない。 */
+  night?: boolean;
 }
 
 export interface WorkbenchData {
@@ -21,10 +23,12 @@ export interface WorkbenchData {
   at: string | null;
   redrawDefaults: RedrawDefaults | null;
   deliverDefaults: DeliverDefaults | null;
-  outlines: DeliverOutlines | null;
+  outlineStyle: OutlineStyle;
   strokeDefault: string;
   backdrops: BackdropOption[];
   recipeRef: string | null;
+  /** The picture's recipe: picks that recipe's backdrop thumbnails. */
+  recipe: string | null;
   catalogVersion: string | null;
   backdropColor: string | null;
   dof: DofCatalog | null;
@@ -32,15 +36,20 @@ export interface WorkbenchData {
   saturation: { strength: number } | null;
   /** Photos uploaded on `/photos` (or from the 背景 phase), newest first. */
   photos: PhotoItem[];
+  /** Catalog `trail`: the 軌跡 phase's templates and ranges; null blocks the phase. */
+  trail: TrailCatalog | null;
+  /** The recipe's `trail.color`: the 軌跡 phase's default colour. */
+  trailColor: string | null;
 }
 
 const PHASES = [
   { no: 1, label: '描き直し' },
-  { no: 2, label: 'フチ' },
-  { no: 3, label: '彩度' },
+  { no: 2, label: '彩度' },
+  { no: 3, label: 'フチ' },
   { no: 4, label: '背景' },
-  { no: 5, label: '光' },
-  { no: 6, label: 'ボケ' },
+  { no: 5, label: '軌跡' },
+  { no: 6, label: '光' },
+  { no: 7, label: 'ボケ' },
 ] as const;
 
 function numberDefault(fields: Record<string, unknown> | undefined, key: string): number | null {
@@ -52,8 +61,11 @@ function withValue(options: number[], value: number | null): number[] {
   return value !== null && !options.includes(value) ? [...options, value].sort((a, b) => a - b) : options;
 }
 
-export function backdropThumbnailUrl(recipeRef: string, catalogVersion: string | null, name: string): string {
-  const q = catalogVersion ? `?v=${encodeURIComponent(catalogVersion)}` : '';
+export function backdropThumbnailUrl(recipeRef: string, catalogVersion: string | null, name: string, recipe: string | null): string {
+  const params = new URLSearchParams();
+  if (recipe) params.set('recipe', recipe);
+  if (catalogVersion) params.set('v', catalogVersion);
+  const q = params.size > 0 ? `?${params}` : '';
   return `/api/v1/catalogs/${encodeURIComponent(recipeRef)}/backdrops/${encodeURIComponent(name)}.png${q}`;
 }
 
@@ -91,7 +103,7 @@ function RedrawForm({ data }: { data: WorkbenchData }) {
 
 function DeliverForm({ data }: { data: WorkbenchData }) {
   return (
-    <div class="wb-form" data-wb-form="2" hidden>
+    <div class="wb-form" data-wb-form="3" hidden>
       <p class="wb-note wb-unavailable" data-wb-unavailable hidden></p>
       <div data-wb-form-body>
         <div class="wb-row">
@@ -102,7 +114,7 @@ function DeliverForm({ data }: { data: WorkbenchData }) {
           <summary>
             フチ <span class="wb-acc-sub" data-wb-outline-summary></span>
           </summary>
-          <OutlineEditor outlines={data.outlines} stroke={data.strokeDefault} />
+          <OutlineEditor style={data.outlineStyle} stroke={data.strokeDefault} />
         </details>
 
         <label class="backdrop-option-plain" hidden>
@@ -117,13 +129,10 @@ function DeliverForm({ data }: { data: WorkbenchData }) {
 function SaturationForm({ data }: { data: WorkbenchData }) {
   const strength = data.saturation?.strength ?? 1;
   return (
-    <div class="wb-form" data-wb-form="3" hidden>
+    <div class="wb-form" data-wb-form="2" hidden>
       <p class="wb-note wb-unavailable" data-wb-unavailable hidden></p>
-      <button type="button" class="wb-pill" data-wb-cut-out hidden>
-        フチなしで切り抜く
-      </button>
       <div data-wb-form-body>
-        <p class="wb-note">キャラとフチの彩度を圧縮します。フチの色も対象です。背景はそのままです。</p>
+        <p class="wb-note">キャラを透過で切り抜き、彩度を圧縮します。フチは次のフェーズで付けます。飛ばすと圧縮しません。</p>
         <label class="wb-field">
           強さ <span class="mono" data-wb-saturation-readout>{strength}</span>
           <input type="range" name="wb_saturation_strength" min="0" max="1" step="0.05" value={String(strength)} />
@@ -164,11 +173,11 @@ function StageForm({ data }: { data: WorkbenchData }) {
             </label>
             {patterns.map((bd) => (
               <label class="backdrop-option" data-backdrop-value={bd.name}>
-                <input type="radio" name="backdrop" value={bd.name} data-backdrop-pattern />
+                <input type="radio" name="backdrop" value={bd.name} data-backdrop-pattern {...(bd.night ? { 'data-backdrop-night': '' } : {})} />
                 {data.backdrops.length > 0 && data.recipeRef ? (
                   <img
                     class="backdrop-thumb"
-                    src={backdropThumbnailUrl(data.recipeRef, data.catalogVersion, bd.name)}
+                    src={backdropThumbnailUrl(data.recipeRef, data.catalogVersion, bd.name, data.recipe)}
                     alt={bd.label}
                     width="60"
                     height="96"
@@ -192,17 +201,6 @@ function StageForm({ data }: { data: WorkbenchData }) {
               </button>
               <button type="button" class="wb-pill" data-wb-framed="off">
                 枠なし
-              </button>
-            </div>
-          </div>
-          <div class="wb-field">
-            影 <span class="mono" data-wb-shadow-readout></span>
-            <div class="wb-pills" role="group" aria-label="影">
-              <button type="button" class="wb-pill wb-pill-on" data-wb-shadow="on">
-                影あり
-              </button>
-              <button type="button" class="wb-pill" data-wb-shadow="off">
-                影なし
               </button>
             </div>
           </div>
@@ -243,9 +241,99 @@ function StageForm({ data }: { data: WorkbenchData }) {
   );
 }
 
-function LightingForm() {
+function TrailForm({ data }: { data: WorkbenchData }) {
+  const trail = data.trail;
+  if (!trail) {
+    return (
+      <div class="wb-form" data-wb-form="5" hidden>
+        <p class="wb-note wb-unavailable" data-wb-unavailable hidden></p>
+      </div>
+    );
+  }
   return (
     <div class="wb-form" data-wb-form="5" hidden>
+      <p class="wb-note wb-unavailable" data-wb-unavailable hidden></p>
+      <div data-wb-form-body>
+        <div class="wb-trail-templates" role="group" aria-label="形">
+          {trail.templates.map((t) => (
+            <button type="button" class="wb-trail-template" data-wb-trail-template={t.name} title={t.label}>
+              <canvas width="40" height="60" data-wb-trail-thumb={t.name}></canvas>
+              <span>{t.label}</span>
+            </button>
+          ))}
+        </div>
+        <button type="button" class="wb-pill" data-wb-trail-mirror>
+          左右反転
+        </button>
+        <div class="wb-trail-fronts">
+          {[0, 1, 2, 3].map((i) => (
+            <div class="wb-trail-front">
+              <span class="wb-trail-no">{i + 1}</span>
+              <button type="button" class="wb-pill" data-wb-trail-front={String(i)} aria-pressed="false" aria-label={`点 ${i + 1} を前に出す`}>
+                裏
+              </button>
+            </div>
+          ))}
+        </div>
+        <div class="wb-pills" role="group" aria-label="つなぎ方">
+          <button type="button" class="wb-pill wb-pill-on" data-wb-trail-path="curve">
+            曲線でつなぐ
+          </button>
+          <button type="button" class="wb-pill" data-wb-trail-path="line">
+            折れ線でつなぐ
+          </button>
+        </div>
+        <div class="wb-pills" role="group" aria-label="前に出る区間">
+          <button type="button" class="wb-pill wb-pill-on" data-wb-trail-rule="both">
+            両端が前なら前
+          </button>
+          <button type="button" class="wb-pill" data-wb-trail-rule="split">
+            途中で潜る
+          </button>
+          <button type="button" class="wb-pill" data-wb-trail-rule="start">
+            始点側に従う
+          </button>
+        </div>
+        <label class="wb-field">
+          太さ <span class="mono" data-wb-trail-width-readout>{trail.width.default}</span>
+          <input type="range" name="wb_trail_width" min={String(trail.width.min)} max={String(trail.width.max)} step="0.5" value={String(trail.width.default)} />
+        </label>
+        <label class="wb-field">
+          色
+          <input type="color" name="wb_trail_color" value={data.trailColor ?? '#ffffff'} data-wb-trail-color-default={data.trailColor ?? ''} />
+        </label>
+        <div class="wb-field">
+          先端
+          <div class="wb-pills" role="group" aria-label="先端">
+            <button type="button" class="wb-pill wb-pill-on" data-wb-trail-head="light">
+              光
+            </button>
+            <button type="button" class="wb-pill" data-wb-trail-head="sparkle">
+              きらめき
+            </button>
+          </div>
+        </div>
+        <label class="wb-field">
+          <span>
+            <input type="checkbox" name="wb_trail_head_at_end" checked /> 先端を終点に置く
+          </span>
+        </label>
+        <label class="wb-field">
+          <span>
+            <input type="checkbox" name="wb_trail_in_frame" checked /> 裏の部分は枠の中に収める
+          </span>
+        </label>
+        <button type="button" class="wb-pill" data-wb-trail-reseed>
+          散らし直す
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function LightingForm() {
+  return (
+    <div class="wb-form" data-wb-form="6" hidden>
       <p class="wb-note wb-unavailable" data-wb-unavailable hidden></p>
       <button type="button" class="wb-pill" data-wb-cut-out hidden>
         フチなしで切り抜く
@@ -304,7 +392,7 @@ function FocalLengthField({ dof }: { dof: DofCatalog }) {
 
 function DofForm({ data }: { data: WorkbenchData }) {
   return (
-    <div class="wb-form" data-wb-form="6" hidden>
+    <div class="wb-form" data-wb-form="7" hidden>
       <p class="wb-note wb-unavailable" data-wb-unavailable hidden></p>
       <button type="button" class="wb-pill" data-wb-cut-out hidden>
         フチなしで切り抜く
@@ -332,9 +420,9 @@ function DofForm({ data }: { data: WorkbenchData }) {
   );
 }
 
-/** `/work/:shortId`: the six-phase workbench. All dynamic parts are drawn by the client from `data-initial` (the tree and picks). */
+/** `/work/:shortId`: the seven-phase workbench. All dynamic parts are drawn by the client from `data-initial` (the tree and picks). */
 export function WorkbenchPage({ path, data }: { path: string; data: WorkbenchData }) {
-  const initial = { tree: data.tree, picks: data.picks, at: data.at };
+  const initial = { tree: data.tree, picks: data.picks, at: data.at, trail: data.trail };
   return (
     <Layout title={`ワークベンチ ${data.root.short_id}`} fullBleed path={path}>
       <GenerationCardTemplate />
@@ -424,16 +512,17 @@ export function WorkbenchPage({ path, data }: { path: string; data: WorkbenchDat
             <div class="wb-panel-body">
               <div>
                 <p class="wb-note">
-                  フェーズ <span data-wb-phase-no>1</span> / 6
+                  フェーズ <span data-wb-phase-no>1</span> / {PHASES.length}
                 </p>
                 <h2 class="wb-panel-title">
                   <span data-wb-phase-title>描き直し</span>の候補を作る
                 </h2>
               </div>
               <RedrawForm data={data} />
-              <DeliverForm data={data} />
               <SaturationForm data={data} />
+              <DeliverForm data={data} />
               <StageForm data={data} />
+              <TrailForm data={data} />
               <LightingForm />
               <DofForm data={data} />
             </div>

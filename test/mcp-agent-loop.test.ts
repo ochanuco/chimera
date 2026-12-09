@@ -114,7 +114,7 @@ describe('MCP derive_request', () => {
     if (overrides.recipe !== null) requestOverrides.recipe = overrides.recipe ?? 'yukari';
     if (overrides.patches) {
       requestOverrides.patches = overrides.patches;
-      // patches のある Request は pose_fingerprint も要る (docs/domain-model.md「Preset」)。
+      // patches のある Request は pose_fingerprint も要る (docs/domain-model-preset.md「Preset」)。
       requestOverrides.pose_fingerprint = 'sha256:fixture';
     }
     return createGeneration({ requestOverrides });
@@ -139,7 +139,7 @@ describe('MCP derive_request', () => {
     const patches = [{ target: 'pose', op: 'set', value: 'lounge', reason: 'base' }];
     const { generation } = await createParent({ patches });
     // semantic.attributes.patches is a different value — proves derive_request reads the Request,
-    // not this (docs/domain-model.md「preset の不変条件」: semantic は正本ではない).
+    // not this (docs/domain-model-preset.md「preset の不変条件」: semantic は正本ではない).
     await postJson(
       `/api/v1/generations/${generation.id}/semantic`,
       { schema_version: 1, attributes: { patches: [{ target: 'pose', op: 'set', value: 'from semantic (ignored)', reason: 'x' }] } },

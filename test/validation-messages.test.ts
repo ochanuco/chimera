@@ -59,7 +59,6 @@ const REST_CASES: [label: string, method: Method, path: string, body: unknown][]
   ['promotion create: not a url', 'POST', '/api/v1/experiments/x/promotions', { pull_request_url: 'nope' }],
   ['promotion update: no fields', 'PATCH', '/api/v1/promotions/x', {}],
   ['judgment: bad verdict', 'POST', '/api/v1/experiments/x/judgments', { baseline_run_id: 'a', arm_run_id: 'b', seed: 1, left_generation_id: 'l', right_generation_id: 'r', verdict: 'both' }],
-  ['generation update: no fields', 'PATCH', '/api/v1/generations/x', {}],
   ['generation rating: bad value', 'PUT', '/api/v1/generations/x/rating', { rating: 'great' }],
   ['generation semantic: missing schema_version', 'PUT', '/api/v1/generations/x/semantic', { summary: 's', core: { pose: 1 } }],
   ['generation safety: probability over 1', 'PUT', '/api/v1/generations/x/safety', { model: 'm', rating: { general: 2, sensitive: 0, questionable: 0, explicit: 0 }, tags: { a: -1 } }],
@@ -67,7 +66,7 @@ const REST_CASES: [label: string, method: Method, path: string, body: unknown][]
   ['publication create: unparsable https url', 'POST', '/api/v1/generations/x/publications', { url: 'https://' }],
   ['publication update: no fields', 'PATCH', '/api/v1/publications/x', {}],
   ['observation: neither pose nor component', 'POST', '/api/v1/observations', { character: 'c', parameter: 'p', value: 'v', outcome: 'accepted', reason: 'r', idempotency_key: 'k' }],
-  ['workbench: unknown phase key', 'PUT', '/api/v1/workbenches/x', { picks: { '7': { skip: true }, '0': { skip: true }, '1': { skip: true } } }],
+  ['workbench: unknown phase key', 'PUT', '/api/v1/workbenches/x', { picks: { '8': { skip: true }, '0': { skip: true }, '1': { skip: true } } }],
   ['workbench: malformed picks', 'PUT', '/api/v1/workbenches/x', { picks: { '1': { generation_id: '' }, '2': { skip: true, generation_id: 'g' } } }],
   ['workbench: extra top-level key', 'PUT', '/api/v1/workbenches/x', { picks: {}, extra: 1 }],
   ['job update: no fields', 'PATCH', '/api/v1/jobs/x', {}],
@@ -76,7 +75,6 @@ const REST_CASES: [label: string, method: Method, path: string, body: unknown][]
   ['preset import: bad recipe_ref', 'POST', '/api/v1/presets/import', { recipe_ref: '-bad' }],
   ['timings put: bad prompt', 'PUT', '/api/v1/requests/x/timings', { worker_id: 'w', attempt: -1, version: 'v3', source: 'worker', status: 'done', prompts: [{ prompt_id: 'p', purpose: 'r', status: 'bad', nodes: [{ node_id: '1' }] }] }],
   ['catalog put: envelope', 'PUT', '/api/v1/catalogs/production', { schema_version: 4, recipes: [{ name: 1 }], patches: [] }],
-  ['character create: empty name', 'POST', '/api/v1/characters', { name: '' }],
   ['tag rename: empty name', 'PATCH', '/api/v1/tags/x', { name: '' }],
 ];
 
@@ -191,7 +189,7 @@ const REST_EXPECTED: Record<string, string> = {
   'request claim: empty kinds':
     '400 kinds: Too small: expected array to have >=1 items',
   'request claim: import is not claimable':
-    '400 kinds.0: Invalid option: expected one of "generate"|"redraw"|"repair"|"masked_redraw"|"deliver"|"dof"|"lens"|"photo"|"stage"|"lighting"|"saturation"|"reference"|"reference_render"',
+    '400 kinds.0: Invalid option: expected one of "generate"|"redraw"|"repair"|"masked_redraw"|"deliver"|"dof"|"lens"|"photo"|"stage"|"trail"|"lighting"|"saturation"|"reference"|"reference_render"',
   'experiment create: non-integer seeds':
     '400 base_parameters.seeds: must be an array of 1-16 non-negative integers',
   'experiment create: seeds and count disagree':
@@ -222,8 +220,6 @@ const REST_EXPECTED: Record<string, string> = {
     '400 (root): no fields to update',
   'judgment: bad verdict':
     '400 verdict: Invalid option: expected one of "left"|"right"|"tie"',
-  'generation update: no fields':
-    '400 (root): no fields to update',
   'generation rating: bad value':
     '400 rating: Invalid option: expected one of "bad"|"neutral"|"good"',
   'generation semantic: missing schema_version':
@@ -239,7 +235,7 @@ const REST_EXPECTED: Record<string, string> = {
   'observation: neither pose nor component':
     '400 pose: pose か component の少なくとも一方が必要です',
   'workbench: unknown phase key':
-    "400 picks.0: phase key must be one of 1..6, got '0'; picks.7: phase key must be one of 1..6, got '7'",
+    "400 picks.0: phase key must be one of 1..7, got '0'; picks.8: phase key must be one of 1..7, got '8'",
   'workbench: malformed picks':
     '400 picks.1.generation_id: Too small: expected string to have >=1 characters; picks.2: Invalid input',
   'workbench: extra top-level key':
@@ -256,8 +252,6 @@ const REST_EXPECTED: Record<string, string> = {
     '400 attempt: Too small: expected number to be >=0; version: Invalid option: expected one of "v1"|"v2"; prompts.0.status: Invalid option: expected one of "success"|"error"|"interrupted"|"unknown"; prompts.0.nodes.0.class_type: Invalid input: expected string, received undefined; prompts.0.nodes.0.cached: Invalid input: expected boolean, received undefined',
   'catalog put: envelope':
     '400 schema_version: Invalid input; recipes.0.name: Invalid input: expected string, received number; recipes.0.poses: Invalid input: expected array, received undefined; patches: Invalid input: expected record, received array',
-  'character create: empty name':
-    '400 name: Too small: expected string to have >=1 characters',
   'tag rename: empty name':
     '400 name: Too small: expected string to have >=1 characters',
 };
@@ -274,7 +268,7 @@ const MCP_EXPECTED: Record<string, string> = {
   'create_run: bad variables':
     'Input validation error: Invalid arguments for tool create_run: variables.a: Invalid input',
   'create_request: finalize kind':
-    'Input validation error: Invalid arguments for tool create_request: kind: Invalid option: expected one of "generate"|"redraw"|"deliver"|"dof"|"lens"|"photo"|"stage"|"lighting"|"saturation"|"reference"',
+    'Input validation error: Invalid arguments for tool create_request: kind: Invalid option: expected one of "generate"|"redraw"|"deliver"|"dof"|"lens"|"photo"|"stage"|"trail"|"lighting"|"saturation"|"reference"',
   'create_request: invalid deliver envelope':
     'Input validation error: Invalid arguments for tool create_request: payload.options.stroke_light: Invalid option: expected one of "even"|"n"|"ne"|"e"|"se"|"s"|"sw"|"w"|"nw", payload: Unrecognized key: "extra"',
   'create_request: bad recipe_ref':

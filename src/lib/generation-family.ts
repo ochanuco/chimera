@@ -1,4 +1,4 @@
-// Generation Detail の親 / 子 / 兄弟カード (docs/ui.md「Generation Detail」)。素材参照 (request_references) と
+// Generation Detail の親 / 子 / 兄弟カード (docs/ui-generation-detail.md「Generation Detail」)。素材参照 (request_references) と
 // 仕上げ元 (generations.refines_generation_id) は別の関係として扱い、混ぜない。Experiment Run 由来の関係は表示専用。
 
 import { resolveGenerationShortIds, resolveRequestThumbnails } from './db';

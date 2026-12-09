@@ -32,7 +32,6 @@ const generationLightSchema = z.looseObject({
   image_url: z.string(),
   rating: z.string().nullable(),
   bookmark: z.boolean(),
-  character_id: z.string().nullable(),
   created_at: z.string(),
   image_width: z.number().nullable(),
   image_height: z.number().nullable(),
@@ -191,7 +190,6 @@ export const mcpOutputs = {
     status: z.string(),
     base_recipe: z.string().nullable(),
     base_parameters: jsonObjectOrNull,
-    character: z.looseObject({ id: z.string(), name: z.string() }).nullable(),
     tags: z.array(z.string()),
     run_count: z.number(),
     runs: z.array(decoratedRunSchema),
@@ -250,7 +248,6 @@ export const mcpOutputs = {
       status: z.string(),
       base_recipe: z.string().nullable(),
       base_generation_id: z.string().nullable(),
-      character_id: z.string().nullable(),
     }),
     generations: z.array(generationLightSchema),
   }),
@@ -268,6 +265,18 @@ export const mcpOutputs = {
     verdict: z.enum(['block', 'sensitive', 'caution', 'none']).nullable(),
   }),
 
+  // get_generation_image と同じく、画像は content の image ブロック。structuredContent は返せたかと理由だけ。
+  get_reference_image: z.looseObject({
+    short_id: z.string(),
+    canonical_url: z.string(),
+    status: z.string(),
+    inlined: z.boolean(),
+    mime_type: z.string().nullable(),
+    reason: z.string().nullable(),
+    // 未判定は null。
+    verdict: z.enum(['block', 'sensitive', 'caution', 'none']).nullable(),
+  }),
+
   attach_generation: runSchema,
   set_evaluation: runSchema,
   set_decision: runSchema,
@@ -279,6 +288,7 @@ export const mcpOutputs = {
   lens_generation: createdRequestSchema,
   photo_generation: createdRequestSchema,
   stage_generation: createdRequestSchema,
+  trail_generation: createdRequestSchema,
   lighting_generation: createdRequestSchema,
   saturation_generation: createdRequestSchema,
   get_request: requestSchema,
@@ -295,7 +305,6 @@ export const mcpOutputs = {
         safety: safetySchema.nullable().optional(),
         reference: z.looseObject({ recipe: z.string(), pose: z.string() }).nullable().optional(),
         summary: z.string().nullable(),
-        character: z.looseObject({ id: z.string(), name: z.string().nullable() }).nullable(),
         created_at: z.string(),
         request_id: z.string().nullable(),
         canonical_url: z.string(),

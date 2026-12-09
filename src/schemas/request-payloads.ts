@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { HEX_COLOR_RE, REFERENCE_RENDER_POSE, REFERENCE_POSE_FOLLOWS, MAX_FRAME_STROKES, MAX_FRAME_STROKE_POINTS, MAX_OUTLINES, dofScopeIssues, lensOptionsIssues, stageOptionsIssues } from '../lib/request-rules';
+import { DEFAULT_FRAME, HEX_COLOR_RE, REFERENCE_RENDER_POSE, REFERENCE_POSE_FOLLOWS, MAX_FRAME_STROKES, MAX_FRAME_STROKE_POINTS, MAX_OUTLINES, dofScopeIssues, lensOptionsIssues, stageOptionsIssues } from '../lib/request-rules';
 import { addIssues } from './issues';
 
 /** worker に渡す payload の語彙 (docs/worker-protocol.md)。kind ごとの封筒の検証は lib/request-payload.ts が引く。 */
 export const jsonObject = z.record(z.string(), z.unknown());
 
-/** redraw / deliver の options は worker の引数に 1 対 1 で写す (docs/worker-protocol.md「redraw」「deliver」)。
+/** redraw / deliver の options は worker の引数に 1 対 1 で写す (docs/worker-protocol-payload.md「redraw」「deliver」)。
  * 組み合わせの妥当性は worker が判定して failed にする — chimera は型だけ見る。 */
 const hiresField = z.number().int().min(64);
 const hiresDenoiseField = z.number().gt(0).lte(1).nullable().optional();
@@ -13,7 +13,9 @@ const keepSceneField = z.boolean().optional();
 const transparentField = z.boolean().nullable().optional();
 const backdropField = z.string().nullable().optional();
 const strokeLightField = z.enum(['even', 'n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw']).nullable().optional();
+const outlineStyleField = z.enum(['extruded', 'flat']).nullable().optional();
 const seeThroughField = z.number().min(1).max(5).nullable().optional();
+const deliverSaturationField = z.number().min(0).max(1).optional();
 const outlineSchema = z
   .object({ color: z.string().regex(/^#[0-9a-f]{6}$/i), width: z.number().gt(0).lte(5) })
   .strict();
@@ -27,35 +29,46 @@ const lightField = z
   .nullable()
   .optional();
 
-/** redraw の options は hires だけ (docs/worker-protocol.md「redraw」)。hires は worker に既定が無いので必須。 */
+/** redraw の options は hires だけ (docs/worker-protocol-payload.md「redraw」)。hires は worker に既定が無いので必須。 */
 export const redrawOptionsSchema = z
   .object({ method: z.literal('hires'), hires: hiresField, denoise: hiresDenoiseField, cut: cutField })
   .strict();
 
-/** 廃止した deliver option。保存済みの payload / profile 本文には残っているので、読み直すときは `stripRemovedDeliverOptions` で落とす。 */
-export const REMOVED_DELIVER_OPTIONS = ['recolor', 'skin', 'keep_legwear', 'deliver_size', 'repin'] as const;
+/** 廃止した deliver option とフチの行のキー。保存済みの payload / profile 本文には残っているので、読み直すときは `stripRemovedDeliverOptions` で落とす。 */
+export const REMOVED_DELIVER_OPTIONS = ['recolor', 'skin', 'keep_legwear', 'deliver_size', 'repin', 'stroke_shadow'] as const;
+const REMOVED_OUTLINE_KEYS = ['side', 'lean'] as const;
 
 export function stripRemovedDeliverOptions(options: unknown): unknown {
   if (typeof options !== 'object' || options === null || Array.isArray(options)) return options;
   const kept = { ...(options as Record<string, unknown>) };
   for (const key of REMOVED_DELIVER_OPTIONS) delete kept[key];
+  if (Array.isArray(kept.outlines)) {
+    kept.outlines = kept.outlines.map((row) => {
+      if (typeof row !== 'object' || row === null || Array.isArray(row)) return row;
+      const band = { ...(row as Record<string, unknown>) };
+      for (const key of REMOVED_OUTLINE_KEYS) delete band[key];
+      return band;
+    });
+  }
   return kept;
 }
 
-/** deliver の options は切り抜き後の飾りだけ (docs/worker-protocol.md「deliver」)。 */
+/** deliver の options は切り抜き後の飾りだけ (docs/worker-protocol-payload.md「deliver」)。 */
 export const deliverOptionsSchema = z
   .object({
     keep_scene: keepSceneField,
     transparent: transparentField,
     backdrop: backdropField,
     stroke_light: strokeLightField,
+    outline_style: outlineStyleField,
     outlines: outlinesField,
     light: lightField,
     see_through: seeThroughField,
+    saturation: deliverSaturationField,
   })
   .strict();
 
-/** deliver payload の `profile` — a deliver preset の参照 (docs/worker-protocol.md「deliver profile」)。version 省略は最新 active 版。 */
+/** deliver payload の `profile` — a deliver preset の参照 (docs/worker-protocol-payload.md「deliver profile」)。version 省略は最新 active 版。 */
 export const deliverProfileRefSchema = z
   .object({
     name: z.string().min(1),
@@ -78,7 +91,7 @@ export const deliverPayloadSchema = z
   })
   .strict();
 
-/** dof の options (docs/worker-protocol.md「dof」)。入力は deliver の出力だけで、worker が判定する。 */
+/** dof の options (docs/worker-protocol-payload-finish.md「dof」)。入力は deliver の出力だけで、worker が判定する。 */
 const unitPoint = z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]);
 
 /** dof の options。stand_at / nearer / tilt / bokeh / focal_length は写真に置いた絵（stage の photo）だけが受け、ほかの絵では worker が拒む。 */
@@ -108,7 +121,7 @@ export const dofPayloadSchema = z
   })
   .strict();
 
-/** lens の options (docs/worker-protocol.md「lens」)。入力は納品された絵で、worker が判定する。strength は正で魚眼 / 膨らみ、負で逆魚眼 / すぼまり、0 は不可。
+/** lens の options (docs/worker-protocol-payload-finish.md「lens」)。入力は納品された絵で、worker が判定する。strength は正で魚眼 / 膨らみ、負で逆魚眼 / すぼまり、0 は不可。
  * radius は shape = sphere のときだけ受ける。 */
 export const lensOptionsSchema = z
   .object({
@@ -132,7 +145,7 @@ export const lensPayloadSchema = z
   })
   .strict();
 
-/** photo の options (docs/worker-protocol.md「photo」)。入力は層 asset を持つ deliver の出力で、photo は背景にする写真の Generation。worker が判定する。 */
+/** photo の options (docs/worker-protocol-payload-finish.md「photo」)。入力は層 asset を持つ deliver の出力で、photo は背景にする写真の Generation。worker が判定する。 */
 export const photoOptionsSchema = z
   .object({
     photo: z.string().min(1),
@@ -164,7 +177,7 @@ const frameRect = z.tuple([frameCoord, frameCoord, frameCoord, frameCoord]);
 const frameColor = z.string().regex(HEX_COLOR_RE);
 const frameSide = z.enum(['cut', 'out', 'behind']);
 
-/** stage の frame (docs/worker-protocol.md「stage」)。座標は納品画像のキャンバスに対する分数。x0<x1 などの組み合わせは stageOptionsIssues が見る。 */
+/** stage の frame (docs/worker-protocol-payload-finish.md「stage」)。座標は納品画像のキャンバスに対する分数。x0<x1 などの組み合わせは stageOptionsIssues が見る。 */
 const frameSchema = z
   .object({
     box: frameRect,
@@ -205,7 +218,7 @@ const frameSchema = z
   })
   .strict();
 
-/** stage（背景）の options (docs/worker-protocol.md「stage」)。photo があれば写真に place / height で置き、無ければ backdrop（柄名か #RRGGBB）に
+/** stage（背景）の options (docs/worker-protocol-payload-finish.md「stage」)。photo があれば写真に place / height で置き、無ければ backdrop（柄名か #RRGGBB、"random" は作成時に柄名へ）に
  * shadow_from の影で置く（frame は柄の組で、人物を枠に入れる）。二組は混ぜない。入力は層 asset を持つ deliver の出力で、worker が判定する。 */
 export const stageOptionsSchema = z
   .object({
@@ -214,7 +227,8 @@ export const stageOptionsSchema = z
     height: z.number().min(0.05).max(1.5).optional(),
     backdrop: z.string().min(1).optional(),
     shadow_from: z.enum(COMPASS).nullable().optional(),
-    frame: frameSchema.optional(),
+    // "default" は作成時に既定の枠 (DEFAULT_STAGE_FRAME) に展開され、保存される payload には残らない。
+    frame: z.union([z.literal(DEFAULT_FRAME), frameSchema]).optional(),
     // 背景を染めるシーン。省略は系譜の light redraw を引き継ぎ、null はなし。
     light: z
       .object({ scene: z.enum(['sunset', 'moon']), from: z.enum(COMPASS).optional() })
@@ -232,7 +246,7 @@ export const stagePayloadSchema = z
   })
   .strict();
 
-/** lighting（光）の options (docs/worker-protocol.md「lighting」)。入力は stage の出力か背景ありの納品で、worker が判定する。 */
+/** lighting（光）の options (docs/worker-protocol-payload-finish.md「lighting」)。入力は stage の出力か背景ありの納品で、worker が判定する。 */
 export const lightingOptionsSchema = z
   .object({
     direction: z.enum(COMPASS).nullable().optional(),
@@ -249,7 +263,32 @@ export const lightingPayloadSchema = z
   })
   .strict();
 
-/** saturation（彩度）の options (docs/worker-protocol.md「saturation」)。strength は元の彩度と圧縮後の彩度の混ぜ具合。入力は deliver の出力で、worker が判定する。 */
+/** trail（軌跡）の options (docs/worker-protocol-payload-finish.md「trail」)。points は stage の絵の幅・高さに対する割合で、枠の外にも置ける。入力は stage の出力で、worker が判定する。 */
+const trailCoord = z.number().min(-1).max(2);
+export const trailOptionsSchema = z
+  .object({
+    template: z.string().min(1).optional(),
+    points: z.tuple([z.tuple([trailCoord, trailCoord]), z.tuple([trailCoord, trailCoord]), z.tuple([trailCoord, trailCoord]), z.tuple([trailCoord, trailCoord])]).optional(),
+    front: z.tuple([z.boolean(), z.boolean(), z.boolean(), z.boolean()]).optional(),
+    path: z.enum(['curve', 'line']).optional(),
+    rule: z.enum(['both', 'split', 'start']).optional(),
+    width: z.number().min(1).max(15).optional(),
+    color: z.string().regex(HEX_COLOR_RE).optional(),
+    head: z.enum(['light', 'sparkle']).optional(),
+    head_at_end: z.boolean().optional(),
+    in_frame: z.boolean().optional(),
+    seed: z.number().int().min(0).max(2147483647).optional(),
+  })
+  .strict();
+
+export const trailPayloadSchema = z
+  .object({
+    generation_id: z.string().min(1),
+    options: trailOptionsSchema.optional(),
+  })
+  .strict();
+
+/** saturation（彩度）の options (docs/worker-protocol-payload-finish.md「saturation」)。strength は元の彩度と圧縮後の彩度の混ぜ具合。入力は deliver の出力で、deliver の saturation で圧縮済みの絵を含め worker が判定する。 */
 export const saturationOptionsSchema = z
   .object({
     strength: z.number().min(0).max(1).optional(),
@@ -263,7 +302,7 @@ export const saturationPayloadSchema = z
   })
   .strict();
 
-/** reference（参考画像の解析）の payload (docs/worker-protocol.md「reference」)。画像は R2 の `references/{request_id}` にあり、payload は持たない。 */
+/** reference（参考画像の解析）の payload (docs/worker-protocol-payload-reference.md「reference」)。画像は R2 の `references/{request_id}` にあり、payload は持たない。 */
 export const referencePayloadSchema = z
   .object({
     recipe: z.string().min(1),
@@ -271,7 +310,7 @@ export const referencePayloadSchema = z
   })
   .strict();
 
-/** reference_render（解析結果から選んだタグで描く）の payload (docs/worker-protocol.md「reference_render」)。applied は part 名 → タグ。 */
+/** reference_render（解析結果から選んだタグで描く）の payload (docs/worker-protocol-payload-reference.md「reference_render」)。applied は part 名 → タグ。 */
 export const referenceRenderPayloadSchema = z
   .object({
     reference_request_id: z.string().min(1),

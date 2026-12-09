@@ -103,7 +103,7 @@ export async function promoteGenerationToPreset(db: D1Database, input: PromoteGe
   }
 
   // patches は Request 行から取る。semantic.attributes.patches は生成後に書き換わりうるので正本になれない
-  // (docs/domain-model.md「Preset」不変条件)。全文上書きと redraw/deliver/repair/masked_redraw の出力は patches
+  // (docs/domain-model-preset.md「Preset」不変条件)。全文上書きと redraw/deliver/repair/masked_redraw の出力は patches
   // を持たないのでここで弾かれる。
   let patches: unknown[] = [];
   if (sourceRequest.patches_json) {

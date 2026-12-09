@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { semanticUpdateSchema, ratingUpdateSchema, updateGenerationSchema, setPoseReferenceForGenerationSchema } from '../schemas/generations';
+import { semanticUpdateSchema, ratingUpdateSchema, setPoseReferenceForGenerationSchema } from '../schemas/generations';
 import { assignTagSchema } from '../schemas/tags';
 import { createPublicationSchema } from '../schemas/publications';
 import { putSafetySchema } from '../schemas/safety';
@@ -70,33 +70,6 @@ generations.get('/:id', async (c) => {
   const db = c.env.DB;
   const generation = await getGenerationOr404(db, c.req.param('id'));
   return c.json(await getGenerationDetail(db, origin(c), generation));
-});
-
-generations.patch('/:id', async (c) => {
-  const body = parseOrThrow(updateGenerationSchema, await c.req.json());
-  const db = c.env.DB;
-  const generation = await getGenerationOr404(db, c.req.param('id'));
-
-  if (body.character_id) {
-    const character = await db.prepare('SELECT 1 FROM characters WHERE id = ?').bind(body.character_id).first();
-    if (!character) throw notFound('character');
-  }
-
-  const sets: string[] = [];
-  const binds: unknown[] = [];
-  if (body.note !== undefined) {
-    sets.push('note = ?');
-    binds.push(body.note);
-  }
-  if (body.character_id !== undefined) {
-    sets.push('character_id = ?');
-    binds.push(body.character_id);
-  }
-  binds.push(generation.id);
-  await db.prepare(`UPDATE generations SET ${sets.join(', ')} WHERE id = ?`).bind(...binds).run();
-
-  const updated = await getGenerationOr404(db, generation.id);
-  return c.json(await buildContext(db, origin(c), updated));
 });
 
 generations.put('/:id/semantic', async (c) => {
@@ -200,7 +173,7 @@ generations.post('/:id/publications', async (c) => {
   return c.json({ ...serializePublication(row), warning }, created ? 201 : 200);
 });
 
-// GUI の「基準にする」窓口 (docs/domain-model.md「基準 render の pin」)。MCP set_pose_reference と違い
+// GUI の「基準にする」窓口 (docs/domain-model-preset.md「基準 render の pin」)。MCP set_pose_reference と違い
 // 呼び出し側は recipe/pose を知らないため raw Request から推測する (lib/preset-references.ts)。created_by は 'gui' 固定。
 generations.post('/:id/pose-reference', async (c) => {
   const body = parseOrThrow(setPoseReferenceForGenerationSchema, await c.req.json());

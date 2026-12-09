@@ -2,6 +2,14 @@ import { DOF_VIEWFINDER_LABELS, LIGHT_FROM_CHOICES, LIGHT_SCENE_LABELS } from '.
 
 const LIGHT_FROM_LABELS: Record<string, string> = Object.fromEntries(LIGHT_FROM_CHOICES);
 
+const STROKE_SHADOW_LABELS: Record<string, string> = {
+  deep: 'べた',
+  offset: '離す',
+  hatch: '斜線',
+  halftone: '網点',
+  hatch_fade: '斜線と点',
+};
+
 const OPTION_LABELS: Record<string, string> = {
   method: '方法',
   deliver_only: 'deliver only',
@@ -20,7 +28,9 @@ const OPTION_LABELS: Record<string, string> = {
   keep_legwear: 'keep legwear',
   backdrop: '背景',
   light: '光源',
-  stroke_light: '紫縁',
+  stroke_light: '光の向き',
+  outline_style: 'フチの形',
+  stroke_shadow: '影',
   outlines: 'フチ',
   repair: '部分描き直し',
   repair_regions: '描き直す範囲',
@@ -73,7 +83,7 @@ function optionRows(key: string, value: unknown): Row[] {
   }
   if (key === 'outlines' && Array.isArray(value)) {
     if (value.length === 0) return [[label, 'なし']];
-    return [[label, value.map((o) => (isRecord(o) ? `${formatScalar(o.color)} ${formatScalar(o.width)}%` : formatScalar(o))).join(' → ')]];
+    return [[label, value.map((o) => (isRecord(o) ? `${formatScalar(o.color)} ${formatScalar(o.width)}%${o.side === 'away' ? '（反対側）' : ''}${typeof o.lean === 'number' ? '（寄り）' : ''}` : formatScalar(o))).join(' → ')]];
   }
   if (key === 'light' && isRecord(value)) {
     const scene = typeof value.scene === 'string' ? (LIGHT_SCENE_LABELS[value.scene] ?? value.scene) : formatScalar(value.scene);
@@ -84,8 +94,10 @@ function optionRows(key: string, value: unknown): Row[] {
   if (key === 'stroke_light') {
     if (value === 'even') return [[label, '均等']];
     if (value === 'none') return [[label, '無し']];
-    if (typeof value === 'string') return [[label, `立体（${directionLabel(value)}）`]];
+    if (typeof value === 'string') return [[label, directionLabel(value)]];
   }
+  if (key === 'outline_style' && typeof value === 'string') return [[label, value === 'extruded' ? '立体' : value === 'flat' ? '平ら' : value]];
+  if (key === 'stroke_shadow' && typeof value === 'string') return [[label, STROKE_SHADOW_LABELS[value] ?? value]];
   if (key === 'backdrop') {
     if (value === null) return [[label, '透過 PNG']];
     if (typeof value === 'string' && value.startsWith('#')) return [[label, `単色 ${value}`]];

@@ -132,7 +132,7 @@ export function resolutionStatements(
   ];
 }
 
-// worker-protocol.md「再送レスポンスに含めるもの」: jobs[] は seed/status/comfy_prompt_id + ingest 済み generations。
+// worker-protocol-resume.md「再送レスポンスに含めるもの」: jobs[] は seed/status/comfy_prompt_id + ingest 済み generations。
 // graph は含めない (recipe と seed から再構築できる)。
 export async function buildRequestJobs(db: D1Database, requestId: string) {
   const [jobsResult, generationsResult] = await Promise.all([
@@ -162,7 +162,7 @@ export async function buildRequestJobs(db: D1Database, requestId: string) {
 
 /** 仕上げ系 kind は元になる Generation を Job ごとに指す。generate / import は持たない。 */
 export function requiresSourceGeneration(kind: RequestRow['kind']): boolean {
-  return kind === 'finalize' || kind === 'redraw' || kind === 'repair' || kind === 'masked_redraw' || kind === 'deliver' || kind === 'dof' || kind === 'lens' || kind === 'photo' || kind === 'stage' || kind === 'lighting' || kind === 'saturation';
+  return kind === 'finalize' || kind === 'redraw' || kind === 'repair' || kind === 'masked_redraw' || kind === 'deliver' || kind === 'dof' || kind === 'lens' || kind === 'photo' || kind === 'stage' || kind === 'trail' || kind === 'lighting' || kind === 'saturation';
 }
 
 export interface CreateRequestJobInput {

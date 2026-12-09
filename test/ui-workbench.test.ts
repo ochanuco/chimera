@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { clearGenerationData, createGeneration, postJson, req } from './helpers';
 import { appJs } from '../src/ui/static';
 import { formatImageMetaText } from '../src/lib/image-meta';
+import trailPlanFixture from './fixtures/trail_plan.json';
 
 beforeEach(async () => {
   await clearGenerationData();
@@ -109,19 +110,24 @@ describe('GET /work/:shortId', () => {
     expect((await req('/work/nope00')).status).toBe(404);
   });
 
-  it('renders the six-phase stepper, every phase form, and the tree and picks for the client', async () => {
+  it('renders the seven-phase stepper, every phase form, and the tree and picks for the client', async () => {
     const { generation: root } = await createGeneration();
     const hires = await derive(root, 'redraw', { method: 'hires' });
     expect((await postJson(`/api/v1/workbenches/${root.id}`, { picks: { '1': { generation_id: hires.id } } }, 'PUT')).status).toBe(200);
 
     const html = await (await req(`/work/${root.short_id}?at=${hires.short_id}`)).text();
     expect(html).toContain('data-workbench=');
-    for (const label of ['元絵', '1. 描き直し', '2. フチ', '3. 彩度', '4. 背景', '5. 光', '6. ボケ']) expect(html).toContain(label);
-    for (const phase of [1, 2, 3, 4, 5, 6]) expect(html).toContain(`data-wb-form="${phase}"`);
-    expect(html).not.toContain('data-wb-form="7"');
+    for (const label of ['元絵', '1. 描き直し', '2. 彩度', '3. フチ', '4. 背景', '5. 軌跡', '6. 光', '7. ボケ']) expect(html).toContain(label);
+    expect(html.indexOf('4. 背景')).toBeLessThan(html.indexOf('5. 軌跡'));
+    expect(html.indexOf('5. 軌跡')).toBeLessThan(html.indexOf('6. 光'));
+    expect(html.indexOf('2. 彩度')).toBeLessThan(html.indexOf('3. フチ'));
+    expect(html.indexOf('data-wb-form="2"')).toBeLessThan(html.indexOf('data-wb-form="3"'));
+    for (const phase of [1, 2, 3, 4, 5, 6, 7]) expect(html).toContain(`data-wb-form="${phase}"`);
+    expect(html).not.toContain('data-wb-form="8"');
+    expect(html).toContain('/ 7</p>');
     expect(html).not.toContain('2. 部分');
     expect(html).toContain('href="/work"');
-    expect(html).not.toContain('既定');
+    expect(html.replaceAll('既定に戻す', '')).not.toContain('既定');
 
     const initial = /data-initial="([^"]*)"/.exec(html)?.[1]?.replaceAll('&quot;', '"') ?? '';
     const data = JSON.parse(initial) as { tree: { nodes: { short_id: string; phase: number | null }[] }; picks: Record<string, { generation_id: string }>; at: string };
@@ -156,17 +162,24 @@ describe('GET /work/:shortId', () => {
     expect(appJs).toContain("node.cutout ? '/g/' + node.short_id + '/assets/cutout'");
   });
 
-  it('lets phases 3 to 6 take a cut redraw and offers a cut-out without outlines otherwise', async () => {
+  it('lets phases 4, 6 and 7 take a cut redraw and offers a cut-out without outlines or compression otherwise', async () => {
     const { generation: root } = await createGeneration();
     const html = await (await req(`/work/${root.short_id}`)).text();
-    for (const phase of ['3', '4', '5', '6']) {
+    for (const phase of ['4', '6', '7']) {
       const start = html.indexOf(`data-wb-form="${phase}"`);
       expect(html.slice(start, start + 600)).toContain('data-wb-cut-out');
+    }
+    for (const phase of ['2', '3', '5']) {
+      const start = html.indexOf(`data-wb-form="${phase}"`);
+      const end = html.indexOf(`data-wb-form="${Number(phase) + 1}"`);
+      expect(html.slice(start, Math.min(start + 600, end))).not.toContain('data-wb-cut-out');
     }
     expect(html).toContain('フチなしで切り抜く');
     expect(appJs).toContain("return node.kind === 'redraw' && !!node.cutout;");
     expect(appJs).toContain("if (needsCutOut()) return '切り抜かれていません';");
-    expect(appJs).toContain("var options = { transparent: true, outlines: [] };");
+    expect(appJs).toContain("[4, 6, 7].indexOf(wb.active) >= 0 && !isCutOut(input) && ['stage', 'trail', 'lighting'].indexOf(input.kind) < 0");
+    expect(appJs).toContain("var options = { transparent: true, outlines: [], saturation: 0 };");
+    expect(appJs).toContain('goStep(3);');
     expect(appJs).toContain("'gui:workbench:deliver:' + input.short_id + ':' + crypto.randomUUID()");
   });
 
@@ -201,42 +214,59 @@ describe('GET /work/:shortId', () => {
     expect(byId.get(root.short_id)).toBe(false);
   });
 
-  it('phase 2 cuts out transparent with the outline editor open and finishing controls in closed details', async () => {
+  it('phase 3 cuts out transparent with the outline editor open and finishing controls in closed details', async () => {
     const { generation: root } = await createGeneration();
     const html = await (await req(`/work/${root.short_id}`)).text();
-    const form = html.slice(html.indexOf('data-wb-form="2"'), html.indexOf('data-wb-form="3"'));
+    const form = html.slice(html.indexOf('data-wb-form="3"'), html.indexOf('data-wb-form="4"'));
     expect(form).not.toContain('data-wb-bg=');
     expect(form).toMatch(/<input type="radio" name="backdrop" value="transparent" checked/);
     expect(form).toMatch(/<details class="wb-acc" open="">\s*<summary>\s*フチ/);
     expect(form).toContain('data-outline-editor');
-    expect(form).toContain('一番外の陰影');
+    expect(form).toContain('光の向き');
+    expect(form).toContain('data-outline-style-default="extruded"');
+    expect(form).toContain('data-stroke-default="n"');
+    expect(form).toMatch(/data-style-value="extruded">\s*立体/);
+    expect(form).toMatch(/data-style-value="flat">\s*平ら/);
+    expect(form).toMatch(/data-compass="stroke" data-value="n"/);
+    expect(form).toContain('既定に戻す');
+    for (const gone of ['data-outline-row', 'data-outline-add', 'data-shadow-value', 'data-outline-lean']) expect(form).not.toContain(gone);
+    expect(appJs).toContain('options.outline_style = outlineOptions.outline_style;');
+    expect(appJs).not.toContain('options.stroke_shadow');
+    expect(appJs).not.toContain('options.outlines = ');
     expect(form).not.toContain('name="repin"');
     for (const name of ['recolor', 'skin', 'keep_legwear', 'wb_deliver_size']) expect(form).not.toContain(`name="${name}"`);
     expect(appJs).not.toMatch(/recolor|keep_legwear|deliver_size|name="skin"/);
     expect(form).toContain('切り抜きは 2 回目から使い回します');
   });
 
-  it('phase 3 compresses saturation with a strength slider defaulting to the catalog value', async () => {
+  it('phase 2 compresses saturation with a strength slider defaulting to the catalog value', async () => {
     const recipe = `wb-sat-${crypto.randomUUID()}`;
     const catalog = { schema_version: 3, recipes: [{ name: recipe, poses: [] }], patches: {}, saturation: { strength: { min: 0, max: 1, default: 0.6 } } };
     expect((await postJson('/api/v1/catalogs/production', catalog, 'PUT')).status).toBe(200);
     const { generation: root } = await createGeneration({ requestOverrides: { recipe } });
     const html = await (await req(`/work/${root.short_id}`)).text();
-    const form = html.slice(html.indexOf('data-wb-form="3"'), html.indexOf('data-wb-form="4"'));
+    const form = html.slice(html.indexOf('data-wb-form="2"'), html.indexOf('data-wb-form="3"'));
     expect(form).toMatch(/name="wb_saturation_strength" min="0" max="1" step="0.05" value="0.6"/);
     expect(form).toContain('data-wb-saturation-readout');
     expect(appJs).toContain("return { kind: 'saturation', options: { strength: rangeValue('wb_saturation_strength') } };");
   });
 
-  it('phase 4 offers patterns with a shadow toggle, or a photo with upload, placement and height', async () => {
+  it('phase 3 outlines a phase-2 saturation as it is and a skipped 2 without compression', () => {
+    expect(appJs).toContain("if (wb.active === 3 && input.delivered && input.phase !== 2) return '納品済み';");
+    expect(appJs).toContain("if (activeInputNode().kind !== 'saturation') options.saturation = 0;");
+    expect(appJs).not.toContain('納品で彩度を圧縮済み');
+  });
+
+  it('phase 4 offers patterns, or a photo with upload, placement and height', async () => {
     const { generation: root } = await createGeneration();
     const html = await (await req(`/work/${root.short_id}`)).text();
     const form = html.slice(html.indexOf('data-wb-form="4"'), html.indexOf('data-wb-form="5"'));
     expect(form).toContain('data-wb-stage-mode="pattern"');
     expect(form).toContain('data-wb-stage-mode="photo"');
     expect(form).toMatch(/<input type="radio" name="backdrop" value="random" checked[^>]*>\s*<span class="backdrop-option-label">ランダム/);
-    expect(form).toMatch(/class="wb-pill wb-pill-on" data-wb-shadow="on"/);
-    expect(form).toContain('data-wb-shadow="off"');
+    expect(form).not.toContain('data-wb-shadow');
+    expect(appJs).toContain('stageOptions.shadow_from = null;');
+    expect(appJs).not.toContain('shadowDirection');
     expect(form).toMatch(/class="wb-pill wb-pill-on" data-wb-framed="on"/);
     expect(form).toContain('data-wb-framed="off"');
     expect(form).toMatch(/data-wb-stage-scene[^>]*hidden/);
@@ -254,14 +284,211 @@ describe('GET /work/:shortId', () => {
     expect(html).toContain(`data-wb-photo="${photo.short_id}"`);
   });
 
-  it('phase 5 lights with a strength slider and an optional direction', async () => {
+  it('phase 6 lights with a strength slider and an optional direction', async () => {
     const { generation: root } = await createGeneration();
     const html = await (await req(`/work/${root.short_id}`)).text();
-    const form = html.slice(html.indexOf('data-wb-form="5"'), html.indexOf('data-wb-form="6"'));
+    const form = html.slice(html.indexOf('data-wb-form="6"'), html.indexOf('data-wb-form="7"'));
     expect(form).toContain('name="wb_lighting_strength"');
     expect(form).toContain('data-wb-lighting-none');
     expect(form).toContain('data-compass="lighting"');
     for (const scene of ['sunset', 'moon']) expect(form).toContain(`data-wb-lighting-scene="${scene}"`);
+  });
+
+  it('phase 5 draws a trail: template thumbnails from the catalog, front / back per point, path, rule, width, colour and head', async () => {
+    const recipe = `wb-trail-${crypto.randomUUID()}`;
+    const catalog = {
+      schema_version: 3,
+      recipes: [{ name: recipe, poses: [], trail: { color: '#6f5c78' } }],
+      patches: {},
+      trail: {
+        templates: [
+          { name: 'tsu', label: 'つ', points: [[0.2, 0.2], [0.8, 0.3], [0.7, 0.8], [0.3, 0.9]], front: [false, false, true, true] },
+          { name: 'z', label: 'Z', points: [[0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9]], front: [true, false, false, true] },
+        ],
+        default_template: 'tsu',
+        paths: ['curve', 'line'],
+        rules: ['both', 'split', 'start'],
+        heads: ['light', 'sparkle'],
+        width: { min: 1, max: 15, default: 5 },
+        point_range: [-1, 2],
+      },
+    };
+    expect((await postJson('/api/v1/catalogs/production', catalog, 'PUT')).status).toBe(200);
+    const { generation: root } = await createGeneration({ requestOverrides: { recipe } });
+    const html = await (await req(`/work/${root.short_id}`)).text();
+    const form = html.slice(html.indexOf('data-wb-form="5"'), html.indexOf('data-wb-form="6"'));
+    for (const name of ['tsu', 'z']) {
+      expect(form).toContain(`data-wb-trail-template="${name}"`);
+      expect(form).toContain(`<canvas width="40" height="60" data-wb-trail-thumb="${name}">`);
+    }
+    for (const i of [0, 1, 2, 3]) expect(form).toContain(`data-wb-trail-front="${i}" aria-pressed="false"`);
+    expect(form.match(/data-wb-trail-front=/g)).toHaveLength(4);
+    expect(form).not.toContain('data-value="front"');
+    expect(form).toContain('data-wb-trail-mirror');
+    expect(form).toContain('左右反転');
+    expect(appJs).toContain('wb.trail.front[frontIndex] = !wb.trail.front[frontIndex];');
+    expect(appJs).toContain("b.setAttribute('aria-pressed', front ? 'true' : 'false');");
+    expect(appJs).toContain('return [wbRound(1 - q[0]), q[1]];');
+    expect(appJs).toContain("var show = trailEditing() && role === 'input' && overlay.offsetWidth > 0;");
+    expect(appJs).toContain("if (!pane || pane.getAttribute('data-wb-role') !== 'input') return;");
+    for (const path of ['curve', 'line']) expect(form).toContain(`data-wb-trail-path="${path}"`);
+    for (const rule of ['both', 'split', 'start']) expect(form).toContain(`data-wb-trail-rule="${rule}"`);
+    for (const head of ['light', 'sparkle']) expect(form).toContain(`data-wb-trail-head="${head}"`);
+    expect(form).toContain('name="wb_trail_width" min="1" max="15" step="0.5" value="5"');
+    expect(form).toContain('name="wb_trail_color" value="#6f5c78" data-wb-trail-color-default="#6f5c78"');
+    expect(form).toContain('name="wb_trail_head_at_end" checked');
+    expect(form).toContain('name="wb_trail_in_frame" checked');
+    const initial = /data-initial="([^"]*)"/.exec(html)?.[1]?.replaceAll('&quot;', '"') ?? '';
+    const data = JSON.parse(initial) as { trail: { defaultTemplate: string; templates: { name: string }[]; pointRange: number[] } };
+    expect(data.trail.defaultTemplate).toBe('tsu');
+    expect(data.trail.templates.map((t) => t.name)).toEqual(['tsu', 'z']);
+    expect(data.trail.pointRange).toEqual([-1, 2]);
+    expect(appJs).toContain("if (wb.active === 5 && input.kind !== 'stage') return '先に 4 背景 を付けてください';");
+    expect(appJs).toContain("track('trail.template_select', { template: trailName });");
+  });
+
+  it('phase 5 has no controls without a catalog trail', async () => {
+    const { generation: root } = await createGeneration();
+    const html = await (await req(`/work/${root.short_id}`)).text();
+    const form = html.slice(html.indexOf('data-wb-form="5"'), html.indexOf('data-wb-form="6"'));
+    expect(form).toContain('data-wb-unavailable');
+    expect(form).not.toContain('data-wb-trail-template');
+    expect(appJs).toContain("if (wb.active === 5 && !trailCatalog) return 'カタログに軌跡がありません';");
+  });
+
+  it('samples the trail guide with the worker centripetal Catmull-Rom and colours stretches by the rule', () => {
+    const start = appJs.indexOf('function wbCatmull(');
+    const end = appJs.indexOf('var WB_TRAIL_FRONT');
+    const pieces = new Function(`${appJs.slice(start, end)}; return wbTrailPieces;`)() as (
+      points: number[][],
+      front: boolean[],
+      rule: string,
+      curve: boolean,
+      w: number,
+      h: number,
+    ) => { front: boolean; pts: number[][] }[];
+    const points = [[0, 0], [1, 0], [1, 1], [0, 1]];
+    const front = [true, false, false, true];
+    expect(pieces(points, front, 'both', true, 100, 200).map((p) => p.front)).toEqual([false, false, false]);
+    expect(pieces(points, front, 'start', true, 100, 200).map((p) => p.front)).toEqual([true, false, false]);
+    expect(pieces(points, front, 'split', true, 100, 200).map((p) => p.front)).toEqual([true, false, false, false, true]);
+    const curve = pieces(points, front, 'both', true, 100, 200);
+    expect(curve[0]!.pts[0]).toEqual([0, 0]);
+    expect(curve[2]!.pts.at(-1)![0]).toBeCloseTo(0);
+    expect(curve[2]!.pts.at(-1)![1]).toBeCloseTo(200);
+    const line = pieces(points, front, 'both', false, 100, 200);
+    expect(line[1]!.pts[8]).toEqual([100, 100]);
+  });
+
+  // test/fixtures/trail_plan.json is a copy of chagama's tests/fixtures/trail_plan.json, which the worker's own plan() is checked against.
+  it('builds the same trail plan as the worker for the shared fixture', () => {
+    const start = appJs.indexOf('function wbCatmull(');
+    const end = appJs.indexOf('var WB_TRAIL_FRONT');
+    const lib = new Function(`${appJs.slice(start, end)}; return { plan: wbTrailPlan, rng: wbTrailRng };`)() as {
+      plan: (trail: unknown, height: number, width: number, lightGround: boolean) => { body: unknown[][]; head: unknown[]; front: unknown[]; head_in_front: boolean };
+      rng: (seed: number) => { random: () => number };
+    };
+    const rng = lib.rng(7);
+    expect([0, 1, 2, 3, 4].map(() => rng.random())).toEqual(trailPlanFixture.rng_seed_7);
+
+    function close(got: unknown, want: unknown, at: string): void {
+      if (typeof want === 'number') {
+        expect(typeof got, at).toBe('number');
+        expect(Math.abs((got as number) - want), at).toBeLessThanOrEqual(1e-6 * Math.max(1, Math.abs(want)));
+      } else if (Array.isArray(want)) {
+        expect(Array.isArray(got) && got.length, at).toBe(want.length);
+        want.forEach((w, i) => close((got as unknown[])[i], w, `${at}.${i}`));
+      } else {
+        expect(got, at).toBe(want);
+      }
+    }
+    expect(trailPlanFixture.cases.length).toBeGreaterThan(0);
+    for (const c of trailPlanFixture.cases) {
+      const drawn = lib.plan(c.trail, c.height, c.width, c.light_ground);
+      const counts: Record<string, number> = {};
+      for (const prim of drawn.body) counts[prim[0] as string] = (counts[prim[0] as string] ?? 0) + 1;
+      expect(counts, c.name).toEqual(c.counts);
+      expect(drawn.head_in_front, c.name).toBe(c.head_in_front);
+      close(drawn.body.slice(0, 60), c.body_head, `${c.name} body head`);
+      close(drawn.body.slice(-60), c.body_tail, `${c.name} body tail`);
+      close(drawn.head, c.head, `${c.name} head`);
+      close(drawn.front, c.front, `${c.name} front`);
+    }
+  });
+
+  it('converts the stage frame to the back box the worker clips the back of the trail to', () => {
+    const start = appJs.indexOf('function wbTrailBackBox(');
+    const backBox = new Function(`${appJs.slice(start, appJs.indexOf('var WB_TRAIL_FRONT'))}; return wbTrailBackBox;`)() as (p: unknown) => number[] | null;
+    expect(backBox({})).toBeNull();
+    expect(backBox({ frame: { box: [0.05, 0.05, 0.95, 0.95] } })).toEqual([0.05, 0.05, 0.95, 0.95]);
+    const box = backBox({ frame: { box: [0.1, 0.2, 0.9, 0.8], canvas: [0, 0.1, 1, 0.9] } })!;
+    [0.1, 0.125, 0.9, 0.875].forEach((v, i) => expect(box[i]).toBeCloseTo(v, 12));
+  });
+
+  it('phase 5 previews the trail live and sends the seed it previewed', async () => {
+    const recipe = `wb-trail-seed-${crypto.randomUUID()}`;
+    const catalog = {
+      schema_version: 3,
+      recipes: [{ name: recipe, poses: [], trail: { color: '#6f5c78' } }],
+      patches: {},
+      trail: {
+        templates: [{ name: 'tsu', label: 'つ', points: [[0.02, 0.34], [0.72, 0.2], [1, 0.52], [0.22, 0.94]], front: [false, false, true, true] }],
+        default_template: 'tsu',
+        paths: ['curve', 'line'],
+        rules: ['both', 'split', 'start'],
+        heads: ['light', 'sparkle'],
+        width: { min: 1, max: 15, default: 5 },
+        point_range: [-1, 2],
+      },
+    };
+    expect((await postJson('/api/v1/catalogs/production', catalog, 'PUT')).status).toBe(200);
+    const { generation: root } = await createGeneration({ requestOverrides: { recipe } });
+    const html = await (await req(`/work/${root.short_id}`)).text();
+    const form = html.slice(html.indexOf('data-wb-form="5"'), html.indexOf('data-wb-form="6"'));
+    expect(form).toContain('data-wb-trail-reseed');
+    expect(form).toContain('散らし直す');
+    expect(appJs).toContain('trailSeed: Math.floor(Math.random() * 2147483648)');
+    expect(appJs).toContain('seed: wb.trailSeed,');
+    expect(appJs).toContain("if (k === 5) return { kind: 'trail', options: trailOptions() };");
+    for (const role of ['layer-backdrop', 'layer-outline', 'layer-figure']) expect(appJs).toContain(`image('${role}')`);
+    expect(appJs).toContain("'/api/v1/generations/' + encodeURIComponent(node.id) + '/context'");
+  });
+
+  it('draws the overlays once a pane is laid out, and the loupe magnifies the trail preview while it is shown', () => {
+    const layout = appJs.slice(appJs.indexOf('    function layoutPane(pane) {'), appJs.indexOf('    // Fills a pane with the image'));
+    expect(layout).toContain('if (wb.onLayout) wb.onLayout();');
+    expect(appJs).toContain('wb.onLayout = function () {');
+    const loupes = appJs.slice(appJs.indexOf('    function updateLoupes() {'), appJs.indexOf('    function renderLoupeControls() {'));
+    expect(loupes).toContain("var preview = qs('.wb-trail-preview', overlay);");
+    expect(loupes).toContain('lctx.drawImage(preview, l.bgX, l.bgY, l.bgW, l.bgH);');
+    expect(loupes).toContain("var src = (img.currentSrc || img.src)");
+  });
+
+  it('picks the random backdrop among the non-night patterns only', async () => {
+    const recipe = `wb-night-${crypto.randomUUID()}`;
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+    const catalog = {
+      schema_version: 3,
+      recipes: [
+        {
+          name: recipe,
+          poses: [],
+          deliver: {
+            backdrops: [
+              { name: 'stickers', label: 'ステッカー', thumbnail: png, night: false },
+              { name: 'stickers-night', label: 'ステッカー（夜）', thumbnail: png, night: true },
+            ],
+          },
+        },
+      ],
+      patches: {},
+    };
+    expect((await postJson('/api/v1/catalogs/production', catalog, 'PUT')).status).toBe(200);
+    const { generation: root } = await createGeneration({ requestOverrides: { recipe } });
+    const html = await (await req(`/work/${root.short_id}`)).text();
+    expect(html).toContain('value="stickers" data-backdrop-pattern="true"/>');
+    expect(html).toContain('value="stickers-night" data-backdrop-pattern="true" data-backdrop-night=""/>');
+    expect(appJs).toContain('input[name="backdrop"][data-backdrop-pattern]:not([data-backdrop-night])');
   });
 
   it('keeps the run button and its error in a footer outside the scrolling panel body', async () => {
@@ -273,7 +500,7 @@ describe('GET /work/:shortId', () => {
     expect(foot).toBeGreaterThan(body);
     expect(html.indexOf('data-wb-run')).toBeGreaterThan(foot);
     expect(html.indexOf('data-wb-error')).toBeGreaterThan(foot);
-    expect(html.indexOf('data-wb-form="6"')).toBeLessThan(foot);
+    expect(html.indexOf('data-wb-form="7"')).toBeLessThan(foot);
   });
 
   it('captions both panes with the same resolution and size text as the Generation page', () => {
@@ -308,12 +535,12 @@ describe('GET /work/:shortId', () => {
     }
   });
 
-  it('summarises the outline list in the フチ summary', () => {
+  it('summarises the outline style in the フチ summary', () => {
     expect(appJs).toContain('function outlineSummaryText(editor)');
-    expect(appJs).toContain("OUTLINE_COLOR_NAMES = { '#ffffff': '白', '#885b80': '紫' }");
+    expect(appJs).toContain("return outlineStyleValue(editor) === 'flat' ? '平ら' : '立体 · 光 ' + outlineStrokeValue(editor);");
   });
 
-  it('phase 6 has the F-number slider over the catalog stops, the three scope boxes, the viewfinder choices and the photo dials', async () => {
+  it('phase 7 has the F-number slider over the catalog stops, the three scope boxes, the viewfinder choices and the photo dials', async () => {
     const recipe = `wb-dof-${crypto.randomUUID()}`;
     const catalog = {
       schema_version: 3,
@@ -324,7 +551,7 @@ describe('GET /work/:shortId', () => {
     expect((await postJson('/api/v1/catalogs/production', catalog, 'PUT')).status).toBe(200);
     const { generation: root } = await createGeneration({ requestOverrides: { recipe } });
     const html = await (await req(`/work/${root.short_id}`)).text();
-    const form = html.slice(html.indexOf('data-wb-form="6"'));
+    const form = html.slice(html.indexOf('data-wb-form="7"'));
     expect(form).toContain('data-dof-stops="[2.8,4,5.6,8]"');
     for (const name of ['wb_dof_tilt', 'wb_dof_nearer', 'wb_dof_bokeh', 'wb_dof_focal_length']) expect(form).toContain(`name="${name}"`);
     expect(form).toMatch(/<option value="85mm" selected/);
@@ -359,12 +586,13 @@ describe('workbench client script', () => {
     expect(appJs).toContain("kind: 'deliver'");
     expect(appJs).toContain("var redrawOptions = { method: 'hires', hires: Number(");
     expect(appJs).toContain("kind: 'stage'");
+    expect(appJs).toContain("kind: 'trail'");
     expect(appJs).toContain("kind: 'lighting'");
     expect(appJs).toContain("kind: 'saturation'");
     expect(appJs).toContain('function sceneOf(node)');
     expect(appJs).toContain('stageOptions.light = null');
-    expect(appJs).toContain('var WB_FRAME_BOX = [0.05, 0.05, 0.95, 0.95];');
-    expect(appJs).toContain("sides: { top: 'out', right: 'out', bottom: 'out', left: 'out' }");
+    expect(appJs).toContain('var WB_DEFAULT_FRAME = {"box":[0.05,0.05,0.95,0.95],"sides":{"top":"out","right":"out","bottom":"out","left":"out"}};');
+    expect(appJs).toContain('stageOptions.frame = JSON.parse(JSON.stringify(WB_DEFAULT_FRAME))');
   });
 
   it('saves picks as the whole map through the workbench endpoint, truncating by lineage', () => {

@@ -30,7 +30,7 @@ CREATE INDEX idx_requests_worker_id ON requests(worker_id);
 
 -- Backfill: batch_id が付いていない既存 Run のうち、Experiment が base_recipe を
 -- 持ち active / stabilized なものについて requests 行を起票する
--- (docs/worker-protocol.md「ExperimentRun 由来の generate」の移行手順)。
+-- (docs/worker-protocol-resume.md「ExperimentRun 由来の generate」の移行手順)。
 -- id は UUIDv7 ではなく `bf-{run_id}` — 一度きりの backfill 行だけの例外
 -- (docs/worker-protocol.md の requests テーブル節に注記)。
 -- payload_hash は TS 側の SHA-256 (kind + "\n" + canonical JSON) を SQL では

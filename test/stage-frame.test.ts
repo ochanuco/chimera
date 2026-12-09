@@ -163,11 +163,12 @@ describe('frame editor page', () => {
 });
 
 describe('frame editor entry points and assets', () => {
-  it('shows the 枠に入れる link on the detail page only with layers', async () => {
+  it('keeps the frame editor off the detail page even with layers (the workbench stage phase links to it)', async () => {
     const { generation } = await createGeneration();
-    expect(await (await req(`/g/${generation.short_id}`)).text()).not.toContain('枠に入れる');
     await addLayers(generation.id);
-    expect(await (await req(`/g/${generation.short_id}`)).text()).toContain(`href="/frame/${generation.short_id}"`);
+    const html = await (await req(`/g/${generation.short_id}`)).text();
+    expect(html).not.toContain('枠に入れる');
+    expect(html).not.toContain(`href="/frame/${generation.short_id}"`);
   });
 
   it('serves frame.js as immutable javascript that parses', async () => {
@@ -191,5 +192,23 @@ describe('findStageFrameDefaults', () => {
     });
     expect(findStageFrameDefaults({ stage: { frame: {} } } as never)).toEqual({ sides: null, line: null, rim: null, paper: null, expand: null });
     expect(findStageFrameDefaults({} as never)).toBeNull();
+  });
+
+  it("lays the recipe's own line and rim over the shared frame", () => {
+    const doc = {
+      recipes: [
+        { name: 'yukari' },
+        { name: 'akari', stage: { frame: { line: { color: '#56321a' }, rim: { color: '#33200f', width: 0.25 } } } },
+      ],
+      stage: { frame: { sides: { top: 'out' }, line: { color: '#4a3152', width: 0.6, pattern: 'solid' }, rim: { color: '#2e2236', width: 0.25 }, paper: '#ffffff' } },
+    };
+    expect(findStageFrameDefaults(doc as never, 'akari')).toMatchObject({
+      sides: { top: 'out' },
+      line: { color: '#56321a', width: 0.6, pattern: 'solid' },
+      rim: { color: '#33200f', width: 0.25 },
+      paper: '#ffffff',
+    });
+    expect(findStageFrameDefaults(doc as never, 'yukari')).toEqual(findStageFrameDefaults(doc as never));
+    expect(findStageFrameDefaults(doc as never, 'unknown')?.line).toEqual({ color: '#4a3152', width: 0.6, pattern: 'solid' });
   });
 });

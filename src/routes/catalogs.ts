@@ -24,7 +24,6 @@ catalogs.put('/:recipe_ref', async (c) => {
   const row = await putCatalog(c.env.DB, recipeRef, doc);
   return c.json({
     recipe_ref: row.recipe_ref,
-    worker_id: row.worker_id,
     published_at: row.published_at,
     updated_at: row.updated_at,
     ...summarizeCatalog(doc),
@@ -39,13 +38,13 @@ catalogs.get('/:recipe_ref', async (c) => {
     recipe_ref: found.row.recipe_ref,
     published_at: found.row.published_at,
     updated_at: found.row.updated_at,
-    worker_id: found.row.worker_id,
     ...found.doc,
   });
 });
 
-// Decodes catalog `backdrops[].thumbnail` (a data: URI) and serves it as a PNG. Callers
-// cache-bust this otherwise-immutable URL with a `?v=<catalog updated_at>` query.
+// Decodes catalog `backdrops[].thumbnail` (a data: URI) and serves it as a PNG; `?recipe=` picks that
+// recipe's `deliver.backdrops` (same names, different colours). Callers cache-bust this
+// otherwise-immutable URL with a `?v=<catalog updated_at>` query.
 catalogs.get('/:recipe_ref/backdrops/:file', async (c) => {
   const recipeRef = requireRecipeRef(c.req.param('recipe_ref'));
   const file = c.req.param('file');
@@ -54,7 +53,7 @@ catalogs.get('/:recipe_ref/backdrops/:file', async (c) => {
 
   const found = await getCatalog(c.env.DB, recipeRef);
   if (!found) throw notFound('recipe catalog');
-  const bytes = decodeBackdropThumbnail(found.doc, name);
+  const bytes = decodeBackdropThumbnail(found.doc, name, c.req.query('recipe'));
   if (!bytes) throw notFound('backdrop thumbnail');
 
   return new Response(bytes, {

@@ -14,6 +14,7 @@ import {
   photoOptionsSchema,
   stageOptionsSchema,
   lightingOptionsSchema,
+  trailOptionsSchema,
   saturationOptionsSchema,
   deliverProfileRefSchema,
 } from './request-payloads';
@@ -32,6 +33,8 @@ export const idInputSchema = z.object({ id: z.string().min(1) });
 export const getRunInputSchema = z.object({ run_id: z.string().min(1) });
 
 export const getGenerationImageInputSchema = z.object({ short_id: z.string().min(1), width: z.number().optional(), asset: z.string().min(1).optional() });
+
+export const getReferenceImageInputSchema = z.object({ reference: z.string().min(1), width: z.number().optional() });
 
 export const attachGenerationInputSchema = z.object({ run_id: z.string().min(1), generation_id: z.string().min(1) });
 
@@ -56,7 +59,6 @@ export const createExperimentInputSchema = z
   .object({
     name: z.string().min(1),
     description: z.string().optional(),
-    character_id: z.string().min(1).optional(),
     recipe: z.string().min(1),
     parameters: jsonObject.optional(),
     seeds: z.array(z.number().int().nonnegative()).min(1).max(16).optional(),
@@ -178,6 +180,23 @@ export const lightingGenerationInputSchema = z.object({
   idempotency_key: z.string().min(1),
 });
 
+/** `trail_generation` の入力。 */
+export const trailGenerationInputSchema = z.object({
+  generation_id: z.string().min(1),
+  template: trailOptionsSchema.shape.template,
+  points: trailOptionsSchema.shape.points,
+  front: trailOptionsSchema.shape.front,
+  path: trailOptionsSchema.shape.path,
+  rule: trailOptionsSchema.shape.rule,
+  width: trailOptionsSchema.shape.width,
+  color: trailOptionsSchema.shape.color,
+  head: trailOptionsSchema.shape.head,
+  head_at_end: trailOptionsSchema.shape.head_at_end,
+  in_frame: trailOptionsSchema.shape.in_frame,
+  seed: trailOptionsSchema.shape.seed,
+  idempotency_key: z.string().min(1),
+});
+
 /** `saturation_generation` の入力。 */
 export const saturationGenerationInputSchema = z.object({
   generation_id: z.string().min(1),
@@ -217,7 +236,6 @@ export const listGenerationsInputSchema = z.object({
   reference: z.boolean().optional(),
   rating: z.enum(['bad', 'neutral', 'good']).optional(),
   bookmark: z.boolean().optional(),
-  character: z.string().min(1).optional(),
   model: z.array(z.enum(MODEL_FILTER_VALUES)).min(1).optional(),
   phase: z.array(z.enum(PHASES)).min(1).optional(),
   from: z.string().optional(),

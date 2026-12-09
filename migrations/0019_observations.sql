@@ -1,5 +1,5 @@
 -- comfyui-recipes の experiments/<character>/<pose>.jsonl を写した索引
--- (docs/domain-model.md「Observation」)。正本は JSONL 側で、このテーブルは
+-- (docs/domain-model-experiment.md「Observation」)。正本は JSONL 側で、このテーブルは
 -- append-only。id は元レコードの正規化 JSON の SHA-256 なので、同じレコードを
 -- 何度 sync しても同じ行に収束する。pose / component の少なくとも一方が無い
 -- 行は Observation の語彙に乗らないため、テーブルにも入れない。

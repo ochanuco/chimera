@@ -40,6 +40,8 @@ import { withDraftCanvas } from './lib/draft-canvas';
 import { createObservation, getObservation, listObservations } from './lib/observations';
 import { TEMPORARY_RECORD_RETENTION_DAYS } from './lib/temporary-records';
 import { createPublication, serializePublication } from './lib/publications';
+import { getReferenceSafety, isReadableReference, referenceImageKey, referenceVerdict } from './lib/reference-images';
+import { getReferenceByIdOrShortId } from './lib/reference-renders';
 import { computeSafetyVerdict, getSafetyForGeneration, publishWarningFor, type SafetyRating } from './lib/safety';
 import { getGpuStatus } from './lib/gpu-wake';
 import { notifyHub, type Waitable } from './lib/hub-notify';
@@ -59,6 +61,7 @@ import {
   generationLineageInputSchema,
   getCatalogPoseInputSchema,
   getGenerationImageInputSchema,
+  getReferenceImageInputSchema,
   getGenerationInputSchema,
   getPresetInputSchema,
   getRequestInputSchema,
@@ -66,6 +69,7 @@ import {
   idInputSchema,
   lensGenerationInputSchema,
   lightingGenerationInputSchema,
+  trailGenerationInputSchema,
   saturationGenerationInputSchema,
   listCatalogInputSchema,
   listExperimentsInputSchema,
@@ -113,8 +117,24 @@ type Declared<T> = T extends readonly (infer U)[]
     ? { [K in keyof T as string extends K ? never : K]: Declared<T[K]> }
     : T;
 
+/** MCP で返す画像を JPEG に縮める。変換に失敗したら元のまま返す（呼び手が大きさで判断する）。 */
+async function downscaleForInline(env: Bindings, object: R2ObjectBody, width: number | undefined): Promise<{ bytes: Uint8Array; mimeType: string }> {
+  // transform 用と失敗時フォールバック用に body を分ける（成功すればフォールバック側は読まれず捨てられる）。
+  const [forTransform, forFallback] = object.body.tee();
+  try {
+    const result = await env.IMAGE_TRANSFORM.input(forTransform)
+      .transform({ width: clampImageWidth(width), background: JPEG_FLATTEN_BACKGROUND })
+      .output({ format: 'image/jpeg', quality: 72 });
+    return { bytes: new Uint8Array(await result.response().arrayBuffer()), mimeType: 'image/jpeg' };
+  } catch {
+    // 変換失敗（壊れた画像、binding 未提供など）でも tool call 自体は失敗させない。
+    return { bytes: new Uint8Array(await new Response(forFallback).arrayBuffer()), mimeType: object.httpMetadata?.contentType ?? 'image/png' };
+  }
+}
+
 /** get_generation_image だけは image block を返すため jsonResult を通らず、structuredContent を直に組む。 */
 type ImageResult = Declared<StandardSchemaV1.InferOutput<typeof mcpOutputs.get_generation_image>>;
+type ReferenceImageResult = Declared<StandardSchemaV1.InferOutput<typeof mcpOutputs.get_reference_image>>;
 
 // content と structuredContent の両方を返す: outputSchema 宣言時は structuredContent が無いと SDK が
 // ProtocolError にし、outputSchema 未対応の client のため text も要る（MCP SEP-2106 §4.3）。
@@ -177,6 +197,17 @@ function promptPartGuidance(identityOverrideField: string): string {
   );
 }
 
+// 絵を描いて渡すときの規定の流れ。WebUI ワークベンチのフェーズ順（描き直し › 彩度 › フチ › 背景）と同じ。
+// instructions と redraw / saturation / deliver / stage の tool 説明で同じ文を出し、どの client も同じ所まで仕上げる。
+const STANDARD_FINISH_GUIDANCE =
+  'Standard flow for a picture someone asked for (the WebUI workbench order 描き直し › 彩度 › フチ › 背景; follow it unless ' +
+  'the user asks for something else): (a) draw drafts (create_request generate / derive_request / plain_render at the draft ' +
+  'canvas) and show them; (b) on the one the user picks, redraw_generation method hires 2048; (c) saturation_generation on ' +
+  'that output; (d) deliver_generation on the saturation output with backdrop null (transparent) — the outlines; (e) ' +
+  'stage_generation on the delivery with frame "default" and a backdrop (a pattern name or "random") — the framed backdrop. ' +
+  'The stage output is the finished picture; a deliver output alone has outlines but no framed backdrop. trail / lighting / dof / ' +
+  'lens / photo are extras only when asked. ';
+
 /**
  * Server-level guidance in the initialize response: tool descriptions alone leave the client to guess the order
  * of operations, so a client seeing only a rating=good Generation re-invents a pose that already exists in the catalog.
@@ -207,19 +238,22 @@ const MCP_INSTRUCTIONS =
   'Replacing prompt.positive wholesale drops identity tags and trips the identity guard.\n' +
   '7. A redrawn / delivered (or older repaired / masked_redraw) Generation exposes the Generation it was made from as ' +
   '`refines_generation` ({id, short_id, rating}) in get_generation; it is null for a raw Generation. Change a picture ' +
-  'with redraw_generation (one operation per request), then finish it with deliver_generation (cut-out, backdrop, ' +
-  'a list of outlines) and, if wanted, blur the delivered picture with dof_generation (depth of field) and then bend it ' +
+  'with redraw_generation (one operation per request), then finish it with deliver_generation (cut-out, the figure\'s ' +
+  'saturation compressed, then backdrop and a list of outlines in exactly their given colours) and, if wanted, blur the delivered picture with dof_generation (depth of field) and then bend it ' +
   'with lens_generation (fisheye / inverse fisheye). Blur first: dof refuses a lens picture. To shoot a delivered ' +
   'picture like an acrylic stand on location, stand it in an uploaded photo with photo_generation, or step by step: ' +
-  'deliver transparent, stage_generation (a backdrop pattern or a photo), lighting_generation (light it by the ' +
-  'backdrop), then dof_generation. To compress the saturation of a delivered picture (figure and outline, outline colours ' +
-  'included), run saturation_generation on the deliver output before stage_generation / photo_generation / dof_generation.\n' +
-  '8. To compare variants, call create_experiment once per instruction: one arm per variant plus the control as an arm ' +
+  'deliver transparent, stage_generation (a backdrop pattern or a photo), trail_generation (a light trail around the figure, ' +
+  'optional), lighting_generation (light it by the backdrop), then dof_generation. The saturation can be its own step before the outlines, as the WebUI workbench does it ' +
+  '(描き直し › 彩度 › フチ): saturation_generation on the raw or redrawn picture cuts the figure out with no outline and ' +
+  'compresses it, and deliver_generation on that output draws the outlines at that strength, compressing nothing again. ' +
+  'Without that step deliver compresses the figure itself (option saturation, default 1).\n' +
+  '8. ' + STANDARD_FINISH_GUIDANCE + '\n' +
+  '9. To compare variants, call create_experiment once per instruction: one arm per variant plus the control as an arm ' +
   'without patches, all sharing the same seeds. The experiment page shows every generation as a matrix: arms as rows, seeds as columns. ' +
   TEMPORARY_RECORDS_NOTE + '\n' +
-  '9. To try one patch set on every pinned pose, call sweep_patch: one Run per pose at that pose\'s pin seed, no control (the pin is the baseline). ' +
+  '10. To try one patch set on every pinned pose, call sweep_patch: one Run per pose at that pose\'s pin seed, no control (the pin is the baseline). ' +
   'Open the returned check_url to see each result next to its pin.\n' +
-  '10. The tools that queue one request (create_request, derive_request, plain_render and the *_generation tools) wait up to 30 s ' +
+  '11. The tools that queue one request (create_request, derive_request, plain_render and the *_generation tools) wait up to 30 s ' +
   'and return `settled.outcome`: failed (read request.error, fix the input and queue again under a new idempotency_key), ' +
   'submitted (ComfyUI accepted the graph), done, cancelled, or pending (the worker has not reacted yet; follow it with get_request).';
 
@@ -341,7 +375,6 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
             base_recipe: input.recipe,
             base_parameters: mergedBaseParameters(input),
             base_generation_id: input.base_generation_id,
-            character_id: input.character_id,
           },
           arms: input.arms,
           idempotency_key: input.idempotency_key,
@@ -471,7 +504,6 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
           status: experiment.status,
           base_recipe: experiment.base_recipe,
           base_generation_id: experiment.base_generation_id,
-          character_id: experiment.character_id,
         },
         generations,
       });
@@ -561,23 +593,7 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
       const object = await bucket.get(sourceKey);
       if (!object) throw notFound('image');
 
-      // transform 用と失敗時フォールバック用に body を分ける（成功すればフォールバック側は読まれず捨てられる）。
-      const [forTransform, forFallback] = object.body.tee();
-
-      let bytes: Uint8Array;
-      let mimeType: string;
-      try {
-        const result = await env.IMAGE_TRANSFORM.input(forTransform)
-          .transform({ width: clampImageWidth(width), background: JPEG_FLATTEN_BACKGROUND })
-          .output({ format: 'image/jpeg', quality: 72 });
-        bytes = new Uint8Array(await result.response().arrayBuffer());
-        mimeType = 'image/jpeg';
-      } catch {
-        // 変換失敗（壊れた画像、binding 未提供など）でも tool call 自体は失敗させない。
-        // 元画像がキャップ内に収まればそのまま返し、収まらなければポインタに落とす。
-        bytes = new Uint8Array(await new Response(forFallback).arrayBuffer());
-        mimeType = object.httpMetadata?.contentType ?? 'image/png';
-      }
+      const { bytes, mimeType } = await downscaleForInline(env, object, width);
 
       if (bytes.length > MAX_RETURNED_IMAGE_BYTES) {
         return pointer(`image is ${bytes.length} bytes, over the ${MAX_RETURNED_IMAGE_BYTES} byte inline limit.`);
@@ -594,6 +610,54 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
           reason: null,
           verdict,
         } satisfies ImageResult,
+      };
+    },
+  );
+
+  server.registerTool(
+    'get_reference_image',
+    {
+      outputSchema: mcpOutputs.get_reference_image,
+      description:
+        'Fetch the uploaded picture of a reference (the /references analysis input) by short_id (or id), downscaled to JPEG ' +
+        'like get_generation_image (width 256-1024, default 768). A reference picture is normally deleted right after the ' +
+        "worker analyses it; it is kept for 24 hours after upload only when the worker's content rating of it (WD tagger, " +
+        'same thresholds as get_generation_image) is none or caution. Otherwise (sensitive, block, not rated, already deleted ' +
+        'or not analysed yet) no image is returned, only the reason. Use it to check why an analysis (pose, cut-out, hair ' +
+        'mask) went wrong; never repost the picture.',
+      inputSchema: getReferenceImageInputSchema,
+      annotations: { readOnlyHint: true },
+    },
+    async ({ reference, width }) => {
+      const row = await getReferenceByIdOrShortId(db, reference);
+      const safety = await getReferenceSafety(db, row.id);
+      const verdict = safety ? referenceVerdict(safety).verdict : null;
+      const shortId = row.short_id ?? row.id;
+      const canonicalUrl = `${origin}/references/${shortId}`;
+      const base = { short_id: shortId, canonical_url: canonicalUrl, status: row.status, verdict };
+      const pointer = (reason: string) => ({
+        content: [{ type: 'text' as const, text: `${reason} See ${canonicalUrl}` }],
+        structuredContent: { ...base, inlined: false, mime_type: null, reason } satisfies ReferenceImageResult,
+      });
+      const gone = 'the picture is gone (kept pictures are deleted 24 hours after upload).';
+      if (row.status !== 'done') return pointer(`reference is ${row.status}; only an analysed (done) reference can be read.`);
+      if (verdict === null) return pointer('the picture was not content-rated, so it was not kept.');
+      if (!isReadableReference(safety)) return pointer(`content-rating verdict is ${verdict}; the picture was deleted.`);
+      const key = referenceImageKey(row.id);
+      const head = await bucket.head(key);
+      if (!head) return pointer(gone);
+      if (head.size > MAX_TRANSFORM_INPUT_BYTES) {
+        return pointer(`image is ${head.size} bytes, over the ${MAX_TRANSFORM_INPUT_BYTES} byte transform input limit.`);
+      }
+      const object = await bucket.get(key);
+      if (!object) return pointer(gone);
+      const { bytes, mimeType } = await downscaleForInline(env, object, width);
+      if (bytes.length > MAX_RETURNED_IMAGE_BYTES) {
+        return pointer(`image is ${bytes.length} bytes, over the ${MAX_RETURNED_IMAGE_BYTES} byte inline limit.`);
+      }
+      return {
+        content: [{ type: 'image' as const, data: toBase64(bytes), mimeType }],
+        structuredContent: { ...base, inlined: true, mime_type: mimeType, reason: null } satisfies ReferenceImageResult,
       };
     },
   );
@@ -656,8 +720,8 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
         'Enqueue a requests row for the worker (docs/worker-protocol.md). kind is "generate" (a request.json v1 payload, ' +
         'schema_version/request/generation required), "redraw" (payload {generation_id, options}; options is ' +
         '{method: "hires", hires, denoise?, cut?}; hires (long side in px, >= 64) is required), "deliver" (payload {generation_id, options?, profile?}), "dof" ' +
-        '(payload {generation_id, options: {focus, ...}}), "lens" (payload {generation_id, options?: {center?, strength?, shape?, radius?}}), "photo" (payload {generation_id, options: {photo, ...}}), "stage" (payload {generation_id, options?: {photo?, place?, height?, backdrop?, shadow_from?, frame?, light?}}), "lighting" (payload {generation_id, options?: {direction?, strength?, scene?}}), "saturation" (payload {generation_id, options?: {strength?}}), "reference" (payload {recipe, seed?}; its image is only uploaded by POST /api/v1/references, so a reference row made here has no image and fails). "finalize", "repair" and "masked_redraw" can no longer ' +
-        'be created. redraw_generation / deliver_generation / dof_generation / lens_generation / photo_generation / stage_generation / lighting_generation / saturation_generation are the same requests with a typed input. created_by is ' +
+        '(payload {generation_id, options: {focus, ...}}), "lens" (payload {generation_id, options?: {center?, strength?, shape?, radius?}}), "photo" (payload {generation_id, options: {photo, ...}}), "stage" (payload {generation_id, options?: {photo?, place?, height?, backdrop?, shadow_from?, frame?, light?}}), "trail" (payload {generation_id, options?: {template?, points?, front?, path?, rule?, width?, color?, head?, head_at_end?, in_frame?, seed?}}), "lighting" (payload {generation_id, options?: {direction?, strength?, scene?}}), "saturation" (payload {generation_id, options?: {strength?}}), "reference" (payload {recipe, seed?}; its image is only uploaded by POST /api/v1/references, so a reference row made here has no image and fails). "finalize", "repair" and "masked_redraw" can no longer ' +
+        'be created. redraw_generation / deliver_generation / dof_generation / lens_generation / photo_generation / stage_generation / trail_generation / lighting_generation / saturation_generation are the same requests with a typed input. created_by is ' +
         'forced to "mcp". ' +
         promptPartGuidance('generation.identity_override (a non-empty string) of the generate payload') +
         DRAFT_CANVAS_GUIDANCE +
@@ -683,6 +747,7 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
       outputSchema: mcpOutputs.redraw_generation,
       description:
         "Non-destructive: only appends one new queued draft row to the requests table for the worker to pick up. Never deletes, overwrites, publishes or sends anything. Idempotent by idempotency_key. " +
+        'Step (b) of the standard flow (server instructions step 8: drafts › hires › saturation › deliver transparent › stage with frame "default"). ' +
         'Enqueue a redraw request (docs/worker-protocol.md "redraw"): the worker redraws the source picture at a larger ' +
         'size. Its output Generations record ' +
         'the source Generation as the one they refine (refines_generation). generation_id accepts a short_id. ' +
@@ -714,6 +779,7 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
       outputSchema: mcpOutputs.deliver_generation,
       description:
         "Non-destructive: only appends one new queued draft row to the requests table for the worker to pick up. Never deletes, overwrites, publishes or sends anything. Idempotent by idempotency_key. " +
+        'Step (d) of the standard flow (server instructions step 8: drafts › hires › saturation › deliver transparent › stage with frame "default"); a delivery is not finished until it is staged. ' +
         'Enqueue a deliver request (docs/worker-protocol.md "deliver"): cuts the figure out of the source picture and ' +
         'finishes it — backdrop, outlines and relight — without redrawing it. Its output ' +
         'Generations record the source Generation as the one they refine (refines_generation). generation_id accepts a ' +
@@ -723,19 +789,29 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
         'layer assets (figure, outline, backdrop) that dof_generation blurs. ' +
         'options is optional; an omitted field resolves to the recipe\'s published deliver default — ' +
         'list_catalog\'s recipes[].deliver.defaults is where these are published, the same values the WebUI form presets ' +
-        'from, so look them up per-recipe rather than hardcoding (stroke_light "n", backdrop "dots" and outlines across ' +
+        'from, so look them up per-recipe rather than hardcoding (stroke_light "n", outline_style "extruded", backdrop "dots", saturation and outlines across ' +
         'recipes). An explicit null keeps its own meaning rather than falling back to a default. Fields: ' +
         'keep_scene (keep background/scene), ' +
         'backdrop (a pattern name — list_catalog\'s top-level backdrops lists what\'s published, e.g. "stripes" — ' +
-        'or a #RRGGBB color; null delivers transparent unless transparent is false), ' +
+        'or a #RRGGBB color, or "random": chimera picks one of the picture\'s recipe patterns, night ones (night: true) excepted, when it creates the request, ' +
+        'from the idempotency_key so a resend picks the same, and the request keeps the picked name; ' +
+        'null delivers transparent unless transparent is false), ' +
         'transparent (true is the explicit form of an alpha-cut delivery with no backdrop; false keeps a backdrop even ' +
         'when backdrop is null), ' +
+        'outline_style ("extruded", the default when outlines is omitted: a thin white band all round and the outer colour pushed away ' +
+        'from the stroke_light direction, with inked edges and its own fading shadow, so stage adds none; "flat", the default when outlines ' +
+        'is given: the outlines rows as given), ' +
         'outlines (array of up to 6 {color: "#rrggbb", width: percent of the long side, 0 < width <= 5}, innermost first; ' +
-        'omitted or null = the catalog default, [] = no outline), ' +
-        'stroke_light (shading of the outermost outline: n/ne/e/se/s/sw/w/nw is a light direction with a drop shadow on the far side; ' +
-        '"even" (null is accepted as the same) is a uniform-width stroke), ' +
+        'extruded takes only the colours of the first and last of two rows; flat draws every row the same width all round; ' +
+        'omitted or null = the catalog default, [] = no outline and no shadow), ' +
+        'stroke_light (the light direction n/ne/e/se/s/sw/w/nw the outline is drawn from; "even" (null is accepted as the same) draws the ' +
+        'recipe\'s bands flat and uniform), ' +
         'see_through (1-5, default 1: scales how much of the backdrop shows through see-through clothing drawn over ' +
         'the green key — 1 is the cut as solved, 3 lets three times as much through; the stored alpha cut is unchanged), ' +
+        'saturation (0-1, the catalog default is 1: compresses the cut figure\'s saturation before the outlines are drawn, ' +
+        'so the outlines keep exactly their given colours; 0 leaves the figure as drawn; never applied with keep_scene; ' +
+        'ignored when generation_id is a saturation_generation output of a raw or redrawn picture, which is delivered from that ' +
+        'picture at the saturation\'s strength), ' +
         'light ({scene: "sunset" | "moon", from?: "n"|"ne"|"e"|"se"|"s"|"sw"|"w"|"nw"}: the scene and light direction ' +
         'the delivery follows; from is the direction the light comes from, default "nw"). When light is omitted it is inherited from the ' +
         'nearest redraw with method "light" among the source\'s ancestors, and stroke_light follows that direction; a ' +
@@ -774,7 +850,7 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
         'the layers to blur (default all true, not all false). viewfinder: "off" (default), "on" draws a mirrorless ' +
         'viewfinder overlay (rule-of-thirds grid, a focus frame at focus, a shutter/F-number/ISO bar), "both" outputs the ' +
         'plain image and the overlaid one as two Generations. The output is a delivered picture that refines the source. ' +
-        'A stage or lighting output is blurred too: a picture set in a photo blurs by the photo\'s depth like photo_generation, ' +
+        'A stage, trail or lighting output is blurred too (a trail\'s front part stays over the figure): a picture set in a photo blurs by the photo\'s depth like photo_generation, ' +
         'taking stand_at / nearer / tilt / bokeh / focal_length (same meanings and defaults; refused on other pictures) instead of scope. ' +
         "list_catalog's top-level dof section publishes the F-number range and defaults. Follow status with get_request.",
       annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -890,16 +966,17 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
       outputSchema: mcpOutputs.stage_generation,
       description:
         "Non-destructive: only appends one new queued draft row to the requests table for the worker to pick up. Never deletes, overwrites, publishes or sends anything. Idempotent by idempotency_key. " +
+        'Step (e), the last one, of the standard flow (server instructions step 8: drafts › hires › saturation › deliver transparent › stage with frame "default"). ' +
         'Enqueue a stage request (docs/worker-protocol.md "stage"): set a delivered picture\'s figure and outline layers on a ' +
-        'backdrop of their own, unblurred, keeping the layers for lighting_generation and dof_generation after. generation_id ' +
+        'backdrop of their own, unblurred, keeping the layers for trail_generation, lighting_generation and dof_generation after. generation_id ' +
         'accepts a short_id and takes a deliver output with layer assets, usually a transparent one. With photo (a Generation ' +
         "id or short_id, usually uploaded on /photos) the card goes into the photo: place is [x, y] where the middle of its " +
         'bottom edge goes (default [0.5, 0.95], y up to 1.5 crops the feet) and height its share of the photo height ' +
         '(0.05-1.5, default 0.7); the output has the photo\'s size. Without photo it stays at its canvas on backdrop (a ' +
-        "list_catalog backdrops pattern name or #RRGGBB, default the deliver default) with a drop shadow thrown away from " +
+        "list_catalog backdrops pattern name or #RRGGBB, or \"random\" for one of the picture's recipe patterns that is not a night one (night: true; those are named explicitly) picked from the idempotency_key when the request is created, so a resend picks the same; default the deliver default) with a drop shadow thrown away from " +
         'shadow_from (n/ne/e/se/s/sw/w/nw; null for none; omitted takes the delivery\'s own light, else the scene\'s), tinted to ' +
         'light ({scene: "sunset" | "moon", from?}; omitted inherits the nearest light redraw in the lineage, null for none) as a ' +
-        'delivery in that scene. frame ({box: [x0, y0, x1, y1] as fractions of the picture\'s canvas, sides?: {top, right, bottom, left: "cut" | "out" | "behind"}, line?: {color?, width?} | null, rim?: {color?, width?} | null (a dark edge on both sides of the line, on by default), paper?, canvas? ([x0, y0, x1, y1], each a fraction or null; a null edge is automatic), expand? (boolean or {top?, right?, bottom?, left?: boolean}; a false side keeps the automatic canvas within the delivered picture on that side), strokes?}) puts the figure in a box of the backdrop: a "cut" side crops the figure at the box edge an "out" side lets it pop out over the frame, and a "behind" side lets it pass under the frame band (default top out, others cut); strokes erase or restore the figure with a brush. frame belongs to the backdrop set and is not for photo. ' +
+        'delivery in that scene. frame ({box: [x0, y0, x1, y1] as fractions of the picture\'s canvas, sides?: {top, right, bottom, left: "cut" | "out" | "behind"}, line?: {color?, width?} | null, rim?: {color?, width?} | null (a dark edge on both sides of the line, on by default), paper?, canvas? ([x0, y0, x1, y1], each a fraction or null; a null edge is automatic), expand? (boolean or {top?, right?, bottom?, left?: boolean}; a false side keeps the automatic canvas within the delivered picture on that side), strokes?}) puts the figure in a box of the backdrop: a "cut" side crops the figure at the box edge an "out" side lets it pop out over the frame, and a "behind" side lets it pass under the frame band (default top out, others cut); strokes erase or restore the figure with a brush. frame "default" is the WebUI workbench\'s framed default (box [0.05, 0.05, 0.95, 0.95], all four sides out, line / rim / paper from the catalog); backdrop "random" with frame "default" and shadow_from omitted is a random pattern, framed, with a shadow. frame belongs to the backdrop set and is not for photo. ' +
         'The two sets do not mix. ' +
         'The output is a delivered picture that refines the source. Follow status with get_request.',
       annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -930,12 +1007,15 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
       outputSchema: mcpOutputs.saturation_generation,
       description:
         "Non-destructive: only appends one new queued draft row to the requests table for the worker to pick up. Never deletes, overwrites, publishes or sends anything. Idempotent by idempotency_key. " +
-        'Enqueue a saturation request (docs/worker-protocol.md "saturation"): compress the saturation of a delivered picture\'s ' +
-        'figure and outline layers (outline colours included; the backdrop passes through). strength is 0-1 (default 1, the ' +
+        'Step (c) of the standard flow (server instructions step 8: drafts › hires › saturation › deliver transparent › stage with frame "default"). ' +
+        'Enqueue a saturation request (docs/worker-protocol.md "saturation"). strength is 0-1 (default 1, the ' +
         'catalog\'s saturation.strength): how far the original saturation is blended toward the compressed one. generation_id ' +
-        'accepts a short_id and takes a deliver output with layer assets; stage / lighting / dof / lens / photo outputs are refused. ' +
-        'The output is a delivered picture with the same layers that refines the source; stage_generation, photo_generation and ' +
-        'dof_generation may follow. Follow status with get_request.',
+        'accepts a short_id. On a raw or redrawn picture (the WebUI workbench\'s 2 彩度, before 3 フチ) it cuts the figure out ' +
+        'transparent with no outline and compresses it exactly as deliver would; deliver_generation on the output then draws the ' +
+        'outlines at that strength without compressing again (stage_generation / dof_generation may also take it as it is). ' +
+        'On a deliver output with layer assets made with saturation 0 it compresses the figure and outline layers (outline colours ' +
+        'included; the backdrop passes through). A delivery whose deliver already compressed its figure and stage / trail / lighting / dof / ' +
+        'lens / photo / saturation outputs are refused. The output refines the source. Follow status with get_request.',
       annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
       inputSchema: saturationGenerationInputSchema,
     },
@@ -953,6 +1033,41 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
   );
 
   server.registerTool(
+    'trail_generation',
+    {
+      outputSchema: mcpOutputs.trail_generation,
+      description:
+        "Non-destructive: only appends one new queued draft row to the requests table for the worker to pick up. Never deletes, overwrites, publishes or sends anything. Idempotent by idempotency_key. " +
+        'Enqueue a trail request (docs/worker-protocol.md "trail"): draw a light trail that winds around the figure of a staged ' +
+        'picture. generation_id accepts a short_id and must be a stage output (the worker refuses anything else, a trail output ' +
+        "included). template names a shape from list_catalog's top-level trail.templates (default trail.default_template); " +
+        'points (4 [x, y], each -1 to 2 as fractions of the stage picture\'s width / height, so a point may sit outside it) and ' +
+        'front (4 booleans: whether each point is in front of the figure) override the template\'s. The parts in front cross ' +
+        'over the figure; the rest passes behind it, painted into the backdrop. path "curve" (default, a smooth curve through ' +
+        'the points) | "line"; rule decides which control segments are in front: "both" (default, only when both ends are front), ' +
+        '"split" (a segment whose ends differ switches at its middle), "start" (follows its start point). width is 1-15 (percent ' +
+        "of the picture's longest side, default 5); color #RRGGBB (default the recipe's trail.color in list_catalog); head " +
+        '"light" (default) | "sparkle"; head_at_end (default true) puts the head at the last point instead of the first; ' +
+        'in_frame (default true) keeps the back part inside the stage frame box when the stage has a frame; seed (0-2^31-1) is ' +
+        'picked and recorded by the worker when omitted. The output is a delivered picture that refines the source, with a ' +
+        'layer-front asset; lighting_generation and dof_generation may follow. Follow status with get_request.',
+      annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      inputSchema: trailGenerationInputSchema,
+    },
+    async ({ generation_id, idempotency_key, ...rest }) => {
+      const generation = await resolveGenerationOr404(db, generation_id);
+      const options: Record<string, unknown> = {};
+      for (const [key, value] of Object.entries(rest)) if (value !== undefined) options[key] = value;
+      const { row, created } = await createRequest(
+        db,
+        { kind: 'trail', payload: { generation_id: generation.short_id, options }, idempotency_key, created_by: 'mcp' },
+        { defaultRecipeRef: defaultRecipeRef(env) },
+      );
+      return jsonResult(mcpOutputs.trail_generation, await enqueued(row, created));
+    },
+  );
+
+  server.registerTool(
     'lighting_generation',
     {
       outputSchema: mcpOutputs.lighting_generation,
@@ -962,8 +1077,8 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
         'backdrop so they stop floating: exposure and colour cast pulled toward the ambient around the card, and with ' +
         'direction (n/ne/e/se/s/sw/w/nw; null = none, default) shading from that side tinted by the backdrop\'s brightest light. ' +
         'strength is 0-1 (default 0.7). scene ("sunset" | "moon"; null = none, default) lights the figure as that scene\'s light ' +
-        'redraw does (direction default nw) and tints a pattern backdrop to it; a photo backdrop is never changed. generation_id accepts a short_id and takes a stage output (or a delivery with its ' +
-        'backdrop); a lighting output is refused (light the stage output again). The backdrop is unchanged. The output is a ' +
+        'redraw does (direction default nw) and tints a pattern backdrop to it; a photo backdrop is never changed. generation_id accepts a short_id and takes a stage output, a trail output or a delivery with its ' +
+        'backdrop; a lighting output is refused (light the stage output again). The backdrop is unchanged. The output is a ' +
         'delivered picture that refines the source; dof_generation may follow. Follow status with get_request.',
       annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
       inputSchema: lightingGenerationInputSchema,
@@ -1032,8 +1147,8 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
         'Find a Generation to start from when you do not already have a short_id — every other Generation tool ' +
         '(get_generation, get_generation_lineage, get_generation_image, redraw_generation, deliver_generation, ' +
         "derive_request) assumes you already have one. Filters mirror the gallery's own " +
-        'filters (character, tag, rating, bookmark, model family, phase, created_at range) and combine freely; ' +
-        'model (anima / il / moss / unknown) and phase (generate, import, redraw, deliver, saturation, stage, lighting, dof, lens, photo) each take a list and match any of it; published=true is the ' +
+        'filters (tag, rating, bookmark, model family, phase, created_at range) and combine freely; ' +
+        'model (anima / il / moss / unknown) and phase (generate, import, redraw, deliver, saturation, stage, trail, lighting, dof, lens, photo) each take a list and match any of it; published=true is the ' +
         "delivered-look index — every look that was posted, each still carrying its look:<pose> tag; reference=true " +
         "is the pose basis-render index — every Generation currently pinned via set_pose_reference. rating is " +
         "written by the human only, never by an agent — read it as the human's verdict on the image, not something " +
@@ -1047,14 +1162,13 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
       inputSchema: listGenerationsInputSchema,
       annotations: { readOnlyHint: true },
     },
-    async ({ q, tag, published, reference, rating, bookmark, character, model, phase, from, to, limit, offset }) => {
+    async ({ q, tag, published, reference, rating, bookmark, model, phase, from, to, limit, offset }) => {
       const query: Record<string, string | undefined> = {
         q,
         tag,
         model: model?.join(','),
         phase: phase?.join(','),
         rating,
-        character,
         from,
         to,
         published: published === undefined ? undefined : published ? 'true' : 'false',
@@ -1074,7 +1188,6 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
           safety: item.safety,
           reference: item.reference,
           summary: item.summary,
-          character: item.character,
           created_at: item.created_at,
           request_id: item.request_id,
           canonical_url: item.canonical_url,
@@ -1234,7 +1347,7 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
         'has them, per-recipe parameters, `angles` / `framings` (the words generation.parameters.angle / .framing ' +
         'accept, with Japanese `angle_labels` / `framing_labels`), the patches vocabulary, `dials` (word -> number maps for deliver ' +
         'dial-able options, keyed by the option name — the word vocabulary deliver_generation accepts ' +
-        'in place of a number), `deliver` (defaults, outlines, stroke_light, backdrop_color: what deliver_generation resolves ' +
+        'in place of a number), `deliver` (defaults, outline_style, outlines, stroke_light, backdrop_color: what deliver_generation resolves ' +
         'omitted options to), the top-level `dof` section (F-number range, scope and viewfinder defaults), the top-level `lens` section (strength range and default, center default, shape choices, sphere radius range), the top-level `photo` section (placement, height, stand, nearer, focus, F-number and focal_length defaults) and `redraw` (the hires default denoise), the top-level `backdrops` ' +
         'name/label list (deliver_generation\'s backdrop pattern ' +
         'choices; omitted when the catalog has none), and git info. No prompt bodies — use get_catalog_pose for a ' +
@@ -1353,7 +1466,7 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
       outputSchema: mcpOutputs.promote_to_pose,
       description:
         'Non-destructive: only appends one new Preset version. Never deletes, overwrites, publishes or sends anything. Idempotent by idempotency_key. ' +
-        'Turn a rating=good Generation into a new Preset version (docs/worker-protocol.md「preset の移行」段階 B). ' +
+        'Turn a rating=good Generation into a new Preset version (docs/worker-protocol-payload.md「preset の移行」段階 B). ' +
         'Never rewrites an existing version — always appends the next version of (recipe, kind, name); pass an ' +
         'existing name for a new version of it, or a new name to start it at version 1. base is the preset version ' +
         'the originating generate request pinned (generation.presets); if that request predates pinning and carries ' +
@@ -1451,7 +1564,7 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
       description:
         'Non-destructive: only appends one new Preset version. Never deletes, overwrites, publishes or sends anything. Idempotent by idempotency_key. ' +
         'Turn a rating=good deliver-kind Generation into a new kind="deliver" Preset version (a reusable profile of ' +
-        'deliver options, docs/worker-protocol.md「deliver profile」). generation_id must be a Generation produced by a ' +
+        'deliver options, docs/worker-protocol-payload.md「deliver profile」). generation_id must be a Generation produced by a ' +
         'deliver request (any of its output Generations) — found via the deliver request whose result includes this ' +
         'Generation. 409s when rating is not good or when generation_id was not produced by a deliver request. The new ' +
         'version\'s body is that request\'s queued options verbatim (dial words preserved). Never rewrites an existing ' +
