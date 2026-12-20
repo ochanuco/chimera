@@ -1273,6 +1273,7 @@ body:has(#compare-bar:not(.hidden)) main:has(> .gd) { padding-bottom: var(--comp
 .lora-train-btn[data-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .gd-train .lora-train-count { font-size: var(--fs-sm); color: var(--text-dim); font-variant-numeric: tabular-nums; }
 .gd-train-go { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: var(--fs-sm); }
+.gd-train-go .lora-train-pending { color: var(--text-dim); }
 .gd-train-go .lora-train-diff { color: var(--text-dim); font-variant-numeric: tabular-nums; }
 .gd-train-go .lora-go-epochs { width: 56px; }
 .gd-marks .bookmark-btn[data-bookmarked="true"] { color: var(--text); }
@@ -2284,7 +2285,8 @@ export const appJs = `
       mode.querySelector('option[value="incremental"]').disabled = !plan.parent;
       mode.value = plan.default_mode;
       box.querySelector('.lora-go-epochs').value = String(plan.default_epochs[plan.default_mode]);
-      box.querySelector('.lora-go-btn').disabled = plan.total === 0;
+      box.querySelector('.lora-train-pending').textContent = plan.pending ? plan.pending.name : '';
+      box.querySelector('.lora-go-btn').disabled = plan.total === 0 || plan.pending !== null;
     }
 
     document.addEventListener('change', function (ev) {

@@ -15,6 +15,7 @@ interface RequestBody {
 }
 
 interface Plan {
+  pending: { request_id: string; name: string; status: string } | null;
   lora: string;
   name: string;
   total: number;
@@ -35,6 +36,7 @@ const RESULT = {
 };
 
 const key = () => crypto.randomUUID();
+const cancel = (id: string) => postJson(`/api/v1/requests/${id}`, { status: 'cancelled' }, 'PATCH');
 
 async function tagRaw(): Promise<string> {
   const { generation } = await createGeneration();
@@ -172,6 +174,7 @@ describe('Go: POST /api/v1/trains', () => {
     expect(res.status).toBe(201);
     expect(res.body.payload).toMatchObject({ lora: 'yukari-style', name: p.name, mode: 'scratch', parent: null, epochs: 10 });
     expect([...(res.body.payload.generation_ids as string[])].sort()).toEqual([a, b].sort());
+    await cancel(res.body.id);
     expect((await go({ mode: 'incremental' })).status).toBe(400);
   });
 
@@ -202,6 +205,7 @@ describe('Go: POST /api/v1/trains', () => {
 
     const scratch = await go();
     expect(scratch.body.payload).toMatchObject({ mode: 'scratch', parent: null, epochs: 10 });
+    await cancel(scratch.body.id);
     const incremental = await go({ mode: 'incremental' });
     expect(incremental.body.payload.mode).toBe('incremental');
   });
@@ -213,9 +217,29 @@ describe('Go: POST /api/v1/trains', () => {
     const p = await plan();
     expect(p.parent).toBeNull();
     expect(p.name).toBe(`${first.body.payload.name}-2`);
+    await cancel(first.body.id);
     const second = await go();
     expect(second.body.payload.name).toBe(`${first.body.payload.name}-2`);
     expect(a).toBeTruthy();
+  });
+
+  it('refuses a second train while one is queued or running, and exposes it on the plan', async () => {
+    await tagRaw();
+    const first = await go();
+    expect(first.status).toBe(201);
+    const pending = (await plan()).pending;
+    expect(pending).toEqual({ request_id: first.body.id, name: first.body.payload.name, status: 'queued' });
+    const blocked = await postJson<{ error: { message: string } }>('/api/v1/trains', { idempotency_key: key() });
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.error.message).toContain('待機中');
+
+    await claim(['train']);
+    expect((await plan()).pending?.status).toBe('running');
+    expect((await postJson('/api/v1/trains', { idempotency_key: key() })).status).toBe(409);
+
+    await postJson(`/api/v1/requests/${first.body.id}`, { status: 'done', worker_id: 'w', result: RESULT }, 'PATCH');
+    expect((await plan()).pending).toBeNull();
+    expect((await go()).status).toBe(201);
   });
 
   it('replays the same idempotency_key without recomputing the set', async () => {

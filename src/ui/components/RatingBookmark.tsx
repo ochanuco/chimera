@@ -60,6 +60,7 @@ export function RatingBookmark({
 }
 
 export interface TrainPlanView {
+  pending: { request_id: string; name: string; status: 'queued' | 'running' } | null;
   total: number;
   parent: { request_id: string; name: string } | null;
   added: number;
@@ -76,6 +77,7 @@ function TrainGo({ plan }: { plan: TrainPlanView }) {
       data-epochs-incremental={String(plan.default_epochs.incremental)}
       data-epochs-scratch={String(plan.default_epochs.scratch)}
     >
+      <span class="lora-train-pending">{plan.pending ? plan.pending.name : ''}</span>
       <span class="lora-train-diff">{plan.parent ? `+${plan.added} −${plan.removed}` : ''}</span>
       <select class="lora-go-mode" aria-label="学習の方式">
         <option value="incremental" selected={plan.default_mode === 'incremental'} disabled={!plan.parent}>
@@ -86,7 +88,7 @@ function TrainGo({ plan }: { plan: TrainPlanView }) {
         </option>
       </select>
       <input class="lora-go-epochs" type="number" min="1" max="100" value={String(plan.default_epochs[plan.default_mode])} aria-label="epochs" />
-      <button type="button" class="gd-btn gd-btn-secondary lora-go-btn" disabled={plan.total === 0}>
+      <button type="button" class="gd-btn gd-btn-secondary lora-go-btn" disabled={plan.total === 0 || plan.pending !== null}>
         学習
       </button>
     </div>

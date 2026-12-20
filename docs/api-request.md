@@ -272,6 +272,7 @@ push の有無に関わらず同じままです。
 | 項目 | 中身 |
 |---|---|
 | `lora` / `name` | 系列名（`yukari-style`）と、今積んだときの版の名前 |
+| `pending` | 同じ系列で queued か running の train の`{request_id, name, status}`。無ければ null |
 | `total` | 学習セットの枚数（`lora:train`が付いた raw） |
 | `parent` | 最後に終わった train の`{request_id, name}`。無ければ null |
 | `added` / `removed` | 親の`generation_ids`と比べて増えた枚数と外れた枚数 |
@@ -281,5 +282,6 @@ push の有無に関わらず同じままです。
 ### POST /api/v1/trains
 
 本体は`{mode?, epochs?, idempotency_key}`（他のキーは 400）。`mode`の省略は`default_mode`、`epochs`の省略は mode の既定です。
+同じ系列の train が queued か running のあいだは 409（「学習「<名前>」が待機中です」「…が実行中です」）で、同じ`idempotency_key`の再送だけは 200 で既存の行を返します。
 `incremental`は親があるときだけで、無ければ 400。学習セットが空でも 400。`scratch`の`parent`は null です。
 応答は作成した request（201）で、同じ`idempotency_key`の再送は、タグが変わっていても最初の行を 200 で返します。

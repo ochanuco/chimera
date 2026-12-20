@@ -1,6 +1,6 @@
 // 画風 LoRA の学習 (kind train) を、積む時点のタグから組む (docs/adr/0002-train-request-for-style-lora.md)。
 import { nowIso } from './db';
-import { badRequest } from './errors';
+import { badRequest, conflict } from './errors';
 import { LORA_TRAIN_TAG, RAW_KINDS } from './lora-train';
 import { createRequest } from './requests';
 import { TRAIN_DEFAULT_EPOCHS, type TrainPayload } from '../schemas/request-payloads';
@@ -17,7 +17,14 @@ export interface TrainParent {
   generation_ids: string[];
 }
 
+export interface PendingTrain {
+  request_id: string;
+  name: string;
+  status: 'queued' | 'running';
+}
+
 export interface TrainPlan {
+  pending: PendingTrain | null;
   lora: string;
   name: string;
   generation_ids: string[];
@@ -60,6 +67,20 @@ export async function latestDoneTrain(db: D1Database, lora: string): Promise<Tra
   return { request_id: row.id, name: payload.name, generation_ids: payload.generation_ids };
 }
 
+/** 同じ系列で queued か running の train。あるあいだは次を積めない。 */
+export async function pendingTrain(db: D1Database, lora: string): Promise<PendingTrain | null> {
+  const row = await db
+    .prepare(
+      `SELECT id, status, payload_json FROM requests
+       WHERE kind = 'train' AND status IN ('queued', 'running') AND json_extract(payload_json, '$.lora') = ?
+       ORDER BY created_at ASC, id ASC LIMIT 1`,
+    )
+    .bind(lora)
+    .first<Pick<RequestRow, 'id' | 'status' | 'payload_json'>>();
+  if (!row) return null;
+  return { request_id: row.id, name: (JSON.parse(row.payload_json) as { name: string }).name, status: row.status as 'queued' | 'running' };
+}
+
 /** 積んだ日（JST）から作る版の名前。同じ名前の train があれば `-2`, `-3` … を付ける。 */
 export async function nextTrainName(db: D1Database, lora: string, now: string): Promise<string> {
   const jst = new Date(new Date(now).getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10).replaceAll('-', '');
@@ -75,12 +96,18 @@ export async function nextTrainName(db: D1Database, lora: string, now: string): 
 }
 
 export async function planTrain(db: D1Database, now = nowIso()): Promise<TrainPlan> {
-  const [snapshot, parent, name] = await Promise.all([loraTrainSnapshot(db), latestDoneTrain(db, STYLE_LORA), nextTrainName(db, STYLE_LORA, now)]);
+  const [snapshot, parent, name, pending] = await Promise.all([
+    loraTrainSnapshot(db),
+    latestDoneTrain(db, STYLE_LORA),
+    nextTrainName(db, STYLE_LORA, now),
+    pendingTrain(db, STYLE_LORA),
+  ]);
   const current = new Set(snapshot);
   const before = new Set(parent?.generation_ids ?? []);
   const added = snapshot.filter((id) => !before.has(id)).length;
   const removed = [...before].filter((id) => !current.has(id)).length;
   return {
+    pending,
     lora: STYLE_LORA,
     name,
     generation_ids: snapshot,
@@ -97,6 +124,7 @@ export function loraTrainPlanView(plan: TrainPlan) {
   return {
     lora: plan.lora,
     name: plan.name,
+    pending: plan.pending,
     total: plan.generation_ids.length,
     parent: plan.parent ? { request_id: plan.parent.request_id, name: plan.parent.name } : null,
     added: plan.added,
@@ -124,6 +152,7 @@ export async function createTrainFromTags(
     return { row: replay, created: false };
   }
   const plan = await planTrain(db);
+  if (plan.pending) throw conflict(`学習「${plan.pending.name}」が${plan.pending.status === 'running' ? '実行中' : '待機中'}です`);
   if (plan.generation_ids.length === 0) throw badRequest(`no raw generation carries ${LORA_TRAIN_TAG}`);
   const mode = input.mode ?? plan.default_mode;
   if (mode === 'incremental' && !plan.parent) throw badRequest('mode incremental needs a finished train to continue from');
