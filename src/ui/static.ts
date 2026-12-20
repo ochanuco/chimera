@@ -1272,6 +1272,10 @@ body:has(#compare-bar:not(.hidden)) main:has(> .gd) { padding-bottom: var(--comp
 .gd-train { flex: none; display: inline-flex; align-items: center; gap: 8px; }
 .lora-train-btn[data-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .gd-train .lora-train-count { font-size: var(--fs-sm); color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.gd-train-go { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: var(--fs-sm); }
+.gd-train-go .lora-train-pending { color: var(--text-dim); }
+.gd-train-go .lora-train-diff { color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.gd-train-go .lora-go-epochs { width: 56px; }
 .gd-marks .bookmark-btn[data-bookmarked="true"] { color: var(--text); }
 .gd-marks .bookmark-btn[data-bookmarked="true"] svg { fill: currentColor; }
 
@@ -2260,10 +2264,55 @@ export const appJs = `
           const list = await api('/api/v1/generations?tag=' + encodeURIComponent('lora:train') + '&limit=1');
           if (list) count.textContent = String(list.total);
         }
+        await refreshTrainPlan();
         track('lora_train.toggle', { id: id, on: !pressed });
       } catch (e) {
         trackError('lora_train.toggle', e, { id: id });
         alert('lora:train update failed: ' + e.message);
+      }
+    });
+
+    // 学習の Go: 選べるのは方式と epochs だけ。学習セット・親・名前はサーバーが今のタグから決める。
+    async function refreshTrainPlan() {
+      const box = qs('.gd-train-go');
+      if (!box) return;
+      const plan = await api('/api/v1/trains/plan');
+      if (!plan) return;
+      box.querySelector('.lora-train-diff').textContent = plan.parent ? '+' + plan.added + ' \u2212' + plan.removed : '';
+      box.setAttribute('data-epochs-incremental', String(plan.default_epochs.incremental));
+      box.setAttribute('data-epochs-scratch', String(plan.default_epochs.scratch));
+      const mode = box.querySelector('.lora-go-mode');
+      mode.querySelector('option[value="incremental"]').disabled = !plan.parent;
+      mode.value = plan.default_mode;
+      box.querySelector('.lora-go-epochs').value = String(plan.default_epochs[plan.default_mode]);
+      box.querySelector('.lora-train-pending').textContent = plan.pending ? plan.pending.name : '';
+      box.querySelector('.lora-go-btn').disabled = plan.total === 0 || plan.pending !== null;
+    }
+
+    document.addEventListener('change', function (ev) {
+      const mode = ev.target.closest('.lora-go-mode');
+      if (!mode) return;
+      const box = mode.closest('.gd-train-go');
+      box.querySelector('.lora-go-epochs').value = box.getAttribute('data-epochs-' + mode.value);
+    });
+
+    document.addEventListener('click', async function (ev) {
+      const btn = ev.target.closest('.lora-go-btn');
+      if (!btn) return;
+      const box = btn.closest('.gd-train-go');
+      const mode = box.querySelector('.lora-go-mode').value;
+      const epochs = Number(box.querySelector('.lora-go-epochs').value);
+      if (!confirm('学習を積む（' + mode + ', epochs ' + epochs + '）')) return;
+      btn.disabled = true;
+      try {
+        const row = await api('/api/v1/trains', 'POST', { mode: mode, epochs: epochs, idempotency_key: 'gui:train:' + crypto.randomUUID() });
+        track('lora_train.go', { mode: mode, epochs: epochs });
+        btn.textContent = '積んだ';
+        return row;
+      } catch (e) {
+        trackError('lora_train.go', e);
+        alert('train failed: ' + e.message);
+        btn.disabled = false;
       }
     });
   }

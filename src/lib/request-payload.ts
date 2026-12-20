@@ -13,6 +13,7 @@ import {
   referenceRenderPayloadSchema,
   saturationPayloadSchema,
   stagePayloadSchema,
+  trainPayloadSchema,
 } from '../schemas/request-payloads';
 import { FINALIZE_CREATION_MESSAGE, PARTIAL_FIX_CREATION_MESSAGE, REFERENCE_RENDER_CREATION_MESSAGE, patchesFingerprintIssues } from './request-rules';
 import { prefixIssues, validate, type ValidationIssue } from './validate';
@@ -45,6 +46,8 @@ function payloadSchemaFor(kind: PayloadKind): StandardSchemaV1 {
       return referencePayloadSchema;
     case 'reference_render':
       return referenceRenderPayloadSchema;
+    case 'train':
+      return trainPayloadSchema;
     case 'generate':
       return generatePayloadSchema;
   }
@@ -68,6 +71,7 @@ export function createRequestIssues(
     payload?: unknown;
     status?: string;
     run_id?: string;
+    result?: unknown;
     parameters?: unknown;
     patches?: unknown[] | null;
     pose_fingerprint?: string | null;
@@ -94,8 +98,21 @@ export function createRequestIssues(
     issues.push(...patchesFingerprintIssues(value));
     return issues;
   }
-  if (value.status !== undefined) {
-    issues.push({ message: 'status is only accepted for kind import', path: ['status'] });
+  if (value.kind === 'train') {
+    // done で作れるのは最初の版（手で回した学習）の記録だけで、result を伴う。queued の行に result は付かない。
+    if (value.status !== undefined && value.result === undefined) {
+      issues.push({ message: 'result is required when a train is created with status done', path: ['result'] });
+    }
+    if (value.status === undefined && value.result !== undefined) {
+      issues.push({ message: "result is only accepted with status 'done'", path: ['result'] });
+    }
+  } else {
+    if (value.status !== undefined) {
+      issues.push({ message: 'status is only accepted for kind import', path: ['status'] });
+    }
+    if (value.result !== undefined) {
+      issues.push({ message: 'result is only accepted for kind train', path: ['result'] });
+    }
   }
   if (value.run_id !== undefined) {
     issues.push({ message: 'run_id is only accepted for kind import', path: ['run_id'] });
