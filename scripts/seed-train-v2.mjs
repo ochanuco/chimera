@@ -38,7 +38,7 @@ const body = {
     hf_branch: 'main',
     hf_revision: 'c5db85bc858d2818962b32820642d8fac793a586',
     sha256: '77ea040363ecf112ae842ad05a527b44b097e874c1b05754383d709b1f894163',
-    comparison_request_id: null,
+    comparison_request_ids: [],
   },
 };
 if (dryRun) {

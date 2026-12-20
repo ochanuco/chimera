@@ -169,7 +169,7 @@ worker が書く遷移（2 つ目の`done`は kind = train だけで、[train](w
 ``` json
 { "status": "running", "worker_id": "gpu-box-1" }
 { "status": "done", "worker_id": "gpu-box-1", "result": { "generation_ids": ["..."] } }
-{ "status": "done", "worker_id": "gpu-box-1", "result": { "name": "...", "hf_repo": "...", "hf_branch": "...", "hf_revision": "...", "sha256": "...", "comparison_request_id": null } }
+{ "status": "done", "worker_id": "gpu-box-1", "result": { "name": "...", "hf_repo": "...", "hf_branch": "...", "hf_revision": "...", "sha256": "...", "comparison_request_ids": [] } }
 { "status": "failed", "worker_id": "gpu-box-1", "error": "..." }
 { "status": "queued", "worker_id": "gpu-box-1" }
 ```

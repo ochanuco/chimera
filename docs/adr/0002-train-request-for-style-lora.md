@@ -55,7 +55,7 @@ worker は、学習が終わると結果に次の値を書く。
 - 版の名前
 - HF の repo と branch（`nightly`）と revision
 - ファイルの SHA256
-- 比較の絵を描いた request の id
+- 比較の絵を描いた generate request の id の一覧（`comparison_request_ids`、空でもよい）
 
 ### 差分学習か一からか
 

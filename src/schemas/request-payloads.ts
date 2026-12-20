@@ -388,7 +388,7 @@ export const trainResultSchema = z
     hf_branch: z.string().min(1),
     hf_revision: z.string().min(1),
     sha256: z.string().regex(/^[0-9a-f]{64}$/),
-    comparison_request_id: z.string().min(1).nullable(),
+    comparison_request_ids: z.array(z.string().min(1)).refine((ids) => new Set(ids).size === ids.length, 'duplicate request id'),
   })
   .passthrough();
 

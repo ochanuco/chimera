@@ -31,7 +31,7 @@ train を取れるのは、claim の`kinds`に`train`を書いた worker だけ�
 | `hf_branch` | string | 例 `nightly` |
 | `hf_revision` | string | 置いた commit |
 | `sha256` | string | ファイルの SHA-256（小文字 16 進 64 桁） |
-| `comparison_request_id` | string / null | 比較の絵を描いた request の id |
+| `comparison_request_ids` | string の配列（空でもよい、重複不可） | 比較の絵を描いた generate request の id。新しい版と今の版を、固定したポーズと seed で描く |
 
 train 以外の kind に、この形の`result`は付けられません（`generation_ids`が必須のまま）。
 

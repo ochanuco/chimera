@@ -32,7 +32,7 @@ const RESULT = {
   hf_branch: 'main',
   hf_revision: 'c5db85bc858d2818962b32820642d8fac793a586',
   sha256: '77ea040363ecf112ae842ad05a527b44b097e874c1b05754383d709b1f894163',
-  comparison_request_id: null,
+  comparison_request_ids: [] as string[],
 };
 
 const key = () => crypto.randomUUID();
@@ -114,9 +114,13 @@ describe('train claim and completion', () => {
       postJson(`/api/v1/requests/${queued.body.id}`, { status: 'done', worker_id: 'w', result }, 'PATCH');
     expect((await patch({ generation_ids: [] })).status).toBe(400);
     expect((await patch({ ...RESULT, sha256: 'xyz' })).status).toBe(400);
-    const done = await patch({ ...RESULT, comparison_request_id: null });
+    const { comparison_request_ids: _ids, ...withoutIds } = RESULT;
+    expect((await patch({ ...withoutIds, comparison_request_id: null })).status).toBe(400);
+    expect((await patch({ ...RESULT, comparison_request_ids: ['a', 'a'] })).status).toBe(400);
+    const ids = ['req-1', 'req-2', 'req-3'];
+    const done = await patch({ ...RESULT, comparison_request_ids: ids });
     expect(done.status).toBe(200);
-    expect((done.body as RequestBody).result).toMatchObject({ hf_revision: RESULT.hf_revision, comparison_request_id: null });
+    expect((done.body as RequestBody).result).toMatchObject({ hf_revision: RESULT.hf_revision, comparison_request_ids: ids });
   });
 
   it('does not take a train result for a non-train request', async () => {

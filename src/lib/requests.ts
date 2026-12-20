@@ -663,7 +663,7 @@ export async function updateRequest(db: D1Database, row: RequestRow, body: Updat
   if (!result) throw badRequest('result is required when status is done');
   if (row.kind === 'train') {
     if (!validate(trainResultSchema, result).ok) {
-      throw badRequest('result of a train must be {name, hf_repo, hf_branch, hf_revision, sha256, comparison_request_id}');
+      throw badRequest('result of a train must be {name, hf_repo, hf_branch, hf_revision, sha256, comparison_request_ids}');
     }
   } else if (!Array.isArray((result as { generation_ids?: unknown }).generation_ids)) {
     throw badRequest('result.generation_ids is required when status is done');
