@@ -12,6 +12,7 @@ import { ingestGenerationAssetMetadataSchema } from '../schemas/generation-asset
 import { nowIso, getGenerationByIdOrShortId } from '../lib/db';
 import { uuidv7 } from '../lib/uuidv7';
 import { assignTag, removeTag, removeTagByName } from '../lib/tags';
+import { LORA_TRAIN_TAG, loraTrainWriteTarget, resolveLoraTrainRoot } from '../lib/lora-train';
 import { createPublication, listPublicationsForGeneration, serializePublication } from '../lib/publications';
 import { setPoseReferenceForGeneration } from '../lib/preset-references';
 import { setBookmark } from '../lib/bookmark';
@@ -140,8 +141,9 @@ generations.post('/:id/tags', async (c) => {
   const db = c.env.DB;
   const generation = await getGenerationOr404(db, c.req.param('id'));
 
-  const { tag, created } = await assignTag(db, 'generation_tags', generation.id, body.name, body.created_by);
-  return c.json({ id: tag.id, name: tag.name }, created ? 201 : 200);
+  const target = body.name === LORA_TRAIN_TAG ? await loraTrainWriteTarget(db, generation) : generation;
+  const { tag, created } = await assignTag(db, 'generation_tags', target.id, body.name, body.created_by);
+  return c.json({ id: tag.id, name: tag.name, generation_id: target.id }, created ? 201 : 200);
 });
 
 generations.delete('/:id/tags/by-name/:name', async (c) => {
@@ -149,6 +151,10 @@ generations.delete('/:id/tags/by-name/:name', async (c) => {
   const db = c.env.DB;
   const generation = await getGenerationOr404(db, c.req.param('id'));
   await removeTagByName(db, 'generation_tags', generation.id, name);
+  if (name === LORA_TRAIN_TAG) {
+    const root = await resolveLoraTrainRoot(db, generation);
+    if (root && root.id !== generation.id) await removeTagByName(db, 'generation_tags', root.id, name);
+  }
   return c.body(null, 204);
 });
 

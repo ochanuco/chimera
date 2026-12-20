@@ -145,3 +145,64 @@ describe('Rating', () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe('lora:train tag', () => {
+  const name = 'lora:train';
+  const tagsOf = async (id: string) => (await getJson<{ tags: string[] }>(`/api/v1/generations/${id}/context`)).body.tags;
+  const refinedFrom = async (sourceId: string) =>
+    (await createGeneration({ requestOverrides: { kind: 'deliver' }, jobOverrides: { source_generation_id: sourceId } })).generation;
+
+  it('puts the tag on a raw generate render as is', async () => {
+    const { generation } = await createGeneration();
+    const res = await postJson<{ generation_id: string }>(`/api/v1/generations/${generation.id}/tags`, { name });
+    expect(res.body.generation_id).toBe(generation.id);
+    expect(await tagsOf(generation.id)).toContain(name);
+  });
+
+  it('resolves a refined generation to the root of its chain', async () => {
+    const { generation: raw } = await createGeneration();
+    const mid = await refinedFrom(raw.id);
+    const tip = await refinedFrom(mid.id);
+
+    const res = await postJson<{ generation_id: string }>(`/api/v1/generations/${tip.id}/tags`, { name, created_by: 'human' });
+    expect(res.body.generation_id).toBe(raw.id);
+    expect(await tagsOf(raw.id)).toContain(name);
+    expect(await tagsOf(tip.id)).not.toContain(name);
+
+    expect((await del(`/api/v1/generations/${mid.id}/tags/by-name/${encodeURIComponent(name)}`)).status).toBe(204);
+    expect(await tagsOf(raw.id)).not.toContain(name);
+  });
+
+  it('rejects a chain whose root is not a generate render', async () => {
+    const { generation: photo } = await createGeneration({
+      requestOverrides: { kind: 'import', status: 'done', parameters: { kind: 'photo' }, idempotency_key: crypto.randomUUID() },
+    });
+    const staged = await refinedFrom(photo.id);
+    expect((await postJson(`/api/v1/generations/${photo.id}/tags`, { name })).status).toBe(400);
+    expect((await postJson(`/api/v1/generations/${staged.id}/tags`, { name })).status).toBe(400);
+  });
+
+  it('reports the root and its state on list items', async () => {
+    const { generation: raw } = await createGeneration();
+    const tip = await refinedFrom(raw.id);
+    const { generation: photo } = await createGeneration({
+      requestOverrides: { kind: 'import', status: 'done', parameters: { kind: 'photo' }, idempotency_key: crypto.randomUUID() },
+    });
+    await postJson(`/api/v1/generations/${raw.id}/tags`, { name });
+
+    const list = await getJson<{ items: { id: string; lora_train: { id: string; on: boolean } | null }[] }>('/api/v1/generations?limit=200');
+    const byId = new Map(list.body.items.map((i) => [i.id, i.lora_train]));
+    expect(byId.get(raw.id)).toEqual({ id: raw.id, on: true });
+    expect(byId.get(tip.id)).toEqual({ id: raw.id, on: true });
+    expect(byId.get(photo.id)).toBeNull();
+  });
+
+  it('renders the button on gallery cards and detail pages with the root id', async () => {
+    const { generation: raw } = await createGeneration();
+    const tip = await refinedFrom(raw.id);
+    const gallery = await (await req('/gallery?limit=200')).text();
+    expect(gallery).toContain(`class="lora-train-btn card-train-btn" data-id="${raw.id}"`);
+    const detail = await (await req(`/g/${tip.short_id}`)).text();
+    expect(detail).toContain(`lora-train-btn" data-id="${raw.id}" data-pressed="false"`);
+  });
+});

@@ -1,14 +1,19 @@
 const RATINGS = ['bad', 'neutral', 'good'] as const;
 
-/** Generation Detail の評価とブックマークの行。ブックマークは線の図形で、済みは塗り（CSS が data-bookmarked で切り替える）。 */
+/** Generation Detail の評価・学習候補・ブックマークの行。ブックマークは線の図形で、済みは塗り（CSS が data-bookmarked で切り替える）。
+ * 学習候補は元絵のボタンで、`loraTrain` が null の連鎖には出さない。 */
 export function RatingBookmark({
   id,
   rating,
   bookmark,
+  loraTrain,
+  loraTrainTotal,
 }: {
   id: string;
   rating: 'bad' | 'neutral' | 'good' | null;
   bookmark: boolean;
+  loraTrain: { id: string; on: boolean } | null;
+  loraTrainTotal: number;
 }) {
   return (
     <div class="gd-marks">
@@ -19,6 +24,20 @@ export function RatingBookmark({
           </button>
         ))}
       </div>
+      {loraTrain ? (
+        <div class="gd-train">
+          <button
+            type="button"
+            class="gd-btn gd-btn-secondary lora-train-btn"
+            data-id={loraTrain.id}
+            data-pressed={loraTrain.on ? 'true' : 'false'}
+            aria-pressed={loraTrain.on ? 'true' : 'false'}
+          >
+            学習候補
+          </button>
+          <span class="lora-train-count">{loraTrainTotal}</span>
+        </div>
+      ) : null}
       <button
         type="button"
         class="bookmark-btn gd-icon-btn"

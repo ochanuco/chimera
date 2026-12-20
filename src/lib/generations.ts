@@ -8,6 +8,7 @@ import { getSafetyForGeneration, serializeSafety, type SafetySummary } from './s
 import { renderFactsForJob, resolveRequestRenderFacts } from './render-facts';
 import { drawnPoseView, getPoseReferenceOfGeneration, type GenerationPoseReference } from './preset-references';
 import { findRootGeneration } from './workbench';
+import { loraTrainTargets } from './lora-train';
 import { badRequest } from './errors';
 import { MODEL_FILTER_VALUES } from './model-family';
 import { listJudgmentsForGeneration } from './judgments';
@@ -579,6 +580,11 @@ export async function queryGenerations(
     pageRows.map((r) => ({ id: r.id, short_id: r.short_id })),
   );
 
+  const loraTrain = await loraTrainTargets(
+    db,
+    pageRows.map((r) => r.id),
+  );
+
   const items = pageRows.map((r) => {
     const tagArray = r.tag_names_json ? JSON.parse(r.tag_names_json) : [];
     const tags = Array.isArray(tagArray) ? tagArray.filter((t) => t !== null) : [];
@@ -615,6 +621,7 @@ export async function queryGenerations(
           : null,
       refinement_request: refinementRequests.get(r.id) ?? null,
       reference: r.reference_recipe && r.reference_pose ? { recipe: r.reference_recipe, pose: r.reference_pose } : null,
+      lora_train: loraTrain.get(r.id) ?? null,
     };
   });
 

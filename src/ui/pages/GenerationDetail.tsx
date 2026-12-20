@@ -182,6 +182,7 @@ export function GenerationDetailPage({
   hasCutout,
   timing,
   outputIndex,
+  loraTrain,
   loraTrainTotal,
 }: {
   path: string;
@@ -201,6 +202,8 @@ export function GenerationDetailPage({
   timing: GenerationTiming | null;
   /** 表示中の Generation の comfy_output_index (同じ指示の帯の title 用)。 */
   outputIndex?: number | null;
+  /** 学習候補のタグを付け外しする元絵。元絵が render でない連鎖（import など）は null でボタンを出さない。 */
+  loraTrain: { id: string; on: boolean } | null;
   /** タグ `lora:train` が付いた Generation の総数。 */
   loraTrainTotal: number;
 }) {
@@ -309,19 +312,7 @@ export function GenerationDetailPage({
             </details>
           </div>
 
-          <RatingBookmark id={data.id} rating={data.rating} bookmark={data.bookmark} />
-          <div class="gd-train">
-            <button
-              type="button"
-              class="gd-btn gd-btn-secondary lora-train-btn"
-              data-id={data.id}
-              data-pressed={tags.some((t) => t.name === 'lora:train') ? 'true' : 'false'}
-              aria-pressed={tags.some((t) => t.name === 'lora:train') ? 'true' : 'false'}
-            >
-              学習候補
-            </button>
-            <span class="lora-train-count">{loraTrainTotal}</span>
-          </div>
+          <RatingBookmark id={data.id} rating={data.rating} bookmark={data.bookmark} loraTrain={loraTrain} loraTrainTotal={loraTrainTotal} />
 
           <dl class="kv-list">
             {timing ? (
