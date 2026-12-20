@@ -62,6 +62,11 @@ recipe / poseはサーバーがGenerationの属するRequestから推測し、ra
 その下の行は評価（bad / neutral / good を 1 つにつないだ部品、残りの幅）とブックマークのアイコンボタンです。
 ブックマークは線の図形で、済みは塗りです。
 
+評価の行の下に、`学習候補`ボタンと、タグ`lora:train`が付いた Generation の総数を並べます（`GET /api/v1/generations?tag=lora:train&limit=1`の`total`）。
+押すとこの Generation に`lora:train`を付け（`POST /api/v1/generations/{id}/tags`、`created_by: human`）、付いているときに押すと外します
+（`DELETE /api/v1/generations/{id}/tags/by-name/lora%3Atrain`、[api-labels.md](api-labels.md#tags)）。
+成功したあとに押下の状態と総数を書き換えます（ブックマークと同じく楽観更新はしません）。下のタグの行の表示は、ページを開き直すまで変わりません。
+
 ### 見出しと値の表
 
 続く表は、上から次の行です。値が無い行は出しません。

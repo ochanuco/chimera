@@ -121,12 +121,14 @@ images.get('/:shortId', async (c) => {
     });
   }
 
-  const [detailRes, tagRows, imageMeta, requestsRes] = await Promise.all([
+  const [detailRes, tagRows, imageMeta, requestsRes, loraTrainRes] = await Promise.all([
     internalApiRequest(c, `/api/v1/generations/${generation.id}`),
     listTagsForTarget(db, 'generation_tags', generation.id),
     resolveImageMeta(c.env.IMAGES, generation),
     internalApiRequest(c, `/api/v1/requests?generation_id=${generation.id}&limit=5`),
+    internalApiRequest(c, `/api/v1/generations?tag=${encodeURIComponent('lora:train')}&limit=1`),
   ]);
+  const loraTrainTotal = ((await loraTrainRes.json()) as { total: number }).total;
   const data = (await detailRes.json()) as GenerationDetailData;
 
   // Requests セクション: 最新の request の状態表示（GUI は request を積むだけ、worker-protocol.md）。
@@ -160,6 +162,7 @@ images.get('/:shortId', async (c) => {
       hasCutout={hasCutout}
       timing={timing}
       outputIndex={generation.comfy_output_index}
+      loraTrainTotal={loraTrainTotal}
     />,
   );
 });

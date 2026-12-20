@@ -1253,6 +1253,9 @@ body:has(#compare-bar:not(.hidden)) main:has(> .gd) { padding-bottom: var(--comp
 .card-row .rate-btn { font-size: var(--fs-xs); }
 .card-compact .card-row .rate-btn { font-size: 0; }
 .gd-marks .bookmark-btn { opacity: 1; filter: none; font-size: inherit; }
+.gd-train { display: flex; align-items: center; gap: 8px; }
+.gd-train .lora-train-btn[data-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.gd-train .lora-train-count { font-size: var(--fs-sm); color: var(--text-dim); font-variant-numeric: tabular-nums; }
 .gd-marks .bookmark-btn[data-bookmarked="true"] { color: var(--text); }
 .gd-marks .bookmark-btn[data-bookmarked="true"] svg { fill: currentColor; }
 
@@ -2217,6 +2220,29 @@ export const appJs = `
       } catch (e) {
         trackError('rating.set', e, { generation_id: id });
         alert('rating update failed: ' + e.message);
+      }
+    });
+  }
+
+  function initLoraTrain() {
+    document.addEventListener('click', async function (ev) {
+      const btn = ev.target.closest('.lora-train-btn');
+      if (!btn) return;
+      const id = btn.getAttribute('data-id');
+      const pressed = btn.getAttribute('data-pressed') === 'true';
+      const base = '/api/v1/generations/' + id + '/tags';
+      try {
+        if (pressed) await api(base + '/by-name/' + encodeURIComponent('lora:train'), 'DELETE');
+        else await api(base, 'POST', { name: 'lora:train', created_by: 'human' });
+        const list = await api('/api/v1/generations?tag=' + encodeURIComponent('lora:train') + '&limit=1');
+        btn.setAttribute('data-pressed', pressed ? 'false' : 'true');
+        btn.setAttribute('aria-pressed', pressed ? 'false' : 'true');
+        const count = qs('.lora-train-count');
+        if (count && list) count.textContent = String(list.total);
+        track('lora_train.toggle', { id: id, on: !pressed });
+      } catch (e) {
+        trackError('lora_train.toggle', e, { id: id });
+        alert('lora:train update failed: ' + e.message);
       }
     });
   }
@@ -7898,6 +7924,7 @@ export const appJs = `
   document.addEventListener('DOMContentLoaded', function () {
     initRating();
     initBookmark();
+    initLoraTrain();
     initThumbPreview();
     initTagAdd();
     initTagRemove();

@@ -44,6 +44,29 @@ describe('Tags', () => {
     expect(context.body.tags).toEqual([]);
   });
 
+  it('removes a tag assignment by name, URL-encoded, and is idempotent', async () => {
+    const { generation } = await createGeneration();
+    const { generation: other } = await createGeneration();
+    const name = `lora:train-${crypto.randomUUID().slice(0, 8)}`;
+    await postJson(`/api/v1/generations/${generation.id}/tags`, { name });
+    await postJson(`/api/v1/generations/${other.id}/tags`, { name });
+
+    const path = `/api/v1/generations/${generation.id}/tags/by-name/${encodeURIComponent(name)}`;
+    expect((await del(path)).status).toBe(204);
+    expect((await del(path)).status).toBe(204);
+    expect((await del(`/api/v1/generations/${generation.id}/tags/by-name/never-assigned`)).status).toBe(204);
+
+    const context = await getJson<{ tags: string[] }>(`/api/v1/generations/${generation.id}/context`);
+    expect(context.body.tags).toEqual([]);
+    const otherContext = await getJson<{ tags: string[] }>(`/api/v1/generations/${other.id}/context`);
+    expect(otherContext.body.tags).toEqual([name]);
+  });
+
+  it('returns 404 for by-name removal on an unknown generation', async () => {
+    const res = await del('/api/v1/generations/00000000-0000-0000-0000-000000000000/tags/by-name/x');
+    expect(res.status).toBe(404);
+  });
+
   it('removes a single tag assignment via DELETE /generations/{id}/tags/{tagId}', async () => {
     const { generation } = await createGeneration();
     const name = `single-${crypto.randomUUID().slice(0, 8)}`;

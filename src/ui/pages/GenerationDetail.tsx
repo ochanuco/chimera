@@ -182,6 +182,7 @@ export function GenerationDetailPage({
   hasCutout,
   timing,
   outputIndex,
+  loraTrainTotal,
 }: {
   path: string;
   data: GenerationDetailData;
@@ -200,6 +201,8 @@ export function GenerationDetailPage({
   timing: GenerationTiming | null;
   /** 表示中の Generation の comfy_output_index (同じ指示の帯の title 用)。 */
   outputIndex?: number | null;
+  /** タグ `lora:train` が付いた Generation の総数。 */
+  loraTrainTotal: number;
 }) {
   // A refined Generation rerolls its raw source; a raw one needs a recipe-driven generate request.
   const rerollable = data.refines_generation !== null || (data.request?.kind === 'generate' && Boolean(data.request.recipe));
@@ -307,6 +310,18 @@ export function GenerationDetailPage({
           </div>
 
           <RatingBookmark id={data.id} rating={data.rating} bookmark={data.bookmark} />
+          <div class="gd-train">
+            <button
+              type="button"
+              class="gd-btn gd-btn-secondary lora-train-btn"
+              data-id={data.id}
+              data-pressed={tags.some((t) => t.name === 'lora:train') ? 'true' : 'false'}
+              aria-pressed={tags.some((t) => t.name === 'lora:train') ? 'true' : 'false'}
+            >
+              学習候補
+            </button>
+            <span class="lora-train-count">{loraTrainTotal}</span>
+          </div>
 
           <dl class="kv-list">
             {timing ? (
