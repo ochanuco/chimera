@@ -155,11 +155,13 @@ pin が無いポーズは `skipped: "no_pin"` で、request は積まれませ�
 ``` text
 POST   /api/v1/generations/{id}/tags
 DELETE /api/v1/generations/{id}/tags/{tag_id}
+DELETE /api/v1/generations/{id}/tags/by-name/{name}
 
 POST   /api/v1/experiments/{id}/tags
 DELETE /api/v1/experiments/{id}/tags/{tag_id}
 ```
 
+`by-name` は URL エンコードしたタグ名で外し、付いていなくても 204 を返します。
 Tag本体はrename/delete可能です。
 
 ## Bookmark

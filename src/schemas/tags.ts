@@ -8,3 +8,5 @@ export const assignTagSchema = z.object({
 export const renameTagSchema = z.object({
   name: z.string().min(1),
 });
+
+export const tagNameParamSchema = z.string().min(1);

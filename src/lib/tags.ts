@@ -69,6 +69,20 @@ export async function removeTag(
     .run();
 }
 
+/** Removes a tag assignment by tag name. A no-op when the tag or the assignment does not exist. */
+export async function removeTagByName(
+  db: D1Database,
+  table: TaggableTable,
+  targetId: string,
+  name: string,
+): Promise<void> {
+  const fk = FK_COLUMN[table];
+  await db
+    .prepare(`DELETE FROM ${table} WHERE ${fk} = ? AND tag_id IN (SELECT id FROM tags WHERE name = ?)`)
+    .bind(targetId, name)
+    .run();
+}
+
 export async function listTagsForTarget(
   db: D1Database,
   table: TaggableTable,

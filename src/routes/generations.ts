@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { semanticUpdateSchema, ratingUpdateSchema, setPoseReferenceForGenerationSchema } from '../schemas/generations';
-import { assignTagSchema } from '../schemas/tags';
+import { assignTagSchema, tagNameParamSchema } from '../schemas/tags';
 import { createPublicationSchema } from '../schemas/publications';
 import { putSafetySchema } from '../schemas/safety';
 import { generationCutoutPreviewR2Key } from '../lib/generation-preview';
@@ -11,7 +11,7 @@ import { putSafety, publishWarningFor, serializeSafety } from '../lib/safety';
 import { ingestGenerationAssetMetadataSchema } from '../schemas/generation-assets';
 import { nowIso, getGenerationByIdOrShortId } from '../lib/db';
 import { uuidv7 } from '../lib/uuidv7';
-import { assignTag, removeTag } from '../lib/tags';
+import { assignTag, removeTag, removeTagByName } from '../lib/tags';
 import { createPublication, listPublicationsForGeneration, serializePublication } from '../lib/publications';
 import { setPoseReferenceForGeneration } from '../lib/preset-references';
 import { setBookmark } from '../lib/bookmark';
@@ -142,6 +142,14 @@ generations.post('/:id/tags', async (c) => {
 
   const { tag, created } = await assignTag(db, 'generation_tags', generation.id, body.name, body.created_by);
   return c.json({ id: tag.id, name: tag.name }, created ? 201 : 200);
+});
+
+generations.delete('/:id/tags/by-name/:name', async (c) => {
+  const name = parseOrThrow(tagNameParamSchema, c.req.param('name'));
+  const db = c.env.DB;
+  const generation = await getGenerationOr404(db, c.req.param('id'));
+  await removeTagByName(db, 'generation_tags', generation.id, name);
+  return c.body(null, 204);
 });
 
 generations.delete('/:id/tags/:tagId', async (c) => {
