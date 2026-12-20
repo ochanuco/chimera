@@ -162,6 +162,13 @@ DELETE /api/v1/experiments/{id}/tags/{tag_id}
 ```
 
 `by-name` は URL エンコードしたタグ名で外し、付いていなくても 204 を返します。
+POST の応答の`generation_id`は、タグを付けた Generation の id です。
+
+タグ`lora:train`（画風 LoRA の学習セット）は generate が産んだ元絵にだけ付きます。
+連鎖の途中（redraw・deliver など）の id に POST しても元絵に付き（応答の`generation_id`は元絵の id）、
+元絵が generate でない連鎖（import など）への POST は 400 です。
+`by-name`で外すときは、指した Generation と、その連鎖の元絵の両方から外します。
+一覧（`GET /api/v1/generations`、`list_generations`）の各`items[]`の`lora_train`は、連鎖の元絵の`{id, on}`で、学習候補にできない連鎖は`null`です。
 Tag本体はrename/delete可能です。
 
 ## Bookmark

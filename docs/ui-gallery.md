@@ -224,6 +224,9 @@ Compare の列・実験のマトリクスと Run・[絵柄チェック](ui-workb
 ページ共通の委譲ハンドラが動かすので、カードごとの JS はありません。bookmark を切り替えると同じ Generation の bookmark ボタンを
 すべて揃え、`chimera:bookmark` を投げます（rating の`chimera:rating`と同じ）。
 
+-   `学`ボタン: rating と bookmark の間に置く学習候補の切り替え（`lora_train`を持つ一覧のカード、つまりギャラリーとブックマークだけ）。
+    押すとその Generation の連鎖の元絵に`lora:train`を付け外しし、同じ元絵を指すボタンをすべて揃えます。
+    元絵が generate でない連鎖には出しません（[Generation Detail](ui-generation-detail.md#generation-detail)）。
 -   `compact`: 帯や行に並べる小さい版。行の文字とボタンを詰め、`✎` / `↻` は省きます。幅は置く側が決めます。
 -   `href`: サムネイルの行き先。既定は`/g/{short_id}`、`/work`では`/work/{short_id}`です。
 -   子要素: カードの下端に足す行（`card-extra`）。絵柄チェックの seed、`/work`の状態と recipe に使います。
@@ -287,7 +290,7 @@ short_idを取得して`kind · done → <short_id>`に差し替えます）。
 │                      │
 │ xyz789               │  ← short_id。クリックでコピー
 └──────────────────────┘
-[ bad | neutral | good ] [しおり]
+[ bad | neutral | good ] [学] [しおり]
 ```
 
 Bookmarks / Compareも同じカードコンポーネントを使い、from-badge / 公開済みピルは

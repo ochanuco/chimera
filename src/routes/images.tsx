@@ -4,6 +4,7 @@ import { getGenerationByIdOrShortId, resolveGenerationShortIds } from '../lib/db
 import { getExperimentRunFamily } from '../lib/experiments';
 import { getGenerationFamily } from '../lib/generation-family';
 import { listTagsForTarget } from '../lib/tags';
+import { LORA_TRAIN_TAG, loraTrainTargets } from '../lib/lora-train';
 import { gone, notFound } from '../lib/errors';
 import { canonicalGenerationUrl, generationImageUrl } from '../lib/serialize';
 import { loadOrCreateGenerationPreview } from '../lib/generation-preview';
@@ -121,12 +122,13 @@ images.get('/:shortId', async (c) => {
     });
   }
 
-  const [detailRes, tagRows, imageMeta, requestsRes, loraTrainRes] = await Promise.all([
+  const [detailRes, tagRows, imageMeta, requestsRes, loraTrainRes, loraTrainRoot] = await Promise.all([
     internalApiRequest(c, `/api/v1/generations/${generation.id}`),
     listTagsForTarget(db, 'generation_tags', generation.id),
     resolveImageMeta(c.env.IMAGES, generation),
     internalApiRequest(c, `/api/v1/requests?generation_id=${generation.id}&limit=5`),
-    internalApiRequest(c, `/api/v1/generations?tag=${encodeURIComponent('lora:train')}&limit=1`),
+    internalApiRequest(c, `/api/v1/generations?tag=${encodeURIComponent(LORA_TRAIN_TAG)}&limit=1`),
+    loraTrainTargets(db, [generation.id]),
   ]);
   const loraTrainTotal = ((await loraTrainRes.json()) as { total: number }).total;
   const data = (await detailRes.json()) as GenerationDetailData;
@@ -162,6 +164,7 @@ images.get('/:shortId', async (c) => {
       hasCutout={hasCutout}
       timing={timing}
       outputIndex={generation.comfy_output_index}
+      loraTrain={loraTrainRoot.get(generation.id) ?? null}
       loraTrainTotal={loraTrainTotal}
     />,
   );

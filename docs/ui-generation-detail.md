@@ -59,13 +59,15 @@ Generation Detailには生成要求を積む編集欄（描き直し・Repair・
 ボタンは`POST /api/v1/generations/{id}/pose-reference`（[api-labels.md](api-labels.md#pose-reference-pin)）でpinし、その場で表示を`基準 <pose名>`に書き換えます。
 recipe / poseはサーバーがGenerationの属するRequestから推測し、rating goodでないGenerationなどは拒否されます（[domain-model-preset.md](domain-model-preset.md#基準-render-の-pin)）。
 
-その下の行は評価（bad / neutral / good を 1 つにつないだ部品、残りの幅）とブックマークのアイコンボタンです。
-ブックマークは線の図形で、済みは塗りです。
+その下の行は評価（bad / neutral / good を 1 つにつないだ部品、残りの幅）、`学習候補`ボタンと、タグ`lora:train`が付いた Generation の総数、ブックマークのアイコンボタンを並べます。
+ブックマークは線の図形で、済みは塗りです。総数は`GET /api/v1/generations?tag=lora:train&limit=1`の`total`です。
 
-評価の行の下に、`学習候補`ボタンと、タグ`lora:train`が付いた Generation の総数を並べます（`GET /api/v1/generations?tag=lora:train&limit=1`の`total`）。
-押すとこの Generation に`lora:train`を付け（`POST /api/v1/generations/{id}/tags`、`created_by: human`）、付いているときに押すと外します
+`学習候補`は画風 LoRA の学習セットに入れる印で、付け外しの対象は表示中の Generation ではなく、その仕上げ連鎖の元絵（generate が産んだ raw render）です。
+redraw・deliver・stage などのどの Generation で押しても、`data-id`が指す元絵に付き、押下の状態も元絵のタグから決まります。
+元絵が generate でない連鎖（import など）にはボタンを出しません。
+押すと元絵に`lora:train`を付け（`POST /api/v1/generations/{id}/tags`、`created_by: human`）、付いているときに押すと外します
 （`DELETE /api/v1/generations/{id}/tags/by-name/lora%3Atrain`、[api-labels.md](api-labels.md#tags)）。
-成功したあとに押下の状態と総数を書き換えます（ブックマークと同じく楽観更新はしません）。下のタグの行の表示は、ページを開き直すまで変わりません。
+成功したあとに、同じ元絵を指すボタンすべての押下の状態と総数を書き換えます（ブックマークと同じく楽観更新はしません）。下のタグの行の表示は、ページを開き直すまで変わりません。
 
 ### 見出しと値の表
 
