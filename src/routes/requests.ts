@@ -34,11 +34,11 @@ requests.get('/ws', viewerWs);
 requests.post('/', async (c) => {
   const body = parseOrThrow(createRequestSchema, await c.req.json());
   const db = c.env.DB;
-  const { kind, payload, recipe_ref, idempotency_key, created_by, status: _status, run_id, ...rest } = body;
+  const { kind, payload, recipe_ref, idempotency_key, created_by, status, result, run_id, ...rest } = body;
   const resolution = kind === 'import' ? { ...rest, parameters: rest.parameters! } : undefined;
   const { row, created } = await createRequest(
     db,
-    { kind, payload, recipe_ref, idempotency_key, created_by, resolution, run_id },
+    { kind, payload, recipe_ref, idempotency_key, created_by, resolution, run_id, status: kind === 'train' ? status : undefined, result },
     { defaultRecipeRef: defaultRecipeRef(c.env), checkPatches: generatePayloadPatches(kind, payload) },
   );
   if (created) runInBackground(c, notifyHub(c.env, 'queued', row));

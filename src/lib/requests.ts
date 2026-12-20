@@ -19,6 +19,8 @@ import { applyDeliverProfile, extractPins, pinPresets } from './presets';
 import { applyFinishDefaults } from './finish-defaults';
 import { stableStringify } from './json-canonical';
 import { createUniqueRequestShortId } from './shortid';
+import { validate } from './validate';
+import { TRAIN_DEFAULT_EPOCHS, trainResultSchema } from '../schemas/request-payloads';
 import { normalizeResolution, resolutionStatements, type ResolutionInput } from './request-resolution';
 import type {
   ExperimentRow,
@@ -260,6 +262,9 @@ export interface CreateRequestInput {
   created_by: RequestCreatedBy;
   /** kind=generate のリロールだけが持つ。元絵の raw Generation id。 */
   reroll_of_generation_id?: string;
+  /** kind=train だけが 'done' で作れる。最初の版（手で回した学習）の記録で、`result` を伴う。 */
+  status?: 'done';
+  result?: JsonObject;
 }
 
 export interface CreateRequestResult {
@@ -305,8 +310,9 @@ export async function createRequest(
       : input.kind === 'deliver'
         ? await applyDeliverProfile(db, input.payload)
         : input.payload;
-  const payload = await applyFinishDefaults(db, profiled, { kind: input.kind, recipeRef, idempotencyKey: input.idempotency_key });
-  const payloadHash = await canonicalPayloadHash(input.kind, payload);
+  const finished = await applyFinishDefaults(db, profiled, { kind: input.kind, recipeRef, idempotencyKey: input.idempotency_key });
+  const payload = input.kind === 'train' ? withTrainDefaults(finished) : finished;
+  const payloadHash = await canonicalPayloadHash(input.kind, input.result ? { payload, result: input.result } : payload);
 
   const existing = await db
     .prepare('SELECT * FROM requests WHERE idempotency_key = ?')
@@ -356,6 +362,7 @@ export async function createRequest(
 
   const id = uuidv7();
   const now = nowIso();
+  const settled = input.status === 'done' && input.result !== undefined;
 
   try {
     await db
@@ -364,15 +371,18 @@ export async function createRequest(
            id, kind, status, payload_json, payload_hash, recipe_ref, run_id, worker_id, attempt, max_attempts,
            claimed_at, heartbeat_at, finished_at, error, result_json, idempotency_key, created_by, created_at, updated_at,
            short_id, reroll_of_generation_id
-         ) VALUES (?, ?, 'queued', ?, ?, ?, ?, NULL, 0, 3, NULL, NULL, NULL, NULL, NULL, ?, ?, ?, ?, ?, ?)`,
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, 0, 3, NULL, NULL, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         id,
         input.kind,
+        settled ? 'done' : 'queued',
         JSON.stringify(payload),
         payloadHash,
         recipeRef,
         runId,
+        settled ? now : null,
+        settled ? JSON.stringify(input.result) : null,
         input.idempotency_key,
         input.created_by,
         now,
@@ -392,6 +402,13 @@ export async function createRequest(
   }
 
   return { row: await getRequestOr404(db, id), created: true };
+}
+
+/** train の epochs は省略されたら mode の既定で埋める。ハッシュの前に行うので、省略した再送と明示した再送は同じ内容になる。 */
+function withTrainDefaults(payload: JsonObject): JsonObject {
+  const mode = payload.mode;
+  if (payload.epochs !== undefined || (mode !== 'incremental' && mode !== 'scratch')) return payload;
+  return { ...payload, epochs: TRAIN_DEFAULT_EPOCHS[mode] };
 }
 
 /**
@@ -552,6 +569,8 @@ export async function queuedAgeForWake(db: D1Database): Promise<{ oldest_queued_
   return { oldest_queued_at: row?.oldest_queued_at ?? null, running: row?.running ?? 0 };
 }
 
+const DEFAULT_CLAIM_KINDS: RequestKind[] = ['generate', 'redraw', 'repair', 'masked_redraw', 'deliver', 'dof', 'lens', 'photo', 'stage', 'trail', 'lighting', 'saturation', 'reference', 'reference_render'];
+
 export async function claimRequest(
   db: D1Database,
   workerId: string,
@@ -562,7 +581,8 @@ export async function claimRequest(
   const requeued = await requeueStaleRunning(db, nowIso());
 
   // 2) queued の最古の1件を1文で running にする。複数 worker が同時に呼んでも同じ行を2度渡さない (worker-protocol-api.md「Claim」)。
-  const kindsList = kinds && kinds.length > 0 ? kinds : (['generate', 'redraw', 'repair', 'masked_redraw', 'deliver', 'dof', 'lens', 'photo', 'stage', 'trail', 'lighting', 'saturation', 'reference', 'reference_render'] as RequestKind[]);
+  // train は kinds に明示した worker だけが取る。省略時の全種に入れると、train を知らない worker が学習の行を取って落とす。
+  const kindsList = kinds && kinds.length > 0 ? kinds : DEFAULT_CLAIM_KINDS;
   const placeholders = kindsList.map(() => '?').join(', ');
   const claimedAt = nowIso();
   const row = await db
@@ -583,7 +603,7 @@ export async function claimRequest(
 export interface UpdateRequestInput {
   status: 'running' | 'queued' | 'done' | 'failed' | 'cancelled';
   worker_id?: string;
-  result?: { generation_ids: string[]; recipe_commit?: string };
+  result?: { generation_ids: string[]; recipe_commit?: string } | Record<string, unknown>;
   error?: string;
 }
 
@@ -641,6 +661,13 @@ export async function updateRequest(db: D1Database, row: RequestRow, body: Updat
   // done
   const result = body.result;
   if (!result) throw badRequest('result is required when status is done');
+  if (row.kind === 'train') {
+    if (!validate(trainResultSchema, result).ok) {
+      throw badRequest('result of a train must be {name, hf_repo, hf_branch, hf_revision, sha256, comparison_request_id}');
+    }
+  } else if (!Array.isArray((result as { generation_ids?: unknown }).generation_ids)) {
+    throw badRequest('result.generation_ids is required when status is done');
+  }
   const resultJson = JSON.stringify(result);
 
   // pin が無ければ preset_versions_json は書かない — payload.generation.presets は request 作成時に

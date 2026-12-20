@@ -82,7 +82,8 @@ function readAttachment(ws: WebSocket): Attachment | null {
 }
 
 function acceptsKind(attachment: WorkerAttachment | null, kind: RequestKind): boolean {
-  if (!attachment || !attachment.kinds) return true;
+  // hello を送らない worker は train を知らないものとして扱う (claim の既定の全種と同じ)。
+  if (!attachment || !attachment.kinds) return kind !== 'train';
   return attachment.kinds.includes(kind);
 }
 
@@ -209,7 +210,7 @@ export class WorkerHub extends DurableObject<Bindings> {
   private async handleHello(ws: WebSocket, body: { worker_id?: unknown; kinds?: unknown; version?: unknown; commit?: unknown }): Promise<void> {
     const workerId = typeof body.worker_id === 'string' ? body.worker_id : null;
     const kinds = Array.isArray(body.kinds)
-      ? body.kinds.filter((k): k is RequestKind => k === 'generate' || k === 'redraw' || k === 'repair' || k === 'masked_redraw' || k === 'deliver' || k === 'dof' || k === 'lens' || k === 'photo' || k === 'stage' || k === 'trail' || k === 'lighting' || k === 'saturation' || k === 'reference' || k === 'reference_render')
+      ? body.kinds.filter((k): k is RequestKind => k === 'generate' || k === 'redraw' || k === 'repair' || k === 'masked_redraw' || k === 'deliver' || k === 'dof' || k === 'lens' || k === 'photo' || k === 'stage' || k === 'trail' || k === 'lighting' || k === 'saturation' || k === 'reference' || k === 'reference_render' || k === 'train')
       : null;
     const prev = readAttachment(ws) as WorkerAttachment | null;
     const attachment: WorkerAttachment = {

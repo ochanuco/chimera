@@ -3,16 +3,16 @@ import type { StandardSchemaV1 } from '../lib/standard-schema';
 import { createRequestIssues } from '../lib/request-payload';
 import { RECIPE_REF_RE, patchesFingerprintIssues, resolutionReferenceIssues, updateRequestIssues } from '../lib/request-rules';
 import { addIssues } from './issues';
-import { jsonObject } from './request-payloads';
+import { jsonObject, trainResultSchema } from './request-payloads';
 
 /** finalize は既存の行を読むためだけに残す。作成も claim もできない (FINALIZE_CREATION_MESSAGE)。
  * repair / masked_redraw も既存の行を読むためと、claim 済みの行を worker が扱うためにだけ残す。作成はできない (PARTIAL_FIX_CREATION_MESSAGE)。 */
-export const requestKindSchema = z.enum(['generate', 'finalize', 'redraw', 'repair', 'masked_redraw', 'deliver', 'dof', 'lens', 'photo', 'stage', 'trail', 'lighting', 'saturation', 'reference', 'reference_render']);
-export const creatableRequestKindSchema = z.enum(['generate', 'redraw', 'deliver', 'dof', 'lens', 'photo', 'stage', 'trail', 'lighting', 'saturation', 'reference']);
+export const requestKindSchema = z.enum(['generate', 'finalize', 'redraw', 'repair', 'masked_redraw', 'deliver', 'dof', 'lens', 'photo', 'stage', 'trail', 'lighting', 'saturation', 'reference', 'reference_render', 'train']);
+export const creatableRequestKindSchema = z.enum(['generate', 'redraw', 'deliver', 'dof', 'lens', 'photo', 'stage', 'trail', 'lighting', 'saturation', 'reference', 'train']);
 /** claim が受ける kind。作成できなくなった repair / masked_redraw も、積まれたままの行を worker が取れるように残す。 */
-export const claimableRequestKindSchema = z.enum(['generate', 'redraw', 'repair', 'masked_redraw', 'deliver', 'dof', 'lens', 'photo', 'stage', 'trail', 'lighting', 'saturation', 'reference', 'reference_render']);
+export const claimableRequestKindSchema = z.enum(['generate', 'redraw', 'repair', 'masked_redraw', 'deliver', 'dof', 'lens', 'photo', 'stage', 'trail', 'lighting', 'saturation', 'reference', 'reference_render', 'train']);
 /** 出力と絞り込み用。import は worker が claim せず、登録側が done で作る Request で、生成要求の入力には使えない。 */
-export const requestKindFilterSchema = z.enum(['generate', 'finalize', 'redraw', 'repair', 'masked_redraw', 'deliver', 'dof', 'lens', 'photo', 'stage', 'trail', 'lighting', 'saturation', 'reference', 'reference_render', 'import']);
+export const requestKindFilterSchema = z.enum(['generate', 'finalize', 'redraw', 'repair', 'masked_redraw', 'deliver', 'dof', 'lens', 'photo', 'stage', 'trail', 'lighting', 'saturation', 'reference', 'reference_render', 'train', 'import']);
 export const requestStatusSchema = z.enum(['queued', 'running', 'done', 'failed', 'cancelled']);
 export const requestCreatedBySchema = z.enum(['brain', 'mcp', 'gui', 'system']);
 
@@ -62,6 +62,8 @@ export const createRequestSchema = z
     status: z.literal('done').optional(),
     /** import だけが受ける。worker を通さずに描いた Run の結果を、この Request として Run に紐付ける。 */
     run_id: z.string().min(1).optional(),
+    /** train だけが status done で作れ、その結果をここに添える（最初の版の記録）。 */
+    result: trainResultSchema.optional(),
     ...resolutionBaseShape,
     parameters: jsonObject.optional(),
   })
@@ -91,7 +93,7 @@ export const updateRequestSchema = z
   .object({
     status: z.enum(['running', 'queued', 'done', 'failed', 'cancelled']),
     worker_id: z.string().min(1).optional(),
-    result: updateRequestResultSchema.optional(),
+    result: z.union([updateRequestResultSchema, trainResultSchema]).optional(),
     error: z.string().optional(),
   })
   .superRefine((value, ctx) => addIssues(ctx, updateRequestIssues(value)));

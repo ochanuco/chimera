@@ -351,3 +351,55 @@ export const generatePayloadSchema = z
     generation: jsonObject,
   })
   .passthrough();
+
+export const TRAIN_MODES = ['incremental', 'scratch'] as const;
+/** 周回数の既定。差分学習は短く、一からは長く回す (docs/adr/0002)。 */
+export const TRAIN_DEFAULT_EPOCHS = { incremental: 4, scratch: 10 } as const;
+const TRAIN_MAX_EPOCHS = 100;
+
+/** train（画風 LoRA の学習）の payload (docs/worker-protocol-payload-train.md)。generation_ids は積んだ時点の学習セット。 */
+export const trainPayloadSchema = z
+  .object({
+    lora: z.string().min(1),
+    name: z.string().min(1),
+    mode: z.enum(TRAIN_MODES),
+    parent: z.object({ request_id: z.string().min(1), name: z.string().min(1) }).strict().nullable(),
+    generation_ids: z.array(z.string().min(1)).min(1),
+    epochs: z.number().int().min(1).max(TRAIN_MAX_EPOCHS).optional(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.mode === 'incremental' && value.parent === null) {
+      ctx.addIssue({ code: 'custom', message: 'parent is required for mode incremental', path: ['parent'] });
+    }
+    if (value.mode === 'scratch' && value.parent !== null) {
+      ctx.addIssue({ code: 'custom', message: 'parent must be null for mode scratch', path: ['parent'] });
+    }
+    if (new Set(value.generation_ids).size !== value.generation_ids.length) {
+      ctx.addIssue({ code: 'custom', message: 'generation_ids must not repeat', path: ['generation_ids'] });
+    }
+  });
+
+/** worker が train の done に添える result。train は Generation を産まないので generation_ids を持たない。 */
+export const trainResultSchema = z
+  .object({
+    name: z.string().min(1),
+    hf_repo: z.string().min(1),
+    hf_branch: z.string().min(1),
+    hf_revision: z.string().min(1),
+    sha256: z.string().regex(/^[0-9a-f]{64}$/),
+    comparison_request_id: z.string().min(1).nullable(),
+  })
+  .passthrough();
+
+export type TrainPayload = z.infer<typeof trainPayloadSchema>;
+export type TrainResult = z.infer<typeof trainResultSchema>;
+
+/** POST /api/v1/trains の本体。GUI が選ぶのは mode と epochs だけで、学習セットと親と名前はサーバーが決める。 */
+export const createTrainSchema = z
+  .object({
+    mode: z.enum(TRAIN_MODES).optional(),
+    epochs: z.number().int().min(1).max(TRAIN_MAX_EPOCHS).optional(),
+    idempotency_key: z.string().min(1),
+  })
+  .strict();

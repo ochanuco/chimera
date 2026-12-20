@@ -6,7 +6,7 @@ import type { GenerationRow } from '../types';
 export const LORA_TRAIN_TAG = 'lora:train';
 
 /** 学習候補にできるのは、仕上げ連鎖の根で、generate の Request が産んだ元絵だけ。 */
-const RAW_KINDS: readonly string[] = PHASE_KINDS.generate;
+export const RAW_KINDS: readonly string[] = PHASE_KINDS.generate;
 
 export interface LoraTrainTarget {
   /** タグを付け外しする元絵の id。 */

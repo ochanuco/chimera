@@ -23,6 +23,7 @@ export const REQUEST_KIND_LABELS: Record<string, string> = {
   photo: '写真に立てる',
   reference: '参考画像',
   reference_render: '参考画像から描く',
+  train: '学習',
   repair: 'repair',
   masked_redraw: 'masked redraw',
   finalize: 'finalize',

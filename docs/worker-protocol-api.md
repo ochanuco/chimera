@@ -66,7 +66,7 @@ patch の組み立て失敗のような入力の誤りは claim から 1 秒ほ�
 `created_by` は記録用のラベルで、権限境界ではありません。chimera は単一ユーザー運用で、
 Cloudflare Access の内側にいる主体（人間の GUI、brain の Service Token、worker の Service
 Token）を区別せず、いずれも全 `kind` を積めます（finalize / repair / masked_redraw を除く）。「GUI が積んでよいのは redraw / deliver /
-stage / trail / lighting / dof と、リロール、pin の再描画（絵柄チェック）、参考画像の reference / reference_render だけ」は GUI のコードがそれらの form / ボタンしか
+stage / trail / lighting / dof と、リロール、pin の再描画（絵柄チェック）、参考画像の reference / reference_render、画風 LoRA の train だけ」は GUI のコードがそれらの form / ボタンしか
 持たないことで保っており、API が `created_by`
 を見て拒否するものではありません。書き手を自分以外に広げるときは、Access の identity
 （`Cf-Access-Authenticated-User-Email` / Service Token の `common_name`）から `created_by` を
@@ -137,12 +137,12 @@ POST /api/v1/requests/claim
 ```
 
 ``` json
-{ "worker_id": "gpu-box-1", "kinds": ["generate", "redraw", "repair", "masked_redraw", "deliver", "dof", "lens", "photo", "stage", "trail", "lighting", "saturation", "reference", "reference_render"], "worker_version": "r44-4608692" }
+{ "worker_id": "gpu-box-1", "kinds": ["generate", "redraw", "repair", "masked_redraw", "deliver", "dof", "lens", "photo", "stage", "trail", "lighting", "saturation", "reference", "reference_render", "train"], "worker_version": "r44-4608692" }
 ```
 
 `worker_version` は省略可（null も可、100 文字まで）。`hello` の `version` と同じ release 版を送り（release 外の worker は null）、claim した行の `worker_version` に書きます。
 
-`worker_id` は worker のホスト名です。`kinds` は省略すると全種です。`kinds` に `finalize` や `import` を入れると 400 です。
+`worker_id` は worker のホスト名です。`kinds` は省略すると`train`を除く全種です。`train`は`kinds`に書いた worker だけが取ります（[train](worker-protocol-payload-train.md#claim)）。`kinds` に `finalize` や `import` を入れると 400 です。
 `repair` / `masked_redraw` は作れなくなりましたが、作成が止まる前に積まれた queued の行を取れるよう、`kinds` と省略時の全種には残しています。
 
 queued の最古の 1 件を `running` にして 200 で返します。無ければ 204。1 文の
@@ -164,11 +164,12 @@ worker の poll 間隔は 30 秒を既定とします。段階 1 の watch と�
 PATCH /api/v1/requests/{id}
 ```
 
-worker が書く遷移:
+worker が書く遷移（2 つ目の`done`は kind = train だけで、[train](worker-protocol-payload-train.md#完了)）:
 
 ``` json
 { "status": "running", "worker_id": "gpu-box-1" }
 { "status": "done", "worker_id": "gpu-box-1", "result": { "generation_ids": ["..."] } }
+{ "status": "done", "worker_id": "gpu-box-1", "result": { "name": "...", "hf_repo": "...", "hf_branch": "...", "hf_revision": "...", "sha256": "...", "comparison_request_id": null } }
 { "status": "failed", "worker_id": "gpu-box-1", "error": "..." }
 { "status": "queued", "worker_id": "gpu-box-1" }
 ```

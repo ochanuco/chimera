@@ -260,3 +260,26 @@ GET /api/v1/requests/ws    GUI viewer 用アップグレード
 
 socket は通知路で、正本は変わらず D1 です。claim / PATCH の HTTP 契約（上記 Request 節）は
 push の有無に関わらず同じままです。
+
+## trains
+
+画風 LoRA の学習（[train](worker-protocol-payload-train.md)）を、今の`lora:train`から積む口です。GUI が選ぶのは`mode`と`epochs`だけです。
+
+### GET /api/v1/trains/plan
+
+積む前の状態を返します。
+
+| 項目 | 中身 |
+|---|---|
+| `lora` / `name` | 系列名（`yukari-style`）と、今積んだときの版の名前 |
+| `total` | 学習セットの枚数（`lora:train`が付いた raw） |
+| `parent` | 最後に終わった train の`{request_id, name}`。無ければ null |
+| `added` / `removed` | 親の`generation_ids`と比べて増えた枚数と外れた枚数 |
+| `default_mode` | 親があり`removed`が 0 なら`incremental`、それ以外は`scratch` |
+| `default_epochs` | `{incremental: 4, scratch: 10}` |
+
+### POST /api/v1/trains
+
+本体は`{mode?, epochs?, idempotency_key}`（他のキーは 400）。`mode`の省略は`default_mode`、`epochs`の省略は mode の既定です。
+`incremental`は親があるときだけで、無ければ 400。学習セットが空でも 400。`scratch`の`parent`は null です。
+応答は作成した request（201）で、同じ`idempotency_key`の再送は、タグが変わっていても最初の行を 200 で返します。
