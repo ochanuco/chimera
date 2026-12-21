@@ -34,15 +34,6 @@ export const REFERENCE_RENDER_POSE = 'yukari_persona';
 /** reference_render のポーズの写し方 (docs/worker-protocol-payload-reference.md「reference_render」)。off: タグだけ、loose: 骨格、firm: 深度（頭はタグ任せ）。 */
 export const REFERENCE_POSE_FOLLOWS = ['off', 'loose', 'firm'] as const;
 
-export const REFERENCE_RENDER_CREATION_MESSAGE =
-  "kind 'reference_render' is created only by POST /api/v1/references/{id}/renders, which checks the tags against the analysis";
-
-export const PARTIAL_FIX_CREATION_MESSAGE =
-  "kinds 'repair' and 'masked_redraw' can no longer be created: use 'redraw' to change the picture (the partial-fix feature was removed)";
-
-export const FINALIZE_CREATION_MESSAGE =
-  "kind 'finalize' can no longer be created: use 'redraw' (change the picture) or 'deliver' (cut out and finish)";
-
 type Region = readonly [number, number, number, number];
 
 /** dof の scope は 3 層のうち 1 つは残す。 */

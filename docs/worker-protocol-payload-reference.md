@@ -114,7 +114,7 @@ generate は 1 件にとどまります。done の `result` は次の形です�
 部分描き直し機能の廃止により、`kind = repair` は作れません（`POST /api/v1/requests` も MCP `create_request` も 400）。
 作成が止まる前に積まれた行は読み取りと表示だけが動き、その出力 Generation は
 `refines_generation_id` で元の Generation を指す描き直しの候補として残ります。
-worker は queued の行を従来の契約のまま取れます。
+worker は `repair` を claim しないので、queued のまま残った行は取られません。
 
 ## masked_redraw
 

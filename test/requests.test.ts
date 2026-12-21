@@ -329,30 +329,18 @@ describe('POST /api/v1/requests/claim', () => {
     expect((await getJson<RequestBody>(`/api/v1/requests/${deliverReq.body.id}`)).body.status).toBe('queued');
   });
 
-  it('kinds filter: claims a repair row when kinds includes only repair', async () => {
+  it('no longer claims a queued repair or masked_redraw row, by kinds filter or by default', async () => {
     const { generation: g1 } = await createGeneration();
-    const deliverReq = await createDeliverRequest(g1.id);
+    const repairReq = await seedQueuedPartialRequest('repair', g1.id);
     const { generation: g2 } = await createGeneration();
-    const repairReq = await seedQueuedPartialRequest('repair', g2.id);
+    const masked = await seedQueuedPartialRequest('masked_redraw', g2.id);
 
-    const claimed = await claim('worker-a', ['repair']);
-    expect(claimed.status).toBe(200);
-    expect(claimed.body!.id).toBe(repairReq.body.id);
-    expect(claimed.body!.kind).toBe('repair');
+    expect((await claim('worker-a', ['repair'])).status).toBe(400);
+    expect((await claim('worker-a', ['masked_redraw'])).status).toBe(400);
+    expect((await claim('worker-a')).status).toBe(204);
 
-    // deliver row stays queued, untouched by the repair-only claim.
-    const stillQueued = await getJson<RequestBody>(`/api/v1/requests/${deliverReq.body.id}`);
-    expect(stillQueued.body.status).toBe('queued');
-  });
-
-  it('kinds filter: claims a masked_redraw row when kinds includes only masked_redraw', async () => {
-    const { generation } = await createGeneration();
-    const masked = await seedQueuedPartialRequest('masked_redraw', generation.id);
-
-    const claimed = await claim('worker-a', ['masked_redraw']);
-    expect(claimed.status).toBe(200);
-    expect(claimed.body!.id).toBe(masked.body.id);
-    expect(claimed.body!.kind).toBe('masked_redraw');
+    expect((await getJson<RequestBody>(`/api/v1/requests/${repairReq.body.id}`)).body.status).toBe('queued');
+    expect((await getJson<RequestBody>(`/api/v1/requests/${masked.body.id}`)).body.status).toBe('queued');
   });
 
   it('heartbeat: PATCH status=running refreshes heartbeat_at', async () => {

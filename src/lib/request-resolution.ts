@@ -3,6 +3,7 @@
 import { getGenerationByIdOrShortId, nowIso } from './db';
 import { conflict, notFound, badRequest } from './errors';
 import { stableStringify } from './json-canonical';
+import { refinesSource } from './kinds';
 import { uuidv7 } from './uuidv7';
 import { createUniqueRequestShortId } from './shortid';
 import type { ComfyJobRow, RequestRow } from '../types';
@@ -160,11 +161,6 @@ export async function buildRequestJobs(db: D1Database, requestId: string) {
   }));
 }
 
-/** 仕上げ系 kind は元になる Generation を Job ごとに指す。generate / import は持たない。 */
-export function requiresSourceGeneration(kind: RequestRow['kind']): boolean {
-  return kind === 'finalize' || kind === 'redraw' || kind === 'repair' || kind === 'masked_redraw' || kind === 'deliver' || kind === 'dof' || kind === 'lens' || kind === 'photo' || kind === 'stage' || kind === 'trail' || kind === 'lighting' || kind === 'saturation';
-}
-
 export interface CreateRequestJobInput {
   idempotency_key: string;
   seed: number;
@@ -184,7 +180,7 @@ export async function createRequestJob(
   if (!isResolved(row)) throw conflict('resolution has not been reported for this request');
 
   let sourceGenerationId: string | null = null;
-  if (requiresSourceGeneration(row.kind)) {
+  if (refinesSource(row.kind)) {
     if (!body.source_generation_id) throw badRequest(`source_generation_id is required for kind ${row.kind}`);
     const source = await getGenerationByIdOrShortId(db, body.source_generation_id);
     if (!source) throw notFound(`source generation '${body.source_generation_id}'`);

@@ -10,7 +10,8 @@ import {
 import { parseJsonObject, type JsonObject } from './overrides';
 import { ApiError, badRequest, conflict, notFound } from './errors';
 import { uuidv7 } from './uuidv7';
-import { FINALIZE_CREATION_MESSAGE, PARTIAL_FIX_CREATION_MESSAGE, REFERENCE_RENDER_POSE } from './request-rules';
+import { CLAIM_KINDS, claimable, creationRefusal, producesDelivered, refinesSource } from './kinds';
+import { REFERENCE_RENDER_POSE } from './request-rules';
 import { assertPatchGrammar, type PatchList } from './patch-grammar';
 import { applyDeliverProfile, extractPins, pinPresets } from './presets';
 import { applyFinishDefaults } from './finish-defaults';
@@ -37,8 +38,6 @@ export async function canonicalPayloadHash(kind: string, payload: unknown): Prom
 /** `resolveDerivationSource` が遡れる仕上げ連鎖の上限。循環データに対する安全弁。 */
 const MAX_DERIVATION_HOPS = 10;
 
-const REFINING_KINDS: readonly RequestKind[] = ['finalize', 'redraw', 'repair', 'masked_redraw', 'deliver', 'dof', 'lens', 'photo', 'stage', 'trail', 'lighting', 'saturation'];
-
 export interface DerivationSource {
   generation: GenerationRow;
   request: RequestRow;
@@ -55,7 +54,7 @@ export async function resolveDerivationSource(db: D1Database, generation: Genera
   for (let hop = 0; hop < MAX_DERIVATION_HOPS; hop++) {
     if (!current.refines_generation_id) {
       const request = await requestOfGeneration(db, current);
-      if (REFINING_KINDS.includes(request.kind)) {
+      if (refinesSource(request.kind)) {
         throw conflict(`refinement request '${request.short_id ?? request.id}' has no source generation; cannot resolve a derivation source`);
       }
       return { generation: current, request };
@@ -171,7 +170,7 @@ export async function getRequestOr404(db: D1Database, id: string): Promise<Reque
 /** 納品された絵を産んだ Request か。deliver・dof・lens・photo と古い finalize、および deliver_only の repair や hires-chain の出力。
  * worker (chagama の picture_source.is_delivered) と同じ判定で、redraw / repair / deliver の入力にできない。 */
 export function isDeliveredRequest(request: Pick<RequestRow, 'kind' | 'parameters_json'>): boolean {
-  if (request.kind === 'deliver' || request.kind === 'dof' || request.kind === 'lens' || request.kind === 'photo' || request.kind === 'stage' || request.kind === 'trail' || request.kind === 'lighting' || request.kind === 'saturation' || request.kind === 'finalize') return true;
+  if (producesDelivered(request.kind)) return true;
   const parameters = parseJsonObject(request.parameters_json);
   return parameters.kind === 'deliver' || parameters.kind === 'hires-chain' || (parameters.kind === 'repair' && parameters.deliver_only === true);
 }
@@ -246,8 +245,8 @@ export async function createRequest(
   input: CreateRequestInput,
   options: CreateRequestOptions = {},
 ): Promise<CreateRequestResult> {
-  if (input.kind === 'finalize') throw badRequest(FINALIZE_CREATION_MESSAGE);
-  if (input.kind === 'repair' || input.kind === 'masked_redraw') throw badRequest(PARTIAL_FIX_CREATION_MESSAGE);
+  const refusal = creationRefusal(input.kind, 'internal');
+  if (refusal) throw badRequest(refusal);
   if (input.kind === 'import') return createImportRequest(db, input, options);
   if (input.payload === undefined) throw badRequest('payload is required');
   // generate の preset pin (worker-protocol-payload.md「preset の pin」)、
@@ -283,7 +282,7 @@ export async function createRequest(
     const photo = ((payload as { options?: { photo?: unknown } }).options ?? {}).photo;
     if (typeof photo === 'string') await resolveGenerationOr404(db, photo);
   }
-  if (REFINING_KINDS.includes(input.kind)) {
+  if (refinesSource(input.kind)) {
     const generationId = (payload as { generation_id?: unknown }).generation_id;
     if (typeof generationId === 'string') {
       const generation = await resolveGenerationOr404(db, generationId);
@@ -493,8 +492,6 @@ export async function queuedAgeForWake(db: D1Database): Promise<{ oldest_queued_
   return { oldest_queued_at: row?.oldest_queued_at ?? null, running: row?.running ?? 0 };
 }
 
-const DEFAULT_CLAIM_KINDS: RequestKind[] = ['generate', 'redraw', 'repair', 'masked_redraw', 'deliver', 'dof', 'lens', 'photo', 'stage', 'trail', 'lighting', 'saturation', 'reference', 'reference_render'];
-
 export async function claimRequest(
   db: D1Database,
   workerId: string,
@@ -506,7 +503,9 @@ export async function claimRequest(
 
   // 2) queued の最古の1件を1文で running にする。複数 worker が同時に呼んでも同じ行を2度渡さない (worker-protocol-api.md「Claim」)。
   // train は kinds に明示した worker だけが取る。省略時の全種に入れると、train を知らない worker が学習の行を取って落とす。
-  const kindsList = kinds && kinds.length > 0 ? kinds : DEFAULT_CLAIM_KINDS;
+  const announced = kinds && kinds.length > 0 ? kinds : null;
+  const kindsList = CLAIM_KINDS.filter((kind) => claimable(kind, announced));
+  if (kindsList.length === 0) return { row: null, requeued };
   const placeholders = kindsList.map(() => '?').join(', ');
   const claimedAt = nowIso();
   const row = await db

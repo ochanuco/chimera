@@ -155,7 +155,7 @@ const REST_EXPECTED: Record<string, string> = {
   'request claim: empty kinds':
     '400 kinds: Too small: expected array to have >=1 items',
   'request claim: import is not claimable':
-    '400 kinds.0: Invalid option: expected one of "generate"|"redraw"|"repair"|"masked_redraw"|"deliver"|"dof"|"lens"|"photo"|"stage"|"trail"|"lighting"|"saturation"|"reference"|"reference_render"|"train"',
+    '400 kinds.0: Invalid option: expected one of "generate"|"redraw"|"deliver"|"dof"|"lens"|"photo"|"stage"|"trail"|"lighting"|"saturation"|"reference"|"reference_render"|"train"',
   'generation rating: bad value':
     '400 rating: Invalid option: expected one of "bad"|"neutral"|"good"',
   'generation semantic: missing schema_version':

@@ -3,7 +3,7 @@
 
 import { z } from 'zod';
 import { MODEL_FILTER_VALUES } from '../lib/model-family';
-import { PHASES } from '../lib/phases';
+import { PHASES } from '../lib/kinds';
 import { creatableRequestKindSchema, requestKindFilterSchema, requestStatusSchema } from './requests';
 import { presetKindSchema } from './presets';
 import { publicationUrlSchema } from './publications';

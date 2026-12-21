@@ -2,6 +2,7 @@
 
 import { getGenerationByIdOrShortId, nowIso } from './db';
 import { badRequest, notFound } from './errors';
+import { phaseOf } from './kinds';
 import { isDeliveredRequest } from './requests';
 import { uuidv7 } from './uuidv7';
 import type { WorkbenchPicks } from '../schemas/workbenches';
@@ -12,16 +13,11 @@ const MAX_ROOT_HOPS = 100;
 /** redraw（canvas / hires / light）= 1 描き直し、saturation = 2 彩度、deliver = 3 フチ、stage = 4 背景、trail = 5 軌跡、lighting = 6 光、dof = 7 ボケ。
  * saturation が 2 なのは入力が描いた絵（納品前）のときだけで、納品の絵に重ねた saturation は null。
  * 作成できなくなった repair / masked_redraw の既存の行は、描き直しの候補として 1 に置く。それ以外は null。 */
-export function workbenchPhase(kind: string, method: string | null, sourceDelivered = false): number | null {
-  if (kind === 'redraw') return method === 'light' || method === 'canvas' || method === 'hires' ? 1 : null;
-  if (kind === 'repair' || kind === 'masked_redraw') return 1;
-  if (kind === 'saturation') return sourceDelivered ? null : 2;
-  if (kind === 'deliver') return 3;
-  if (kind === 'stage') return 4;
-  if (kind === 'trail') return 5;
-  if (kind === 'lighting') return 6;
-  if (kind === 'dof') return 7;
-  return null;
+export function workbenchPhase(kind: RequestKind, method: string | null, sourceDelivered = false): number | null {
+  const { step } = phaseOf(kind);
+  if (kind === 'redraw') return method === 'light' || method === 'canvas' || method === 'hires' ? step : null;
+  if (kind === 'saturation') return sourceDelivered ? null : step;
+  return step;
 }
 
 function parseOptions(payloadJson: string): Record<string, unknown> | null {

@@ -34,7 +34,7 @@ worker → hub:
 {"type":"ping"}
 ```
 
-`hello` の `kinds` は省略可（省略した worker は全 kind の `queued` を受け取る）。
+`hello` の `kinds` は省略可（省略した worker は、claim の `kinds` を省略したときと同じ kind の `queued` を受け取る。`train` は含まない）。
 `version`（release のビルド名）と `commit` は省略可で、null も受けます。release を持たない dev checkout は `version` を送りません。
 hub は接続ごとに保持し、`/state` と viewer の `snapshot`、`GET /api/v1/requests/summary` の `workers` に載せます。
 `progress` の `step` / `total` / `message` は任意。`ping` は Hibernation の
@@ -77,7 +77,7 @@ non-nullです（[domain-model-generation.md](domain-model-generation.md#generat
 ### broadcast の規則
 
 - `queued` は接続中の worker のうち、`kinds` にその `kind` を含むものだけに送ります。
-  `hello` をまだ送っていない worker（`kinds` 未設定）は全 kind を受け取ります。
+  `hello` をまだ送っていない worker（`kinds` 未設定）は、claim の `kinds` を省略したときと同じ kind を受け取ります。
 - `status` は接続中の viewer 全員に送ります（`kinds` によるフィルタはありません）。
 - `generation` も接続中の viewer 全員に送ります。view（raw/refined/all）による絞り込みは
   viewer 側（GUI）の仕事で、hub は素通しします。

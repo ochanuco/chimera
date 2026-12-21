@@ -15,13 +15,10 @@ import {
   stagePayloadSchema,
   trainPayloadSchema,
 } from '../schemas/request-payloads';
-import { FINALIZE_CREATION_MESSAGE, PARTIAL_FIX_CREATION_MESSAGE, REFERENCE_RENDER_CREATION_MESSAGE, patchesFingerprintIssues } from './request-rules';
+import { creationRefusal, isPayloadKind, type PayloadKind, type RequestKind } from './kinds';
+import { patchesFingerprintIssues } from './request-rules';
 import { prefixIssues, validate, type ValidationIssue } from './validate';
 import type { StandardSchemaV1 } from './standard-schema';
-import type { RequestKind } from '../types';
-
-export type PayloadKind = Exclude<RequestKind, 'finalize' | 'repair' | 'masked_redraw' | 'import'>;
-
 function payloadSchemaFor(kind: PayloadKind): StandardSchemaV1 {
   switch (kind) {
     case 'redraw':
@@ -78,15 +75,8 @@ export function createRequestIssues(
   resolutionKeys: readonly string[],
 ): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
-  if (value.kind === 'finalize') {
-    return [{ message: FINALIZE_CREATION_MESSAGE, path: ['kind'] }];
-  }
-  if (value.kind === 'repair' || value.kind === 'masked_redraw') {
-    return [{ message: PARTIAL_FIX_CREATION_MESSAGE, path: ['kind'] }];
-  }
-  if (value.kind === 'reference_render') {
-    return [{ message: REFERENCE_RENDER_CREATION_MESSAGE, path: ['kind'] }];
-  }
+  const refusal = creationRefusal(value.kind, 'api');
+  if (refusal) return [{ message: refusal, path: ['kind'] }];
   if (value.kind === 'import') {
     if (value.status !== 'done') {
       issues.push({ message: "status must be 'done' for kind import", path: ['status'] });
@@ -122,6 +112,6 @@ export function createRequestIssues(
     issues.push({ message: 'payload is required', path: ['payload'] });
     return issues;
   }
-  issues.push(...requestPayloadIssues(value.kind, value.payload));
+  if (isPayloadKind(value.kind)) issues.push(...requestPayloadIssues(value.kind, value.payload));
   return issues;
 }
