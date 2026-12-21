@@ -75,11 +75,11 @@ async function setRatingGood(generationId: string): Promise<void> {
   expect(res.status).toBe(200);
 }
 
-/** Builds a raw rating=good Generation for `pose` and pins it (set_pose_reference). */
+/** Builds a raw rating=good Generation for `pose` and pins it (set_pose_pin). */
 async function pinPose(pose: string): Promise<{ generationId: string; shortId: string }> {
   const { generation } = await createGeneration({ requestOverrides: { recipe: RECIPE, parameters: { pose } } });
   await setRatingGood(generation.id);
-  const pin = await mcpToolCall<{ reference: { short_id: string } }>('set_pose_reference', {
+  const pin = await mcpToolCall<{ reference: { short_id: string } }>('set_pose_pin', {
     recipe: RECIPE,
     pose,
     generation_id: generation.id,

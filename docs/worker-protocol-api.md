@@ -34,8 +34,7 @@ Claim の応答と `GET /requests/{id}` にも含まれます。
 （`requests.payload_hash` に保存）。Job の「同じ要求の再送は 200」と同じ契約で、
 「同じキーで別の要求」を弾く点だけ厳しくしています。
 
-MCP の依頼系ツール（`create_request`、`derive_request`、`plain_render`、`redraw_generation` などの
-`*_generation`）は、行を作った後、worker の反応を D1 で見てから返します。返答の `settled` は
+MCP の依頼系ツール（`create_request`、`derive_request`）は、行を作った後、worker の反応を D1 で見てから返します。返答の `settled` は
 `{outcome, waited_ms}` で、`outcome` は次のどれかです。
 
 | outcome | 意味 |

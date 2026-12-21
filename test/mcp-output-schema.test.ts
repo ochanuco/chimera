@@ -53,7 +53,7 @@ describe('MCP outputSchema', () => {
       'PUT',
     );
 
-    const call = await mcpToolCall('get_catalog_pose', { recipe: 'yukari', pose: 'seated', recipe_ref: recipeRef });
+    const call = await mcpToolCall('get_pose', { recipe: 'yukari', pose: 'seated', recipe_ref: recipeRef });
     expect(call.isError).toBe(false);
     expect(call.structured).toEqual({ name: 'seated', reference: null });
   });

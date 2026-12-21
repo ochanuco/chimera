@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_STAGE_FRAME } from '../src/lib/request-rules';
-import { createGeneration, mcpToolCall, postJson } from './helpers';
+import { createGeneration, mcpQueue, mcpToolCall, postJson } from './helpers';
 
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 const SHARED = ['stripes', 'dots', 'checks'];
@@ -97,12 +97,7 @@ describe('backdrop "random" and frame "default"', () => {
     expect(res.status).toBe(201);
     expect(res.body.payload.options).toEqual({ backdrop: 'dots', frame: DEFAULT_STAGE_FRAME });
 
-    const mcp = await mcpToolCall<{ request: { payload: Payload } }>('stage_generation', {
-      generation_id: generation.id,
-      backdrop: '#ffeeaa',
-      frame: 'default',
-      idempotency_key: crypto.randomUUID(),
-    });
+    const mcp = await mcpQueue<{ request: { payload: Payload } }>('stage', generation.id, { backdrop: '#ffeeaa', frame: 'default' });
     expect(mcp.isError).toBe(false);
     expect(mcp.data?.request.payload.options).toEqual({ backdrop: '#ffeeaa', frame: DEFAULT_STAGE_FRAME });
   });

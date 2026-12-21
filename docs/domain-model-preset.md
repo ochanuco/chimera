@@ -167,7 +167,7 @@ kind `finalize` の preset と、その kind の基準 render の pin は migrat
 `preset_references` 行 1つが「この pose はこの render のように見えるべき」という基準を
 指します。Preset の版が patches の積み重ねを表すのに対し、pin は版ではなく名前
 `(recipe, 'pose', name)` に付きます — バージョンは差分の層、pin はその pose がどう見える
-べきかという基準そのものだからです。MCP `set_pose_reference` が書き、`plain_render` が
+べきかという基準そのものだからです。MCP `set_pose_pin` が書き、`derive_request`（`replace_patches: true`、`seeds` に pin の seed）が
 その基準の seed で recipe の既定（patches なし）を再度描かせます。GUI は
 Generation Detail の「基準にする」から同じ pin を書けます（`POST
 /api/v1/generations/{id}/pose-reference`）が、recipe/pose は指定せず、対象 Generation の
@@ -188,7 +188,7 @@ pin できる Generation には条件があります。
 その pose に何を基準にしてきたかの履歴は消えずに残ります（Preset 本体と同じ、物理削除
 しない不変条件）。
 
-`plain_render` は pin された seed（または明示した `seed`）で、その pose の既定
+GUI の絵柄チェックが使う `buildPlainRenderRequest` は pin された seed（または明示した `seed`）で、その pose の既定
 （`parameters: { pose }` のみ、costume は recipe が pose 既定を当てる、patches なし）を1件だけ描かせる generate request を
 起票します。pose は Preset として存在すればよく、catalog に載っている必要はありません。
 昇格（`POST /api/v1/presets/promote`）で作った pose も、pin された版を worker が解決して同じように描けます。

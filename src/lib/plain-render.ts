@@ -42,7 +42,7 @@ export async function buildPlainRenderRequest(db: D1Database, input: PlainRender
 
   const seed = input.seed ?? reference?.seed;
   if (seed === undefined) {
-    throw conflict(`no reference pinned for ${input.recipe}/${input.pose}; pass seed or set_pose_reference first`);
+    throw conflict(`no reference pinned for ${input.recipe}/${input.pose}; pass seed or set_pose_pin first`);
   }
 
   const extra = Object.entries(input.parameters ?? {}).map(([k, v]) => `${k}=${typeof v === 'string' ? v : JSON.stringify(v)}`);

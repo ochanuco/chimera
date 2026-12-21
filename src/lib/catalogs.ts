@@ -1,4 +1,4 @@
-// REST (src/routes/catalogs.ts) と MCP tools `list_catalog`/`get_catalog_pose` の両方がここを呼ぶ。recipe_ref ごとに最新の1件だけ保持する。
+// REST (src/routes/catalogs.ts) と MCP tools `list_catalog`/`get_pose` の両方がここを呼ぶ。recipe_ref ごとに最新の1件だけ保持する。
 
 import { nowIso } from './db';
 import type { RecipeCatalogDoc } from '../schemas/catalogs';
@@ -80,7 +80,7 @@ export async function listCatalogs(db: D1Database): Promise<CatalogListItem[]> {
 /**
  * Recipe names, pose/costume/expression NAMES, prompt part names, bare `identity_tags`,
  * `parameters`, `patches` vocabulary and git info — no prompt bodies. What `list_catalog` and the
- * PUT response return; `get_catalog_pose` returns the full pose record via `findCatalogPose` instead.
+ * PUT response return; `get_pose` returns the full pose record via `findCatalogPose` instead.
  */
 /** The recipe's pose-less base: its name, canvas and the parts it leaves blank for a free prompt. */
 function summarizeBasePose(value: unknown): Record<string, unknown> | null {

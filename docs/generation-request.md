@@ -147,7 +147,7 @@ patches が省略または空、のいずれかなら何も検査しません。
 その後にカタログが変わっても既存のレコードを返し（同じキーで内容が違えば検査の前に 409）、新しく作る
 ときだけ検査します。
 
-リロール・`plain_render`・保存済みの Request・resolution の PUT・import は検査しません。
+リロール・絵柄チェックの plain render・保存済みの Request・resolution の PUT・import は検査しません。
 
 ### 併用できない組み合わせ
 
@@ -184,7 +184,7 @@ node の seed と SaveImage の `filename_prefix` だけを書き換えて投入
     キャンバスや親から引き継いだサイズが大きいときは draft の `render.width` /
     `render.height` patch を末尾に足し、その request 自身が大きいサイズを patch したときは
     受け付けません。bust も含め、どの pose・framing も同じです。理由を書くとそのまま描き、`semantic.attributes.canvas_override` に残します。
-    `derive_request` では同名の引数で渡します。`plain_render` と REST API は検査しません。
+    `derive_request` では同名の引数で渡します。絵柄チェックの plain render と REST API は検査しません。
 
 ## semantic
 

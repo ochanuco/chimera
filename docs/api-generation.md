@@ -199,9 +199,8 @@ redraw / deliver（と古い repair / masked_redraw）前のGeneration `{ "id", 
 と同じ `{ generation_id, short_id, seed }`、pin が無ければ `null`）です。Request が recipe か
 pose を持たなければ（graph-mode、redraw / deliver / repair の Request）`drawn_pose` 自体が `null` です。
 `pose_reference` が「この Generation 自身が pin か」を答えるのに対し、`drawn_pose` は
-「同じ pose の基準はどこか」を答えます。Agent の手順は catalog（`list_catalog`）で pose 名を確かめ、名前のある look は
-`plain_render` で pin の seed から再現し、派生は pin の Generation から `derive_request` を
-起こす順です（[mcp.md](mcp.md)）。
+「同じ pose の基準はどこか」を答えます。Agent の手順は catalog（`list_catalog`）で pose 名を確かめ、名前のある look と派生は、
+pin の Generation から `derive_request` を起こす順です（再現は pin の seed を `seeds` に渡す）（[mcp.md](mcp.md)）。
 
 `comfy_job.prompt_not_reusable` は、render_facts の prompt を generate に流用してはいけない
 Generation で `{ "reason": ..., "message": ... }` になり、それ以外は `null` です。所属 Request の

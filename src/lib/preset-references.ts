@@ -38,7 +38,7 @@ export function drawnPoseOf(request: Pick<RequestRow, 'parameters_json' | 'prese
 export interface DrawnPoseView {
   recipe: string;
   pose: string;
-  /** The pose's current basis-render pin (same shape as get_catalog_pose's `reference`), or null when none is set. */
+  /** The pose's current basis-render pin (same shape as get_pose's `reference`), or null when none is set. */
   reference: PresetReferenceView | null;
 }
 
@@ -196,7 +196,7 @@ export async function setPoseReference(db: D1Database, input: SetPoseReferenceIn
   const presetRow = await getPresetRow(db, input.recipe, 'pose', input.pose);
   if (!presetRow) throw notFound(`preset '${input.recipe}/pose/${input.pose}'`);
 
-  if (generation.rating !== 'good') throw conflict('set_pose_reference requires rating good');
+  if (generation.rating !== 'good') throw conflict('set_pose_pin requires rating good');
 
   const { generation: source, request } = await resolveDerivationSource(db, generation);
 
@@ -249,7 +249,7 @@ export async function setPoseReference(db: D1Database, input: SetPoseReferenceIn
         .bind(id, input.recipe, input.pose, generation.id, source.id, seed, input.idempotency_key, input.created_by, now),
     ]);
   } catch (err) {
-    // 同時 set_pose_reference が UNIQUE (idempotency_key) に落ちるレース (lib/promote.ts と同じ手)。先に確定した側を読み直す。
+    // 同時 set_pose_pin が UNIQUE (idempotency_key) に落ちるレース (lib/promote.ts と同じ手)。先に確定した側を読み直す。
     const raced = await db.prepare('SELECT * FROM preset_references WHERE idempotency_key = ?').bind(input.idempotency_key).first<PresetReferenceRow>();
     if (!raced) throw err;
     return toResult(db, raced, false, null);
@@ -267,7 +267,7 @@ export interface SetPoseReferenceForGenerationInput {
 }
 
 /**
- * GUI 版 set_pose_reference (docs/domain-model-preset.md「基準 render の pin」): recipe/pose を知らない呼び出し側
+ * GUI 版 set_pose_pin (docs/domain-model-preset.md「基準 render の pin」): recipe/pose を知らない呼び出し側
  * (Generation Detail) のため resolveDerivationSource で raw Request から推測し、setPoseReference に委譲する。
  * setPoseReference が内部で同じ解決をやり直すのは、409 の理由付けを1箇所にまとめるため。
  */

@@ -172,7 +172,7 @@ generations.get('/:id/publications', async (c) => {
   return c.json({ items: rows.map(serializePublication) });
 });
 
-// created_by は 'gui' 固定 (MCP は record_publication 経由で別途 'mcp' を渡す。src/mcp.ts 参照)。
+// created_by は 'gui' 固定 (MCP は create_publication 経由で別途 'mcp' を渡す。src/mcp.ts 参照)。
 generations.post('/:id/publications', async (c) => {
   const body = parseOrThrow(createPublicationSchema, await c.req.json());
   const db = c.env.DB;
@@ -187,7 +187,7 @@ generations.post('/:id/publications', async (c) => {
   return c.json({ ...serializePublication(row), warning }, created ? 201 : 200);
 });
 
-// GUI の「基準にする」窓口 (docs/domain-model-preset.md「基準 render の pin」)。MCP set_pose_reference と違い
+// GUI の「基準にする」窓口 (docs/domain-model-preset.md「基準 render の pin」)。MCP set_pose_pin と違い
 // 呼び出し側は recipe/pose を知らないため raw Request から推測する (lib/preset-references.ts)。created_by は 'gui' 固定。
 generations.post('/:id/pose-reference', async (c) => {
   const body = parseOrThrow(setPoseReferenceForGenerationSchema, await c.req.json());

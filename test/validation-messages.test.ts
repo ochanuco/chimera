@@ -67,17 +67,16 @@ const MCP_CASES: [label: string, tool: string, args: Record<string, unknown>][] 
   ['create_request: bad recipe_ref', 'create_request', { kind: 'generate', payload: { schema_version: 1, request: { instruction: 'i', count: 1 }, generation: {} }, recipe_ref: '-bad', idempotency_key: 'k' }],
   ['derive_request: seeds length', 'derive_request', { from_generation_id: 'g', instruction: 'i', count: 2, seeds: [1], semantic: { summary: 's' }, idempotency_key: 'k' }],
   ['derive_request: empty patches reason', 'derive_request', { from_generation_id: 'g', instruction: 'i', semantic: { summary: 's' }, patches: [{ target: 't', op: 'o', reason: '' }], idempotency_key: 'k' }],
-  ['redraw_generation: hires without method fields', 'redraw_generation', { generation_id: 'g', options: { method: 'hires', hires: 10 }, idempotency_key: 'k' }],
-  ['stage_generation: place without photo', 'stage_generation', { generation_id: 'g', place: [0.5, 0.5], idempotency_key: 'k' }],
-  ['stage_generation: photo with backdrop', 'stage_generation', { generation_id: 'g', photo: 'p', backdrop: 'dots', idempotency_key: 'k' }],
-  ['deliver_generation: profile without name', 'deliver_generation', { generation_id: 'g', profile: { version: 0 }, idempotency_key: 'k' }],
+  ['create_request: redraw hires without method fields', 'create_request', { kind: 'redraw', payload: { generation_id: 'g', options: { method: 'hires', hires: 10 } }, idempotency_key: 'k' }],
+  ['create_request: stage place without photo', 'create_request', { kind: 'stage', payload: { generation_id: 'g', options: { place: [0.5, 0.5] } }, idempotency_key: 'k' }],
+  ['create_request: stage photo with backdrop', 'create_request', { kind: 'stage', payload: { generation_id: 'g', options: { photo: 'p', backdrop: 'dots' } }, idempotency_key: 'k' }],
+  ['create_request: deliver profile without name', 'create_request', { kind: 'deliver', payload: { generation_id: 'g', profile: { version: 0 } }, idempotency_key: 'k' }],
   ['list_requests: bad status', 'list_requests', { status: 'nope' }],
   ['list_generations: bad limit', 'list_generations', { limit: 0 }],
   ['get_generation_lineage: depth over 10', 'get_generation_lineage', { generation_id: 'g', depth: 11 }],
   ['list_catalog: bad recipe_ref', 'list_catalog', { recipe_ref: '-bad' }],
   ['list_presets: bad kind', 'list_presets', { kind: 'nope' }],
-  ['record_publication: http url', 'record_publication', { generation_id: 'g', url: 'http://example.com' }],
-  ['plain_render: fractional seed', 'plain_render', { recipe: 'r', pose: 'p', seed: 1.5 }],
+  ['create_publication: http url', 'create_publication', { generation_id: 'g', url: 'http://example.com' }],
 ];
 
 async function restOutcome(method: Method, path: string, body: unknown): Promise<string> {
@@ -202,14 +201,14 @@ const MCP_EXPECTED: Record<string, string> = {
     'Input validation error: Invalid arguments for tool derive_request: seeds: seeds length (1) must equal count (2)',
   'derive_request: empty patches reason':
     'Input validation error: Invalid arguments for tool derive_request: patches.0.reason: Too small: expected string to have >=1 characters',
-  'redraw_generation: hires without method fields':
-    'Input validation error: Invalid arguments for tool redraw_generation: options.hires: Too small: expected number to be >=64',
-  'stage_generation: place without photo':
-    'Input validation error: Invalid arguments for tool stage_generation: place: place / height are only for a photo',
-  'stage_generation: photo with backdrop':
-    'Input validation error: Invalid arguments for tool stage_generation: backdrop: backdrop / shadow_from / light are not for a photo',
-  'deliver_generation: profile without name':
-    'Input validation error: Invalid arguments for tool deliver_generation: profile.name: Invalid input: expected string, received undefined, profile.version: Too small: expected number to be >0',
+  'create_request: redraw hires without method fields': 
+    'Input validation error: Invalid arguments for tool create_request: payload.options.hires: Too small: expected number to be >=64',
+  'create_request: stage place without photo': 
+    'Input validation error: Invalid arguments for tool create_request: payload.options.place: place / height are only for a photo',
+  'create_request: stage photo with backdrop': 
+    'Input validation error: Invalid arguments for tool create_request: payload.options.backdrop: backdrop / shadow_from / light are not for a photo',
+  'create_request: deliver profile without name': 
+    'Input validation error: Invalid arguments for tool create_request: payload.profile.name: Invalid input: expected string, received undefined, payload.profile.version: Too small: expected number to be >0',
   'list_requests: bad status':
     'Input validation error: Invalid arguments for tool list_requests: status: Invalid option: expected one of "queued"|"running"|"done"|"failed"|"cancelled"',
   'list_generations: bad limit':
@@ -220,8 +219,6 @@ const MCP_EXPECTED: Record<string, string> = {
     'Input validation error: Invalid arguments for tool list_catalog: recipe_ref: Invalid string: must match pattern /^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/',
   'list_presets: bad kind':
     'Input validation error: Invalid arguments for tool list_presets: kind: Invalid option: expected one of "pose"|"costume"|"expression"|"deliver"',
-  'record_publication: http url':
-    'Input validation error: Invalid arguments for tool record_publication: url: url must be an https:// URL',
-  'plain_render: fractional seed':
-    'Input validation error: Invalid arguments for tool plain_render: seed: Invalid input: expected int, received number',
+  'create_publication: http url':
+    'Input validation error: Invalid arguments for tool create_publication: url: url must be an https:// URL',
 };

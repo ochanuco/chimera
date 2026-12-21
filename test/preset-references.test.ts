@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { buildPlainRenderRequest } from '../src/lib/plain-render';
 import { createRequest, createGeneration, createJob, getJson, ingestGeneration, mcpToolCall, postJson, req, clearRequests } from './helpers';
 
 function uniqueRecipeRef(): string {
@@ -111,7 +112,7 @@ async function setRatingGood(generationId: string): Promise<void> {
 /**
  * Builds a raw (non-refinement) Request + Generation for `recipe`, and — unless `withPin` is
  * false — a matching kind=generate request pinning `parameters.pose`, marked `done` against the
- * created Generation (so set_pose_reference's result-lookup finds it). `patches` land on the Request row
+ * created Generation (so set_pose_pin's result-lookup finds it). `patches` land on the Request row
  * itself; `generationPayload` merges into the pinning request (to simulate a prompt override).
  */
 async function setupGeneration(
@@ -171,7 +172,7 @@ async function setupGeneration(
 /**
  * Builds a refinement Request (the shape finalize/repair leave behind): its Job's source_generation_id points back
  * at `source`, which resolveDerivationSource (lib/requests.ts) walks. Uses a different seed than `source` so a test
- * can tell whether set_pose_reference read the source's seed rather than this one's.
+ * can tell whether set_pose_pin read the source's seed rather than this one's.
  */
 async function createRefinement(source: { generation: { id: string } }) {
   return createGeneration({
@@ -200,19 +201,19 @@ interface SetPoseReferenceResult {
   superseded: ReferenceView | null;
 }
 
-describe('MCP set_pose_reference', () => {
+describe('MCP set_pose_pin', () => {
   beforeEach(async () => {
     await clearRequests();
     await env.DB.prepare('DELETE FROM preset_references').run();
   });
 
-  it('pins a raw rating=good generation and surfaces it on list_presets / get_preset / get_catalog_pose', async () => {
+  it('pins a raw rating=good generation and surfaces it on list_presets / get_preset / get_pose', async () => {
     const recipe = uniqueRecipe();
     const recipeRef = await publishAndImport(recipe);
     const { generation } = await setupGeneration(recipe);
     await setRatingGood(generation.id);
 
-    const call = await mcpToolCall<SetPoseReferenceResult>('set_pose_reference', {
+    const call = await mcpToolCall<SetPoseReferenceResult>('set_pose_pin', {
       recipe,
       pose: 'lounge',
       generation_id: generation.id,
@@ -234,7 +235,7 @@ describe('MCP set_pose_reference', () => {
     expect(got.isError).toBe(false);
     expect(got.data?.reference?.generation_id).toBe(generation.id);
 
-    const catalogPose = await mcpToolCall<{ reference: ReferenceView | null }>('get_catalog_pose', {
+    const catalogPose = await mcpToolCall<{ reference: ReferenceView | null }>('get_pose', {
       recipe,
       pose: 'lounge',
       recipe_ref: recipeRef,
@@ -258,7 +259,7 @@ describe('MCP set_pose_reference', () => {
     await publishAndImport(recipe);
     const { generation } = await setupGeneration(recipe);
 
-    const call = await mcpToolCall('set_pose_reference', {
+    const call = await mcpToolCall('set_pose_pin', {
       recipe,
       pose: 'lounge',
       generation_id: generation.id,
@@ -275,7 +276,7 @@ describe('MCP set_pose_reference', () => {
     const { generation } = await setupGeneration(recipe, { patches });
     await setRatingGood(generation.id);
 
-    const call = await mcpToolCall('set_pose_reference', {
+    const call = await mcpToolCall('set_pose_pin', {
       recipe,
       pose: 'lounge',
       generation_id: generation.id,
@@ -291,7 +292,7 @@ describe('MCP set_pose_reference', () => {
     const { generation } = await setupGeneration(recipe, { parameters: { pose: 'lounge' } });
     await setRatingGood(generation.id);
 
-    const call = await mcpToolCall('set_pose_reference', {
+    const call = await mcpToolCall('set_pose_pin', {
       recipe,
       pose: 'lounge-relaxed',
       generation_id: generation.id,
@@ -307,7 +308,7 @@ describe('MCP set_pose_reference', () => {
     const { generation } = await setupGeneration(recipe, { generationPayload: { prompt: 'a hand-written override' } });
     await setRatingGood(generation.id);
 
-    const call = await mcpToolCall('set_pose_reference', {
+    const call = await mcpToolCall('set_pose_pin', {
       recipe,
       pose: 'lounge',
       generation_id: generation.id,
@@ -324,7 +325,7 @@ describe('MCP set_pose_reference', () => {
     const { generation } = await setupGeneration(otherRecipe, { withPin: false });
     await setRatingGood(generation.id);
 
-    const call = await mcpToolCall('set_pose_reference', {
+    const call = await mcpToolCall('set_pose_pin', {
       recipe,
       pose: 'lounge',
       generation_id: generation.id,
@@ -339,7 +340,7 @@ describe('MCP set_pose_reference', () => {
     const { generation } = await createGeneration({ requestOverrides: { recipe, parameters: { pose: 'lounge' } } });
     await setRatingGood(generation.id);
 
-    const call = await mcpToolCall('set_pose_reference', {
+    const call = await mcpToolCall('set_pose_pin', {
       recipe,
       pose: 'lounge',
       generation_id: generation.id,
@@ -356,7 +357,7 @@ describe('MCP set_pose_reference', () => {
     const refined = await createRefinement({ generation: rawGeneration });
     await setRatingGood(refined.generation.id);
 
-    const call = await mcpToolCall<SetPoseReferenceResult>('set_pose_reference', {
+    const call = await mcpToolCall<SetPoseReferenceResult>('set_pose_pin', {
       recipe,
       pose: 'lounge',
       generation_id: refined.generation.id,
@@ -375,7 +376,7 @@ describe('MCP set_pose_reference', () => {
     const { generation: second } = await setupGeneration(recipe);
     await setRatingGood(second.id);
 
-    const firstCall = await mcpToolCall<SetPoseReferenceResult>('set_pose_reference', {
+    const firstCall = await mcpToolCall<SetPoseReferenceResult>('set_pose_pin', {
       recipe,
       pose: 'lounge',
       generation_id: first.id,
@@ -383,7 +384,7 @@ describe('MCP set_pose_reference', () => {
     });
     expect(firstCall.isError).toBe(false);
 
-    const secondCall = await mcpToolCall<SetPoseReferenceResult>('set_pose_reference', {
+    const secondCall = await mcpToolCall<SetPoseReferenceResult>('set_pose_pin', {
       recipe,
       pose: 'lounge',
       generation_id: second.id,
@@ -416,7 +417,7 @@ describe('MCP set_pose_reference', () => {
     await setRatingGood(second.id);
 
     const key = crypto.randomUUID();
-    const initial = await mcpToolCall<SetPoseReferenceResult>('set_pose_reference', {
+    const initial = await mcpToolCall<SetPoseReferenceResult>('set_pose_pin', {
       recipe,
       pose: 'lounge',
       generation_id: first.id,
@@ -425,7 +426,7 @@ describe('MCP set_pose_reference', () => {
     expect(initial.isError).toBe(false);
     expect(initial.data?.created).toBe(true);
 
-    const replay = await mcpToolCall<SetPoseReferenceResult>('set_pose_reference', {
+    const replay = await mcpToolCall<SetPoseReferenceResult>('set_pose_pin', {
       recipe,
       pose: 'lounge',
       generation_id: first.id,
@@ -435,7 +436,7 @@ describe('MCP set_pose_reference', () => {
     expect(replay.data?.created).toBe(false);
     expect(replay.data?.reference.generation_id).toBe(first.id);
 
-    const reused = await mcpToolCall('set_pose_reference', {
+    const reused = await mcpToolCall('set_pose_pin', {
       recipe,
       pose: 'lounge',
       generation_id: second.id,
@@ -446,22 +447,14 @@ describe('MCP set_pose_reference', () => {
   });
 });
 
-interface PlainRenderResult {
-  created: boolean;
-  request: { id: string; idempotency_key: string; payload: Record<string, unknown> };
-  payload: { request: { seeds: number[] }; generation: { parameters: Record<string, unknown>; patches?: unknown } };
-  seed: number;
-  reference: ReferenceView | null;
-}
-
-describe('MCP plain_render', () => {
+describe('buildPlainRenderRequest and the pin reproduction by derive_request', () => {
   beforeEach(async () => {
     await clearRequests();
     await env.DB.prepare('DELETE FROM preset_references').run();
   });
 
   async function pin(recipe: string, pose: string, generationId: string): Promise<void> {
-    const call = await mcpToolCall<SetPoseReferenceResult>('set_pose_reference', {
+    const call = await mcpToolCall<SetPoseReferenceResult>('set_pose_pin', {
       recipe,
       pose,
       generation_id: generationId,
@@ -470,27 +463,47 @@ describe('MCP plain_render', () => {
     expect(call.isError).toBe(false);
   }
 
-  it('enqueues a generate request at the pinned seed with recipe defaults and no patches; replays on the default key', async () => {
+  it('builds a generate payload at the pinned seed with recipe defaults and no patches', async () => {
     const recipe = uniqueRecipe();
     const recipeRef = await publishAndImport(recipe);
     const { generation } = await setupGeneration(recipe);
     await setRatingGood(generation.id);
     await pin(recipe, 'lounge', generation.id);
 
-    const call = await mcpToolCall<PlainRenderResult>('plain_render', { recipe, pose: 'lounge', recipe_ref: recipeRef });
-    expect(call.isError).toBe(false);
-    expect(call.data?.created).toBe(true);
-    expect(call.data?.seed).toBe(123);
-    expect(call.data?.payload.request.seeds).toEqual([123]);
-    expect(call.data?.payload.generation.parameters).toEqual({ pose: 'lounge' });
-    expect(call.data?.payload.generation).not.toHaveProperty('patches');
-    expect(call.data?.reference?.generation_id).toBe(generation.id);
-    expect(call.data?.request.idempotency_key).toBe(`plain:${recipe}:lounge:123:abc1234`);
+    const built = await buildPlainRenderRequest(env.DB, { recipe, pose: 'lounge', recipe_ref: recipeRef });
+    expect(built.seed).toBe(123);
+    expect((built.payload.request as { seeds: number[] }).seeds).toEqual([123]);
+    expect((built.payload.generation as Record<string, unknown>).parameters).toEqual({ pose: 'lounge' });
+    expect(built.payload.generation).not.toHaveProperty('patches');
+    expect(built.reference?.generation_id).toBe(generation.id);
+    expect(built.idempotency_key).toBe(`plain:${recipe}:lounge:123:abc1234`);
+  });
 
-    const replay = await mcpToolCall<PlainRenderResult>('plain_render', { recipe, pose: 'lounge', recipe_ref: recipeRef });
-    expect(replay.isError).toBe(false);
-    expect(replay.data?.created).toBe(false);
-    expect(replay.data?.request.id).toBe(call.data?.request.id);
+  it('derive_request from the pin with replace_patches, the pin seed and canvas_override queues the same render', async () => {
+    const recipe = uniqueRecipe();
+    const recipeRef = await publishAndImport(recipe);
+    const { generation } = await setupGeneration(recipe);
+    await setRatingGood(generation.id);
+    await pin(recipe, 'lounge', generation.id);
+    const built = await buildPlainRenderRequest(env.DB, { recipe, pose: 'lounge', recipe_ref: recipeRef });
+
+    const call = await mcpToolCall<{ request: { payload: Record<string, unknown> } }>('derive_request', {
+      from_generation_id: generation.short_id,
+      instruction: 'pin reproduction',
+      seeds: [built.seed],
+      replace_patches: true,
+      canvas_override: 'pin reproduction at the default canvas',
+      semantic: { summary: 'reproduce the pin' },
+      recipe_ref: recipeRef,
+      idempotency_key: crypto.randomUUID(),
+    });
+    expect(call.isError).toBe(false);
+    const derived = call.data!.request.payload as { request: { seeds: number[] }; generation: Record<string, unknown> };
+    const plain = built.payload as { request: { seeds: number[] }; generation: Record<string, unknown> };
+    expect(derived.request.seeds).toEqual(plain.request.seeds);
+    const { presets, ...derivedGeneration } = derived.generation;
+    expect(derivedGeneration).toEqual(plain.generation);
+    expect(presets).toEqual([{ kind: 'pose', name: 'lounge', version: 1 }]);
   });
 
   it('an explicit seed overrides the pin', async () => {
@@ -500,52 +513,24 @@ describe('MCP plain_render', () => {
     await setRatingGood(generation.id);
     await pin(recipe, 'lounge', generation.id);
 
-    const call = await mcpToolCall<PlainRenderResult>('plain_render', { recipe, pose: 'lounge', recipe_ref: recipeRef, seed: 777 });
-    expect(call.isError).toBe(false);
-    expect(call.data?.seed).toBe(777);
-    expect(call.data?.payload.request.seeds).toEqual([777]);
+    const built = await buildPlainRenderRequest(env.DB, { recipe, pose: 'lounge', recipe_ref: recipeRef, seed: 777 });
+    expect(built.seed).toBe(777);
+    expect((built.payload.request as { seeds: number[] }).seeds).toEqual([777]);
   });
 
   it('409s with no pin and no seed', async () => {
     const recipe = uniqueRecipe();
     const recipeRef = await publishAndImport(recipe);
 
-    const call = await mcpToolCall('plain_render', { recipe, pose: 'lounge', recipe_ref: recipeRef });
-    expect(call.isError).toBe(true);
-    expect(call.text).toContain('no reference pinned');
+    await expect(buildPlainRenderRequest(env.DB, { recipe, pose: 'lounge', recipe_ref: recipeRef })).rejects.toThrow('no reference pinned');
   });
 
   it('bootstraps a pose with no pin when an explicit seed is given', async () => {
     const recipe = uniqueRecipe();
     const recipeRef = await publishAndImport(recipe);
 
-    const call = await mcpToolCall<PlainRenderResult>('plain_render', { recipe, pose: 'lounge', recipe_ref: recipeRef, seed: 42 });
-    expect(call.isError).toBe(false);
-    expect(call.data?.created).toBe(true);
-    expect(call.data?.seed).toBe(42);
-    expect(call.data?.reference).toBeNull();
-  });
-
-  it('renders a pose that exists only as a Preset (promoted, absent from the catalog)', async () => {
-    const recipe = uniqueRecipe();
-    const recipeRef = await publishAndImport(recipe);
-    await env.DB.prepare(
-      `INSERT INTO presets (id, recipe, kind, name, version, body_json, status, source, source_generation_id, note, created_by, created_at)
-       VALUES (?, ?, 'pose', 'floor', 1, ?, 'active', 'promote', NULL, NULL, 'mcp', ?)`,
-    )
-      .bind(
-        crypto.randomUUID(),
-        recipe,
-        JSON.stringify({ base: { recipe, kind: 'pose', name: 'lounge', version: 1 }, patches: [{ target: 'pose', op: 'append', value: 'on the floor' }] }),
-        new Date().toISOString(),
-      )
-      .run();
-
-    const call = await mcpToolCall<PlainRenderResult>('plain_render', { recipe, pose: 'floor', recipe_ref: recipeRef, seed: 8 });
-    expect(call.isError).toBe(false);
-    expect(call.data?.created).toBe(true);
-    expect(call.data?.payload.generation.parameters).toEqual({ pose: 'floor' });
-    expect(call.data?.request.payload).toMatchObject({ generation: { presets: [{ kind: 'pose', name: 'floor', version: 1 }] } });
-    expect(call.data?.request.idempotency_key).toBe(`plain:${recipe}:floor:8:abc1234`);
+    const built = await buildPlainRenderRequest(env.DB, { recipe, pose: 'lounge', recipe_ref: recipeRef, seed: 42 });
+    expect(built.seed).toBe(42);
+    expect(built.reference).toBeNull();
   });
 });

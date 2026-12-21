@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { createGeneration, mcpToolCall } from './helpers';
+import { createGeneration, mcpQueue, mcpToolCall } from './helpers';
 
 interface RequestResult {
   created: boolean;
@@ -12,15 +12,11 @@ interface RequestResult {
   };
 }
 
-describe('MCP redraw_generation cut', () => {
+describe('MCP create_request redraw cut', () => {
   it('passes cut through to the queued payload', async () => {
     const { generation } = await createGeneration();
     const options = { method: 'hires', hires: 2048, cut: true };
-    const call = await mcpToolCall<RequestResult>('redraw_generation', {
-      generation_id: generation.short_id,
-      options,
-      idempotency_key: crypto.randomUUID(),
-    });
+    const call = await mcpQueue<RequestResult>('redraw', generation.short_id, options);
     expect(call.isError).toBe(false);
     expect(call.data?.request.payload).toEqual({ generation_id: generation.short_id, options });
   });

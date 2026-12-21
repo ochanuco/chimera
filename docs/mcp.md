@@ -41,32 +41,30 @@ MCP は同じドメインへの別インターフェースで、tool のハン�
 
 ## tool 一覧
 
+tool 名は `<verb>_<resource>` で、verb は list / get / create / set の4つだけです。
+絵の処理（redraw / saturation / deliver / stage / trail / lighting / dof / lens / photo）は tool ではなく request の kind で、`create_request` で積みます。
+
 読み取り tool は D1 / R2（`get_gpu_status` だけは wol API）を読むだけです。
 追記 tool は行を1つ足すだけで、既存の行を削除も上書きもしません（[生やさない操作](#生やさない操作)）。
 
 | tool | 引数 | 種別 | 返すもの |
 | --- | --- | --- | --- |
-| `create_request` | `kind, payload, recipe_ref?, idempotency_key` | 追記 | requests 行を手組みの payload で積む（`kind` は generate / redraw / deliver / stage / dof / lens / photo / trail / lighting / saturation など。dof / lens / photo / trail / lighting は専用 tool を持たず、ここで積む。finalize / repair / masked_redraw は作れない） |
+| `create_request` | `kind, payload, recipe_ref?, idempotency_key` | 追記 | requests 行を手組みの payload で積む（`kind` は generate のほか、絵の処理の redraw / saturation / deliver / stage / trail / lighting / dof / lens / photo。処理の options は tool 説明にある。finalize / repair / masked_redraw は作れない） |
 | `get_request` | `id, include_prompts?` | 読み取り | requests 行1件（payload、done / failed 後は result / error） |
 | `list_requests` | `status?, kind?, include_prompts?` | 読み取り | requests 行の一覧（`kind` は `import` も指定できる）。claim はしない |
 | `derive_request` | `from_generation_id, instruction, count?, seeds?, parameters?, patches?, replace_patches?, semantic, reference?, identity_override?, idempotency_key, recipe_ref?` | 追記 | 既存 Generation を起点にした generate request を積む |
-| `redraw_generation` | `generation_id, options, idempotency_key` | 追記 | redraw request を積む。`options` は `{method: "hires", hires, denoise?, cut?}` で、`hires`（長辺 px、64 以上）が必須 |
-| `deliver_generation` | `generation_id, options?, profile?, idempotency_key` | 追記 | deliver request を積む。切り抜いて背景・フチのリスト（`outlines`）などを付ける（絵は変えない） |
-| `stage_generation` | `generation_id, photo?, place?, height?, backdrop?, shadow_from?, idempotency_key` | 追記 | stage request を積む。納品の層をぼかさずに写真の中か背景の柄の上へ置く |
-| `saturation_generation` | `generation_id, strength?, idempotency_key` | 追記 | saturation request を積む。描いた絵ならフチの前にキャラを切り抜いて彩度を圧縮し、deliver の出力ならキャラとフチ（フチの色も）を圧縮する |
 | `list_generations` | `q?, tag?, published?, reference?, rating?, bookmark?, from?, to?, limit?, offset?` | 読み取り | `GET /api/v1/generations` と同じフィルタで Generation を探す |
 | `get_generation` | `generation_id, include_prompts?` | 読み取り | `GET /api/v1/generations/{id}` と同じ形（request / siblings / publications / pose_reference / refines_generation / assets 込み） |
 | `get_generation_lineage` | `generation_id, depth?` | 読み取り | Request 単位の祖先と子孫。depth 既定 5、上限 10 |
 | `get_generation_image` | `short_id, width?, asset?` | 読み取り | 縮小した JPEG 画像。cutout があれば既定でそちら（透過は薄い灰色に敷く）。載らなければ canonical URL |
 | `get_reference_image` | `reference, width?` | 読み取り | 参考画像（/references の解析の入力）を縮小した JPEG。判定が none / caution で、上げてから 24 時間以内の done だけ。それ以外は理由だけ |
 | `list_catalog` | `recipe_ref?` | 読み取り | 公開済み recipe catalog の要約（既定 `"production"`） |
-| `get_catalog_pose` | `recipe, pose, recipe_ref?` | 読み取り | 単一 pose のフルレコードと現行の pin |
+| `get_pose` | `recipe, pose, recipe_ref?` | 読み取り | 単一 pose のフルレコードと現行の pin |
 | `get_gpu_status` | なし | 読み取り | GPU 機の電源状態（wol API の `GET /status`）。取れなければ `state: null` と `error` |
 | `list_presets` | `recipe?, kind?, include_deprecated?` | 読み取り | Preset の名前ごとの最新版（record 本文なし） |
 | `get_preset` | `recipe, kind, name, version?` | 読み取り | 解決済みの本文。既定は最新の active 版 |
-| `set_pose_reference` | `recipe, pose, generation_id, idempotency_key` | 追記 | 基準 render を `(recipe, pose)` に pin する |
-| `plain_render` | `recipe, pose, seed?, idempotency_key?, recipe_ref?` | 追記 | pin（または明示 seed）で recipe 既定の generate request を積む |
-| `record_publication` | `generation_id, url?, published_at?, idempotency_key?` | 追記 | Generation の納品を1件記録する |
+| `set_pose_pin` | `recipe, pose, generation_id, idempotency_key` | 追記 | 基準 render を `(recipe, pose)` に pin する |
+| `create_publication` | `generation_id, url?, published_at?, idempotency_key?` | 追記 | Generation の納品を1件記録する |
 
 Generation を取る tool は、`generation_id` に UUID と short_id のどちらも受けます。
 
@@ -74,8 +72,8 @@ Generation を取る tool は、`generation_id` に UUID と short_id のどち�
 正本は `src/mcp.ts` の `MCP_INSTRUCTIONS` で、次の順です。
 
 1. `list_catalog` で pose 名を確かめる。
-2. 名前のある look は `plain_render` で再現する。
-3. 派生は現行の pin の Generation から `derive_request` で起こす。
+2. 名前のある look は pin の Generation から `derive_request`（`replace_patches: true`、`seeds: [pin の seed]`、`canvas_override`）で再現する。
+3. 新しい絵の派生も現行の pin の Generation から `derive_request` で起こす。
 4. prompt は `prompt.positive.<part>` 単位で変える。
 
 ## client 互換
@@ -155,8 +153,8 @@ recipe への書き込み、chagama のファイル編集
 Agent     list_generations で起点を探す → derive_request（semantic.summary 必須）
               ↓ chimera が requests 行を積み、worker が claim して ComfyUI で描く
 人間      chimera で見て rating を付ける
-Agent     get_generation で rating と semantic を読み、次の derive_request / redraw_generation を積む
-          選ばれた絵に deliver_generation、納品したら record_publication
+Agent     get_generation で rating と semantic を読み、次の derive_request / create_request（redraw）を積む
+          選ばれた絵に create_request（deliver）、納品したら create_publication
 ```
 
 次のラウンドへ入る契機は Agent 側が持ちます。

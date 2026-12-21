@@ -123,7 +123,7 @@ describe('publish warning', () => {
     expect(sensitive.body.warning?.verdict).toBe('sensitive');
 
     await postJson(`/api/v1/generations/${generation.id}/safety`, body(rating(0.2, 0), { pussy: 0.3 }), 'PUT');
-    const mcp = await mcpToolCall<Pub>('record_publication', { generation_id: generation.short_id });
+    const mcp = await mcpToolCall<Pub>('create_publication', { generation_id: generation.short_id });
     expect(mcp.isError).toBe(false);
     expect(mcp.data?.warning?.verdict).toBe('block');
     expect(mcp.data?.warning?.reasons).toEqual(['pussy 0.30']);

@@ -213,8 +213,7 @@ pin なし   pinが無い
 カタログのposeがその文字列を持たないキーは比べません。
 
 ページ上部の`pin 済みを全部描き直す`ボタン、各行の`今のコードで描き直す`ボタン、行列の`列を描く` / `描く`ボタンが`POST /api/v1/style-check/{recipe}`
-（[api-labels.md](api-labels.md#絵柄チェック)）を呼びます。pinを持つポーズごとに、MCP
-`plain_render`と同じ組み立て（`buildPlainRenderRequest` → `createRequest`、`created_by =
+（[api-labels.md](api-labels.md#絵柄チェック)）を呼びます。pinを持つポーズごとに、`buildPlainRenderRequest`による組み立て（ → `createRequest`、`created_by =
 gui`）でrequestを積みます。pinが無いポーズはskipされ、応答にその旨が残ります。idempotency
 keyが上と同じなので、描画内容が同じ間の連打は積み直さず既存行を返します
 （`created: false`）。
