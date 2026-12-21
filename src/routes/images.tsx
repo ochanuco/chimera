@@ -5,7 +5,6 @@ import { getExperimentRunFamily } from '../lib/experiments';
 import { getGenerationFamily } from '../lib/generation-family';
 import { listTagsForTarget } from '../lib/tags';
 import { LORA_TRAIN_TAG, loraTrainTargets } from '../lib/lora-train';
-import { loraTrainPlanView, planTrain } from '../lib/train';
 import { gone, notFound } from '../lib/errors';
 import { canonicalGenerationUrl, generationImageUrl } from '../lib/serialize';
 import { loadOrCreateGenerationPreview } from '../lib/generation-preview';
@@ -132,7 +131,6 @@ images.get('/:shortId', async (c) => {
     loraTrainTargets(db, [generation.id]),
   ]);
   const loraTrainTotal = ((await loraTrainRes.json()) as { total: number }).total;
-  const trainPlan = loraTrainPlanView(await planTrain(db));
   const data = (await detailRes.json()) as GenerationDetailData;
 
   // Requests セクション: 最新の request の状態表示（GUI は request を積むだけ、worker-protocol.md）。
@@ -168,7 +166,6 @@ images.get('/:shortId', async (c) => {
       outputIndex={generation.comfy_output_index}
       loraTrain={loraTrainRoot.get(generation.id) ?? null}
       loraTrainTotal={loraTrainTotal}
-      trainPlan={trainPlan}
     />,
   );
 });

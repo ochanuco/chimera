@@ -49,6 +49,9 @@ import {
   findRedrawDefaults,
   getCatalog,
 } from '../lib/catalogs';
+import { planTrain } from '../lib/train';
+import { listRequests } from '../lib/requests';
+import { TrainsPage } from '../ui/pages/Trains';
 import type { RecipeCatalogDoc } from '../schemas/catalogs';
 import type { AppEnv, ExperimentRunRow, GenerationRow, RequestRow } from '../types';
 import type { GenerationCardData } from '../ui/components/GenerationCard';
@@ -515,6 +518,38 @@ pages.get('/stats', async (c) => {
   const period: StatsPeriod = STATS_PERIODS.find((p) => p === rawPeriod) ?? '30d';
   const cold: StatsCold = c.req.query('cold') === 'exclude' ? 'exclude' : 'include';
   return c.html(<StatsPage path={c.req.path} stats={await getStats(c.env.DB, period, cold)} />);
+});
+
+pages.get('/trains', async (c) => {
+  const db = c.env.DB;
+  const plan = await planTrain(db);
+  const ids = [...plan.added_ids, ...plan.removed_ids];
+  const shortIds = new Map<string, string>();
+  if (ids.length > 0) {
+    const { results } = await db
+      .prepare('SELECT id, short_id FROM generations WHERE id IN (SELECT value FROM json_each(?))')
+      .bind(JSON.stringify(ids))
+      .all<{ id: string; short_id: string }>();
+    for (const r of results ?? []) shortIds.set(r.id, r.short_id);
+  }
+  const thumbs = (list: string[]) => list.flatMap((id) => (shortIds.has(id) ? [{ id, short_id: shortIds.get(id)! }] : []));
+  const rows = await listRequests(db, { kind: 'train' }, 10, 0);
+  const history = rows.map((r) => ({
+    id: r.id,
+    name: (JSON.parse(r.payload_json) as { name: string }).name,
+    status: r.status,
+    created_at: r.created_at,
+  }));
+  return c.html(
+    <TrainsPage
+      path={c.req.path}
+      plan={plan}
+      total={plan.generation_ids.length}
+      added={thumbs(plan.added_ids)}
+      removed={thumbs(plan.removed_ids)}
+      history={history}
+    />,
+  );
 });
 
 pages.get('/photos', async (c) => {

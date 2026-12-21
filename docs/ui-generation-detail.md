@@ -69,9 +69,7 @@ redraw・deliver・stage などのどの Generation で押しても、`data-id`�
 （`DELETE /api/v1/generations/{id}/tags/by-name/lora%3Atrain`、[api-labels.md](api-labels.md#tags)）。
 成功したあとに、同じ元絵を指すボタンすべての押下の状態と総数を書き換えます（ブックマークと同じく楽観更新はしません）。下のタグの行の表示は、ページを開き直すまで変わりません。
 
-学習候補を出す連鎖には、その下に学習の行（`.gd-train-go`）を出します。左から、最後に終わった学習との差（`+増えた −外れた`、終わった学習が無ければ空）、方式の select（差分 / 一から）、epochs、`学習`ボタンです。
-方式の既定は`GET /api/v1/trains/plan`の`default_mode`（親が無ければ差分は選べない）で、方式を変えると epochs がその方式の既定に戻ります。`学習`は確認のあと`POST /api/v1/trains`を打ち、押した後は`積んだ`に変わります。
-学習候補を付け外すと、差と既定を`GET /api/v1/trains/plan`で引き直します。学習セットが 0 枚のとき、または同じ系列の train が queued か running のときは`学習`が押せません。後者では差の隣に待っている版の名前を出します。
+学習を積む操作は詳細ページには置かず、学習ページ（[ui-pages.md](ui-pages.md#学習trains)）にあります。総数は学習ページへのリンクです。
 
 ### 見出しと値の表
 

@@ -17,6 +17,16 @@ cold load の含める / 除くトグル（`?period=&cold=include|exclude`、既
 -   サンプラーの step 別時間: role ごとの step index 別 median の折れ線と、step 1 と step 2..n の median の比較
 -   環境別の実行時間（v2）: ComfyUI バージョン・attention・argv ごとの kind 別 execute median と n
 
+## 学習（/trains）
+
+画風 LoRA の学習（kind `train`、[worker-protocol-payload-train.md](worker-protocol-payload-train.md)）を積むページです。ナビの「その他」から入ります。
+
+-   学習セットは積んだ時点の `lora:train` から決まります。ページに出す枚数、最後に終わった学習からの増減（`+N` は緑、`−M` は赤）、親の版名と次の版名は `GET /api/v1/trains/plan` と同じ計画から作ります。
+-   選べるのは方式（差分 / 最初から）と周回数だけです。方式の既定は計画の `default_mode`（親が無ければ差分は選べない）で、方式を変えると周回数がその方式の既定（差分 4、最初から 10）に戻ります。`学習` は確認のあと `POST /api/v1/trains` を打ち、成功するとページを開き直します。学習セットが 0 枚のとき、または同じ系列の train が queued か running のときは押せません。
+-   増えた絵（緑の枠）と外れた絵（赤の枠）のサムネイルを並べ、それぞれ `/g/<short_id>` に張ります。
+-   履歴は train の request の新しい順 10 件（版名、状態、作成時刻）です。
+-   学習候補の付け外しは、詳細ページ、ギャラリー、ブックマークのカードで行います。
+
 ## 写真（/photos）
 
 納品の絵をアクスタのように立てる背景の写真（[worker-protocol-payload-finish.md](worker-protocol-payload-finish.md#photo)）を登録するページです。ナビの「その他」から入ります。

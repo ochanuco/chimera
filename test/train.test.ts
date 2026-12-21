@@ -1,3 +1,4 @@
+import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { clearGenerationData, createGeneration, del, getJson, postJson, req } from './helpers';
 
@@ -268,5 +269,36 @@ describe('Go: POST /api/v1/trains', () => {
   it('rejects keys the GUI may not choose', async () => {
     expect((await go({ generation_ids: ['x'] })).status).toBe(400);
     expect((await go({ mode: 'mixed' })).status).toBe(400);
+  });
+});
+
+describe('GET /trains page', () => {
+  it('renders the controls, the diff and the candidate thumbnails', async () => {
+    const a = await tagRaw();
+    await seedDone({ ids: [a] });
+    const b = await tagRaw();
+    const res = await req('/trains');
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('lora-go-mode');
+    expect(html).toContain('周回数');
+    expect(html).toContain('最初から');
+    expect(html).toContain('train-diff-add');
+    expect(html).toContain('+1');
+    expect(html).toContain('−0');
+    expect(html).toContain('train-thumb-added');
+    expect(html).toContain('yukari-style-v2');
+    const row = await env.DB.prepare('SELECT short_id FROM generations WHERE id = ?').bind(b).first<{ short_id: string }>();
+    expect(html).toContain(`/g/${row!.short_id}`);
+  });
+
+  it('is linked from the nav, and the detail page keeps only the toggle', async () => {
+    const a = await tagRaw();
+    const nav = await (await req('/trains')).text();
+    expect(nav).toContain('href="/trains"');
+    const row = await env.DB.prepare('SELECT short_id FROM generations WHERE id = ?').bind(a).first<{ short_id: string }>();
+    const html = await (await req(`/g/${row!.short_id}`)).text();
+    expect(html).toContain('lora-train-btn');
+    expect(html).not.toContain('lora-go-btn');
   });
 });

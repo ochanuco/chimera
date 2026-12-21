@@ -31,6 +31,8 @@ export interface TrainPlan {
   parent: TrainParent | null;
   added: number;
   removed: number;
+  added_ids: string[];
+  removed_ids: string[];
   default_mode: TrainMode;
   default_epochs: { incremental: number; scratch: number };
 }
@@ -104,17 +106,19 @@ export async function planTrain(db: D1Database, now = nowIso()): Promise<TrainPl
   ]);
   const current = new Set(snapshot);
   const before = new Set(parent?.generation_ids ?? []);
-  const added = snapshot.filter((id) => !before.has(id)).length;
-  const removed = [...before].filter((id) => !current.has(id)).length;
+  const addedIds = snapshot.filter((id) => !before.has(id));
+  const removedIds = [...before].filter((id) => !current.has(id));
   return {
     pending,
     lora: STYLE_LORA,
     name,
     generation_ids: snapshot,
     parent,
-    added,
-    removed,
-    default_mode: parent && removed === 0 ? 'incremental' : 'scratch',
+    added: addedIds.length,
+    removed: removedIds.length,
+    added_ids: addedIds,
+    removed_ids: removedIds,
+    default_mode: parent && removedIds.length === 0 ? 'incremental' : 'scratch',
     default_epochs: { ...TRAIN_DEFAULT_EPOCHS },
   };
 }

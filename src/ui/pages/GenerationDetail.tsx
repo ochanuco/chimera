@@ -9,7 +9,7 @@ import { PoseReferenceRow, type PoseReferenceData } from '../components/PoseRefe
 import { PromptChips } from '../components/PromptChips';
 import { SafetyRows, type SafetyDetailData } from '../components/SafetyBadge';
 import { PublicationSection, type PublicationData } from '../components/PublicationSection';
-import { RatingBookmark, type TrainPlanView } from '../components/RatingBookmark';
+import { RatingBookmark } from '../components/RatingBookmark';
 import { TagsEditor } from '../components/TagsEditor';
 import type { RenderFacts, RenderLatentSource, RenderSampler } from '../../lib/render-facts';
 import { formatDuration, formatJstMinute, type GenerationTiming } from '../../lib/generation-timing';
@@ -184,7 +184,6 @@ export function GenerationDetailPage({
   outputIndex,
   loraTrain,
   loraTrainTotal,
-  trainPlan,
 }: {
   path: string;
   data: GenerationDetailData;
@@ -207,7 +206,6 @@ export function GenerationDetailPage({
   loraTrain: { id: string; on: boolean } | null;
   /** タグ `lora:train` が付いた Generation の総数。 */
   loraTrainTotal: number;
-  trainPlan: TrainPlanView;
 }) {
   // A refined Generation rerolls its raw source; a raw one needs a recipe-driven generate request.
   const rerollable = data.refines_generation !== null || (data.request?.kind === 'generate' && Boolean(data.request.recipe));
@@ -314,7 +312,7 @@ export function GenerationDetailPage({
             </details>
           </div>
 
-          <RatingBookmark id={data.id} rating={data.rating} bookmark={data.bookmark} loraTrain={loraTrain} loraTrainTotal={loraTrainTotal} trainPlan={trainPlan} />
+          <RatingBookmark id={data.id} rating={data.rating} bookmark={data.bookmark} loraTrain={loraTrain} loraTrainTotal={loraTrainTotal} />
 
           <dl class="kv-list">
             {timing ? (
