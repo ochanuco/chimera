@@ -284,12 +284,7 @@ export const mcpOutputs = {
   create_request: createdRequestSchema,
   redraw_generation: createdRequestSchema,
   deliver_generation: createdRequestSchema,
-  dof_generation: createdRequestSchema,
-  lens_generation: createdRequestSchema,
-  photo_generation: createdRequestSchema,
   stage_generation: createdRequestSchema,
-  trail_generation: createdRequestSchema,
-  lighting_generation: createdRequestSchema,
   saturation_generation: createdRequestSchema,
   get_request: requestSchema,
   list_requests: z.looseObject({ items: z.array(requestSchema) }),
@@ -421,8 +416,6 @@ export const mcpOutputs = {
 
   list_presets: z.looseObject({ items: z.array(presetSummarySchema) }),
   get_preset: resolvedPresetSchema,
-  promote_to_pose: resolvedPresetSchema,
-  promote_to_profile: resolvedPresetSchema,
 
   // setPoseReference (lib/preset-references.ts)。
   set_pose_reference: z.looseObject({

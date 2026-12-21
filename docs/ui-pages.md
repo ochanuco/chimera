@@ -35,7 +35,7 @@ cold load の含める / 除くトグル（`?period=&cold=include|exclude`、既
     `kind = import`（`status: done`、`created_by: gui`、`parameters: {kind: "photo"}`）の Request、Job 1 件、Generation 1 枚として登録します。
     idempotency_key は元ファイルの SHA-256 なので、同じ写真を送り直しても増えません
 -   一覧: `parameters.kind = photo` の import の Generation を新しい順に最大 60 件、サムネイルと short_id（コピーボタン付き）で出します。
-    この short_id を `photo_generation` の `photo` に渡します
+    この short_id を photo request の `photo` に渡します
 -   GUI は写真を登録するだけで、photo request は積みません（MCP / REST から積む）。ワークベンチの背景フェーズからも同じ手順で登録できます
 
 ## 参考画像（/references）

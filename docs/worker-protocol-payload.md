@@ -302,7 +302,7 @@ body は、その deliver request が queued した時点の `payload.options`�
     chagama 側の動作は何も変わりません。
 -   段階 B、pin と昇格。chimera が request に版を pin し、worker が pin された preset を
     解決して patches を `generation.patches` の前に畳みます。受領時 lint と
-    `promote_to_pose` をここで入れ、worker は resolution の報告時に patches と pose レコードの
+    preset の昇格（`POST /api/v1/presets/promote`）をここで入れ、worker は resolution の報告時に patches と pose レコードの
     fingerprint を送るようになります。
 -   段階 D、worker の畳み込み。loop を ComfyUI の custom node pack の thread にします。
     GPU 機の常駐が ComfyUI 一つになり、deploy は custom_nodes の git pull と restart だけに

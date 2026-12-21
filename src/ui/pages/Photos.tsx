@@ -2,13 +2,13 @@ import { Layout } from '../layout';
 import { CopyIdButton } from '../components/CopyIdButton';
 import { PHOTO_MAX_SIDE, type PhotoItem } from '../../lib/photos';
 
-/** `/photos`: upload photos to stand delivered pictures in (photo_generation), and list the uploaded ones. */
+/** `/photos`: upload photos to stand delivered pictures in (kind photo), and list the uploaded ones. */
 export function PhotosPage({ path, items }: { path: string; items: PhotoItem[] }) {
   return (
     <Layout title="写真" path={path}>
       <h1>写真</h1>
       <p class="photo-lead">
-        納品の絵をアクスタのように立てる背景の写真です。登録した写真の ID を photo_generation の <code>photo</code> に渡します。
+        納品の絵をアクスタのように立てる背景の写真です。登録した写真の ID を photo request の <code>photo</code> に渡します。
       </p>
       <form class="photo-upload" data-photo-upload data-max-side={String(PHOTO_MAX_SIDE)}>
         <input type="file" accept="image/*" multiple data-photo-files />

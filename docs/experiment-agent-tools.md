@@ -37,29 +37,13 @@ seed は遡った先の raw Generation の comfy_job から取り、記録が無
 同じ引数での `idempotency_key` の再送は既存の pin を返し（`created: false`）、別の引数での再利用は 409 です。
 
 `plain_render` は、その pin の seed（または明示した `seed`）で `recipe` / `pose` を patches なしの recipe 既定のまま描く generate request を1件積みます。
-pose は Preset として存在すればよく（`promote_to_pose` で作った pose も含む）、catalog に載っている必要はありません。
+pose は Preset として存在すればよく（`POST /api/v1/presets/promote` で作った pose も含む）、catalog に載っている必要はありません。
 その Preset が無いときと、`recipe_ref` の catalog が publish されていないときは 404、pin も `seed` も無ければ 409（`no reference pinned for ...; pass seed or set_pose_reference first`）です。
 pin がまだ無い pose には、`seed` を渡して最初の基準 render を起こせます。
 既定の `idempotency_key` は `plain:<recipe>:<pose>:<seed>:<catalog の git_commit>` なので、同じ commit のまま繰り返し呼んでも複製せず再送になります。
 同じ seed と catalog でもう1件積むときは、`idempotency_key` を明示します。
 
-`promote_to_pose` は、良かった生成をそのまま Preset の次の版にする tool です。
-起点 Request から `recipe`、pin されていた preset の版（base）、`patches_json` の patches、pose レコードの fingerprint を取り、`{ base, patches }` を `(recipe, kind, name)` の次の版として足します。
-`name` が既存なら新しい版、新しい名前ならその名前の version 1 で、`kind` の既定は `pose` です。
-redraw / deliver / repair 済みの Generation は `derive_request` と同じ規則で raw まで遡りますが、rating は指定した Generation のものを見ます。
-
-base は、その Generation を作った generate request が pin していた版です。
-pin の無い Generation では `base_version` で明示し、どちらも無ければ 409（`no pinned preset for this generation; pass base_version`）です（chimera は base を推測しません）。
-ほかに 409 になるのは、rating が good でないとき（`promote requires rating good`）、起点 Request が recipe を持たない graph-mode のとき、Request が patches を持たないとき（`promote requires a request with patches`。全文上書きと redraw / deliver / repair / masked_redraw の出力はここで弾かれます）です。
-Rating を書けるのは人間だけなので、Agent が単独で preset を本番へ入れることはできません。
-既存の版は書き換わらないため、昇格が過去の request の再現性を壊すこともありません。
-`idempotency_key` の再送は既に作られた版をそのまま返し、同じキーで別の Generation や名前を渡すと 409 です。
-
-`promote_to_profile` は、deliver request が産んだ rating good の Generation を kind `deliver` の Preset の新しい版にします（[worker-protocol-payload.md](worker-protocol-payload.md#deliver-profile)）。
-`generation_id` が属する Request が `kind = deliver` であることを確かめ、その `payload.options`（profile 展開後、dial の語はそのまま）を新しい版の本文にします。
-そういう request が無ければ 409（`generation is not a deliver-kind result; nothing to promote from`）、rating が good でなければ 409（`promote requires rating good`）です。
-版の足し方と再送の扱いは `promote_to_pose` と同じです。
-作った版は `deliver_generation` の `profile` で使います。
+Preset の新しい版を足す昇格（`POST /api/v1/presets/promote` と `/promote-profile`）は MCP には出していません。REST と GUI だけが呼びます（[api-preset.md](api-preset.md)）。
 
 ### Generation の読み取り
 
@@ -137,18 +121,18 @@ options は REST の payload と同じ zod スキーマで検証します。
 どれも出力は source Generation を仕上げ元（`refines_generation_id`）とする Generation として記録されます。
 options の語彙と既定値は [worker-protocol.md](worker-protocol.md) の「[redraw](worker-protocol-payload.md#redraw)」「[deliver](worker-protocol-payload.md#deliver)」節が正本です。
 
-頼まれた絵を描いて渡すときの規定の流れは、WebUI ワークベンチのフェーズ順（描き直し › 彩度 › フチ › 背景）と同じです。下書きを描いて見せる → 選ばれた絵を `redraw_generation`（hires 2048）→ `saturation_generation` → `deliver_generation`（`backdrop: null` の透過、フチ）→ `stage_generation`（`frame: "default"` と柄の背景、枠）。stage の出力が仕上がりで、deliver の出力はフチだけで枠付きの背景を持ちません。lighting / dof / lens / photo は頼まれたときだけ足します。この流れは MCP の instructions（手順 8）と、redraw / saturation / deliver / stage の tool 説明にも出します。他の agent が MCP の説明だけで同じ所まで仕上げられるようにするためです。
+頼まれた絵を描いて渡すときの規定の流れは、WebUI ワークベンチのフェーズ順（描き直し › 彩度 › フチ › 背景）と同じです。下書きを描いて見せる → 選ばれた絵を `redraw_generation`（hires 2048）→ `saturation_generation` → `deliver_generation`（`backdrop: null` の透過、フチ）→ `stage_generation`（`frame: "default"` と柄の背景、枠）。stage の出力が仕上がりで、deliver の出力はフチだけで枠付きの背景を持ちません。lighting / dof / lens / photo / trail は頼まれたときだけ、`create_request` の kind として足します。この流れは MCP の instructions（手順 8）と、redraw / saturation / deliver / stage の tool 説明にも出します。他の agent が MCP の説明だけで同じ所まで仕上げられるようにするためです。
 
 `redraw_generation` は同じ seed で大きく描き直します。受ける method は `hires` だけで、長辺を `hires`（64 以上の整数、必須。ワークベンチは 2048 / 2560 / 3072）で渡します。`denoise` は省略すると 0.45 です。
 入力は Anima の generate の出力だけで、納品済みの絵は受けません。
 
-`deliver_generation` は切り抜いて背景・フチのリスト・光源などを付けます。フチの形は `outline_style` で、省略すると `outlines` が無ければ `extruded`（光の反対側へ押し出した立体のフチと影）、あれば `flat`（行どおり）です。`outlines` は内側から外側へ最大 6 本の `{color, width}` で、省略は catalog の既定、`[]` はフチも影もなしです。ボケは `dof_generation` が別 request で付けます。
+`deliver_generation` は切り抜いて背景・フチのリスト・光源などを付けます。フチの形は `outline_style` で、省略すると `outlines` が無ければ `extruded`（光の反対側へ押し出した立体のフチと影）、あれば `flat`（行どおり）です。`outlines` は内側から外側へ最大 6 本の `{color, width}` で、省略は catalog の既定、`[]` はフチも影もなしです。ボケは dof request が別に付けます。
 切り抜きの asset（alpha / depth / cut）は最初の deliver が作って入力の Generation に付け、同じ絵への次の deliver は使い回します。
 `light` を省略すると、系譜でいちばん近い `light` method の redraw の光源を引き継ぎ、紫縁の向きもそれに揃います。
 `backdrop: null` は透過納品（`transparent: false` なら除く）で、`transparent: true` はその明示形です。
-`dof_generation` は deliver の出力のうち層 asset を持つ絵だけを受け、`focus`（0〜1 の `[x, y]`）が必須です。`f_number`（1.4〜22）・`scope`（`figure` / `outline` / `backdrop` の bool）・`viewfinder`（off / on / both）の既定は `list_catalog` の最上位 `dof` 節です（[worker-protocol-payload-finish.md](worker-protocol-payload-finish.md#dof)）。
-`lens_generation` は納品の絵（deliver・dof・lens の出力、ビューファインダーを重ねた絵は除く）を受け、`strength`（-1〜1、0 不可。正は魚眼、負は逆魚眼）と `center`（0〜1 の `[x, y]`）、`shape`（`fisheye` 画面全体 / `sphere` 球面フィルター）、`radius`（sphere の円の半径、短辺比 0.05〜1）の既定は `list_catalog` の最上位 `lens` 節です。ぼかしてから曲げる順で、lens の出力に dof はかけられません（[worker-protocol-payload-finish.md](worker-protocol-payload-finish.md#lens)）。
-段階に分けるなら、`saturation_generation`（描いた絵の彩度をフチの前に圧縮するなら。`strength` の既定は `list_catalog` の最上位 `saturation` 節）→ 透過で deliver（saturation の出力なら同じ強さのままフチを描く）→ `stage_generation`（写真か柄に置く）→ `trail_generation`（光の軌跡をキャラに巻き付ける。入力は stage の出力だけ）→ `lighting_generation`（背景の光に合わせる）→ `dof_generation`（写真に置いた絵は写真の奥行きでぼけ、`stand_at` / `nearer` / `tilt` / `bokeh` も受ける）の順です。一度に済ませるなら `photo_generation` で、層 asset を持つ deliver の出力と、写真ページで登録した写真の short_id（`photo`）を受けます。看板にもピントを合わせたいなら `stand_at` と `focus` に看板の座標、キャラだけ映えさせるなら `focus: "subject"` のまま板を手前に置く（`place` を手前、または `nearer`）。顔にピントを合わせて体をぼかすなら `tilt`（0.3〜0.6 くらい）を付けて `focus` に顔の座標。夜の写真の街灯を玉ボケにするなら `bokeh`（0.6〜1）。既定は `list_catalog` の最上位 `photo` 節です（[worker-protocol-payload-finish.md](worker-protocol-payload-finish.md#photo)）。
+dof（`create_request` の kind `dof`）は deliver の出力のうち層 asset を持つ絵だけを受け、`focus`（0〜1 の `[x, y]`）が必須です。`f_number`（1.4〜22）・`scope`（`figure` / `outline` / `backdrop` の bool）・`viewfinder`（off / on / both）の既定は `list_catalog` の最上位 `dof` 節です（[worker-protocol-payload-finish.md](worker-protocol-payload-finish.md#dof)）。
+lens（kind `lens`）は納品の絵（deliver・dof・lens の出力、ビューファインダーを重ねた絵は除く）を受け、`strength`（-1〜1、0 不可。正は魚眼、負は逆魚眼）と `center`（0〜1 の `[x, y]`）、`shape`（`fisheye` 画面全体 / `sphere` 球面フィルター）、`radius`（sphere の円の半径、短辺比 0.05〜1）の既定は `list_catalog` の最上位 `lens` 節です。ぼかしてから曲げる順で、lens の出力に dof はかけられません（[worker-protocol-payload-finish.md](worker-protocol-payload-finish.md#lens)）。
+段階に分けるなら、`saturation_generation`（描いた絵の彩度をフチの前に圧縮するなら。`strength` の既定は `list_catalog` の最上位 `saturation` 節）→ 透過で deliver（saturation の出力なら同じ強さのままフチを描く）→ `stage_generation`（写真か柄に置く）→ trail（光の軌跡をキャラに巻き付ける。入力は stage の出力だけ）→ lighting（背景の光に合わせる）→ dof（写真に置いた絵は写真の奥行きでぼけ、`stand_at` / `nearer` / `tilt` / `bokeh` も受ける）の順です。一度に済ませるなら photo で、層 asset を持つ deliver の出力と、写真ページで登録した写真の short_id（`photo`）を受けます。看板にもピントを合わせたいなら `stand_at` と `focus` に看板の座標、キャラだけ映えさせるなら `focus: "subject"` のまま板を手前に置く（`place` を手前、または `nearer`）。顔にピントを合わせて体をぼかすなら `tilt`（0.3〜0.6 くらい）を付けて `focus` に顔の座標。夜の写真の街灯を玉ボケにするなら `bokeh`（0.6〜1）。既定は `list_catalog` の最上位 `photo` 節です（[worker-protocol-payload-finish.md](worker-protocol-payload-finish.md#photo)）。
 省略した option の既定は `list_catalog` の `recipes[].deliver.defaults` です。
 
 `deliver_generation` の `profile`（`{name, version?}`）は、source Generation の recipe の kind `deliver` の Preset を解決して options の土台にします。
@@ -254,7 +238,7 @@ requests 行を積む tool と、その行の `created_by` は次の通りです
 | `create_experiment` / `create_run`（自動起票） | `generate`（`run_id` 付き、`idempotency_key` は `run:{run_id}`） | `system` |
 | `create_request` | 指定した kind | `mcp` |
 | `derive_request` / `plain_render` | `generate` | `mcp` |
-| `redraw_generation` / `deliver_generation` / `dof_generation` / `lens_generation` / `photo_generation` / `stage_generation` / `trail_generation` / `lighting_generation` / `saturation_generation` | `redraw` / `deliver` / `dof` / `lens` / `photo` / `stage` / `trail` / `lighting` / `saturation` | `mcp` |
+| `redraw_generation` / `deliver_generation` / `stage_generation` / `saturation_generation` | `redraw` / `deliver` / `stage` / `saturation` | `mcp` |
 
 `create_experiment` / `create_run` 以外は `POST /api/v1/requests` と同じ `src/lib/requests.ts` の `createRequest` を通り、preset の pin と deliver profile の展開もそこで hash の計算より前に行います。
 Run 作成の自動起票も同じ規則で pin してから hash を取るので、同じ内容の request はどの経路でも同じ hash になります。

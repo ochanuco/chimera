@@ -139,7 +139,7 @@ Responsibilities を参照してください。Compare が比較表示のみで�
 ## MCP
 
 `/mcp` の tool のうち requests 行を積むもの（`create_run` の自動起票、`create_request`、`derive_request`、
-`plain_render`、`redraw_generation` / `deliver_generation` / `dof_generation` / `lens_generation` / `photo_generation` / `stage_generation` / `trail_generation` / `lighting_generation` / `saturation_generation`）は、REST と同じ
+`plain_render`、`redraw_generation` / `deliver_generation` / `stage_generation` / `saturation_generation`）は、REST と同じ
 規則で行を作ります。worker から見える行の形と claim / 状態遷移は REST 由来の行と変わりません。
 tool ごとの契約と `created_by` は
 [experiment-agent-tools.md「requests キューに積む tool」](experiment-agent-tools.md#requests-キューに積む-tool) が正本です。
