@@ -7,10 +7,10 @@ import {
   resolveRequestShortIds,
   resolveRequestThumbnails,
 } from './db';
-import { parseJsonObject, type JsonObject } from './overrides';
+import type { JsonObject } from './overrides';
 import { ApiError, badRequest, conflict, notFound } from './errors';
 import { uuidv7 } from './uuidv7';
-import { CLAIM_KINDS, claimable, creationRefusal, producesDelivered, refinesSource } from './kinds';
+import { CLAIM_KINDS, claimable, creationRefusal, producesDelivered, REFINING_KINDS, refinesSource } from './kinds';
 import { REFERENCE_RENDER_POSE } from './request-rules';
 import { assertPatchGrammar, type PatchList } from './patch-grammar';
 import { applyDeliverProfile, extractPins, pinPresets } from './presets';
@@ -167,12 +167,9 @@ export async function getRequestOr404(db: D1Database, id: string): Promise<Reque
   return row;
 }
 
-/** 納品された絵を産んだ Request か。deliver・dof・lens・photo と古い finalize、および deliver_only の repair や hires-chain の出力。
- * worker (chagama の picture_source.is_delivered) と同じ判定で、redraw / repair / deliver の入力にできない。 */
-export function isDeliveredRequest(request: Pick<RequestRow, 'kind' | 'parameters_json'>): boolean {
-  if (producesDelivered(request.kind)) return true;
-  const parameters = parseJsonObject(request.parameters_json);
-  return parameters.kind === 'deliver' || parameters.kind === 'hires-chain' || (parameters.kind === 'repair' && parameters.deliver_only === true);
+/** 納品された絵を産んだ Request か。作るときに kind から決めた `delivered` 列を読む。redraw / repair / deliver の入力にできない。 */
+export function isDeliveredRequest(request: Pick<RequestRow, 'delivered'>): boolean {
+  return request.delivered === 1;
 }
 
 /** The most recent redraw/deliver/repair/masked_redraw (or older finalize) request whose `result.generation_ids` includes `generationId` — the request that produced it. */
@@ -180,11 +177,11 @@ export async function findProducingRequest(db: D1Database, generationId: string)
   return db
     .prepare(
       `SELECT * FROM requests
-       WHERE kind IN ('finalize', 'redraw', 'repair', 'masked_redraw', 'deliver', 'dof', 'lens', 'photo', 'stage', 'trail', 'lighting', 'saturation') AND result_json IS NOT NULL
+       WHERE kind IN (SELECT value FROM json_each(?)) AND result_json IS NOT NULL
        AND EXISTS (SELECT 1 FROM json_each(result_json, '$.generation_ids') WHERE value = ?)
        ORDER BY created_at DESC LIMIT 1`,
     )
-    .bind(generationId)
+    .bind(JSON.stringify(REFINING_KINDS), generationId)
     .first<RequestRow>();
 }
 
@@ -282,6 +279,7 @@ export async function createRequest(
     const photo = ((payload as { options?: { photo?: unknown } }).options ?? {}).photo;
     if (typeof photo === 'string') await resolveGenerationOr404(db, photo);
   }
+  let sourceGenerationId: string | null = null;
   if (refinesSource(input.kind)) {
     const generationId = (payload as { generation_id?: unknown }).generation_id;
     if (typeof generationId === 'string') {
@@ -293,6 +291,7 @@ export async function createRequest(
           `generation '${generation.short_id}' had its original image purged, so it can no longer be redrawn, delivered or repaired`,
         );
       }
+      sourceGenerationId = generation.id;
     }
   }
 
@@ -306,8 +305,8 @@ export async function createRequest(
         `INSERT INTO requests (
            id, kind, status, payload_json, payload_hash, recipe_ref, worker_id, attempt, max_attempts,
            claimed_at, heartbeat_at, finished_at, error, result_json, idempotency_key, created_by, created_at, updated_at,
-           short_id, reroll_of_generation_id
-         ) VALUES (?, ?, ?, ?, ?, ?, NULL, 0, 3, NULL, NULL, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`,
+           short_id, reroll_of_generation_id, source_generation_id, delivered
+         ) VALUES (?, ?, ?, ?, ?, ?, NULL, 0, 3, NULL, NULL, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         id,
@@ -324,6 +323,8 @@ export async function createRequest(
         now,
         await createUniqueRequestShortId(db),
         input.reroll_of_generation_id ?? null,
+        sourceGenerationId,
+        producesDelivered(input.kind) ? 1 : 0,
       )
       .run();
   } catch (err) {
@@ -436,8 +437,8 @@ export async function listRequests(
   if (filters.generation_id) {
     const generation = await getGenerationByIdOrShortId(db, filters.generation_id);
     if (!generation) return [];
-    conditions.push("kind IN ('finalize', 'redraw', 'repair', 'masked_redraw', 'deliver', 'dof', 'lens', 'photo', 'stage', 'trail', 'lighting', 'saturation') AND json_extract(payload_json, '$.generation_id') IN (?, ?)");
-    binds.push(generation.id, generation.short_id);
+    conditions.push('source_generation_id = ?');
+    binds.push(generation.id);
   }
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
   const { results } = await db

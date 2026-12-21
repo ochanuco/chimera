@@ -2,6 +2,7 @@ import { env } from 'cloudflare:test';
 import { app } from '../src/app';
 import { mcpOutputs } from '../src/schemas/mcp-output';
 import { formatValidationIssues, validate } from '../src/lib/validate';
+import { producesDelivered, refinesSource, REQUEST_KINDS, type RequestKind } from '../src/lib/kinds';
 
 const BASE = 'https://chimera.test';
 
@@ -339,12 +340,18 @@ export async function createRequest(overrides: TestRequestOverrides = {}): Promi
   const shortId = randomShortId();
   const payload = overrides.payload ?? { schema_version: 1, request: { instruction: overrides.raw_instruction ?? 'test' } };
   const parameters = overrides.parameters === undefined ? {} : overrides.parameters;
+  const known = (REQUEST_KINDS as readonly string[]).includes(kind);
+  const payloadGenerationId = (payload as { generation_id?: unknown } | null)?.generation_id;
+  const source =
+    known && refinesSource(kind as RequestKind) && typeof payloadGenerationId === 'string'
+      ? await env.DB.prepare('SELECT id FROM generations WHERE id = ?1 OR short_id = ?1').bind(payloadGenerationId).first<{ id: string }>()
+      : null;
   await env.DB.prepare(
     `INSERT INTO requests (
        id, kind, status, payload_json, payload_hash, recipe_ref, idempotency_key, created_by, created_at, updated_at,
        finished_at, short_id, recipe, raw_instruction, parameters_json, patches_json, pose_fingerprint, preset_versions_json,
-       git_commit, git_dirty
-     ) VALUES (?, ?, ?, ?, ?, 'production', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       git_commit, git_dirty, source_generation_id, delivered
+     ) VALUES (?, ?, ?, ?, ?, 'production', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       id,
@@ -366,6 +373,8 @@ export async function createRequest(overrides: TestRequestOverrides = {}): Promi
       overrides.preset_versions ? JSON.stringify(overrides.preset_versions) : null,
       overrides.git_commit ?? null,
       overrides.git_dirty ? 1 : 0,
+      source?.id ?? null,
+      known && producesDelivered(kind as RequestKind) ? 1 : 0,
     )
     .run();
   for (const ref of overrides.references ?? []) {

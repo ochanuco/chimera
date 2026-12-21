@@ -13,11 +13,6 @@ export interface WorkSource {
   last_activity: string;
 }
 
-/** Same notion as `isDeliveredRequest` in requests.ts, expressed over a requests alias. */
-const DELIVERED_SQL = `(r.kind IN ('deliver', 'dof', 'lens', 'photo', 'stage', 'trail', 'lighting', 'saturation', 'finalize')
-  OR json_extract(r.parameters_json, '$.kind') IN ('deliver', 'hires-chain')
-  OR (json_extract(r.parameters_json, '$.kind') = 'repair' AND json_extract(r.parameters_json, '$.deliver_only') = 1))`;
-
 const WORKED_ON_CTE = `WITH RECURSIVE tree(root_id, id) AS (
   SELECT id, id FROM generations WHERE refines_generation_id IS NULL
   UNION ALL
@@ -26,7 +21,7 @@ const WORKED_ON_CTE = `WITH RECURSIVE tree(root_id, id) AS (
 activity AS (
   SELECT t.root_id,
          SUM(CASE WHEN t.id != t.root_id THEN 1 ELSE 0 END) AS descendants,
-         MAX(CASE WHEN t.id != t.root_id AND ${DELIVERED_SQL} THEN 1 ELSE 0 END) AS delivered,
+         MAX(CASE WHEN t.id != t.root_id AND r.delivered = 1 THEN 1 ELSE 0 END) AS delivered,
          MAX(g.created_at) AS last_created
   FROM tree t JOIN generations g ON g.id = t.id LEFT JOIN requests r ON r.id = g.request_id
   GROUP BY t.root_id

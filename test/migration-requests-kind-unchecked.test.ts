@@ -26,7 +26,7 @@ describe('migrations/0058 requests_kind_unchecked', () => {
         'idx_requests_worker_id',
         'idx_requests_short_id',
         'idx_requests_reroll_of',
-        'idx_requests_payload_generation_id',
+        'idx_requests_source_generation_id',
       ]),
     );
   });

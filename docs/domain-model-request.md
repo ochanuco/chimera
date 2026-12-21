@@ -38,6 +38,8 @@ preset_versions_json
 git_commit
 git_dirty
 reroll_of_generation_id   リロールの元絵（raw Generation）の id。リロールで積んだ generate だけが持ち、元絵 1 枚につき回ごとに 1 件（0040 以降。複数可）
+source_generation_id      手を入れた元の絵の UUID。仕上げ元を持つ kind（redraw / deliver / dof / lens / photo / stage / trail / lighting / saturation、古い finalize / repair / masked_redraw）の payload.generation_id を、作るときに UUID にそろえて入れる。元を持たない kind と、元の絵が見つからない古い行は NULL
+delivered                 出力が納品済みの絵なら 1。作るときに kind から決める（deliver / dof / lens / photo / stage / trail / lighting / saturation / finalize）。古い行は parameters_json.kind が hires-chain / deliver、または deliver_only の repair も 1
 ```
 
 `recipe` 以降の列は生成前に worker が報告する解決済みの値です

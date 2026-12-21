@@ -79,6 +79,8 @@ function nonEmpty<K extends string>(kinds: K[]): [K, ...K[]] {
   return kinds as [K, ...K[]];
 }
 
+/** payload の generation_id で仕上げ元を指す kind の一覧。 */
+export const REFINING_KINDS: RefiningKind[] = ALL.filter(refinesSource);
 /** 出力と絞り込み用の全 kind。 */
 export const REQUEST_KINDS = nonEmpty(ALL);
 /** REST と MCP の create_request が受ける kind。 */

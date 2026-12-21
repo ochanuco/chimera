@@ -38,7 +38,7 @@ describe('migrations/0052 requests_reference', () => {
     const indexes = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'requests'").all<{ name: string }>();
     const names = indexes.results.map((r) => r.name);
     expect(names).toContain('idx_requests_reroll_of');
-    expect(names).toContain('idx_requests_payload_generation_id');
+    expect(names).toContain('idx_requests_source_generation_id');
   });
 });
 
