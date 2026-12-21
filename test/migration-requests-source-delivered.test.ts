@@ -11,7 +11,9 @@ SELECT r.id, r.kind, 'source_generation_id' AS mismatch
 FROM requests r
 WHERE r.source_generation_id IS NOT (
   CASE WHEN r.kind IN ('finalize', 'redraw', 'repair', 'masked_redraw', 'deliver', 'dof', 'lens', 'photo', 'stage', 'trail', 'lighting', 'saturation')
-    THEN (SELECT g.id FROM generations g WHERE json_extract(r.payload_json, '$.generation_id') IN (g.id, g.short_id))
+    THEN COALESCE(
+      (SELECT g.id FROM generations g WHERE g.id = json_extract(r.payload_json, '$.generation_id')),
+      (SELECT g.id FROM generations g WHERE g.short_id = json_extract(r.payload_json, '$.generation_id')))
   END)
 UNION ALL
 SELECT r.id, r.kind, 'delivered'
@@ -20,7 +22,17 @@ WHERE r.delivered != (
   CASE WHEN r.kind IN ('deliver', 'dof', 'lens', 'photo', 'stage', 'trail', 'lighting', 'saturation', 'finalize')
     OR json_extract(r.parameters_json, '$.kind') IN ('deliver', 'hires-chain')
     OR (json_extract(r.parameters_json, '$.kind') = 'repair' AND json_extract(r.parameters_json, '$.deliver_only') = 1)
-  THEN 1 ELSE 0 END)`;
+  THEN 1 ELSE 0 END)
+UNION ALL
+SELECT r.id, r.kind, 'in_flight_finalize'
+FROM requests r
+WHERE r.kind = 'finalize' AND r.status IN ('queued', 'running')
+UNION ALL
+SELECT r.id, r.kind, 'in_flight_without_source'
+FROM requests r
+WHERE r.status IN ('queued', 'running') AND r.source_generation_id IS NULL
+  AND json_extract(r.payload_json, '$.generation_id') IS NOT NULL
+  AND r.kind NOT IN ('finalize', 'redraw', 'repair', 'masked_redraw', 'deliver', 'dof', 'lens', 'photo', 'stage', 'trail', 'lighting', 'saturation')`;
 
 async function mismatches(): Promise<{ id: string; mismatch: string }[]> {
   const { results } = await env.DB.prepare(CONSISTENCY_SQL).all<{ id: string; mismatch: string }>();
@@ -105,6 +117,13 @@ describe('the consistency query', () => {
     const wrong = await createRequest({ kind: 'deliver', payload: { generation_id: generation.id } });
     await env.DB.prepare('UPDATE requests SET source_generation_id = NULL, delivered = 0 WHERE id = ?').bind(wrong.body.id).run();
     expect((await mismatches()).map((m) => m.mismatch).sort()).toEqual(['delivered', 'source_generation_id']);
+  });
+
+  it('reports an in-flight finalize row and an in-flight row of a kind without a source that still names a generation', async () => {
+    const { generation } = await createGeneration();
+    await createRequest({ kind: 'finalize', status: 'queued', payload: { generation_id: generation.id } });
+    await createRequest({ kind: 'reference', status: 'running', payload: { generation_id: generation.id } });
+    expect((await mismatches()).map((m) => m.mismatch).sort()).toEqual(['in_flight_finalize', 'in_flight_without_source']);
   });
 });
 

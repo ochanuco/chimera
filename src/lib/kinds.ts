@@ -104,7 +104,7 @@ export function refinesSource(kind: RequestKind): kind is RefiningKind {
   return ROWS[kind].source;
 }
 
-/** 出力が納品済みの絵か。parameters の旧データによる例外は呼び出し側が見る。 */
+/** 出力が納品済みの絵か。request を作るときに `delivered` 列へ入れる値。 */
 export function producesDelivered(kind: RequestKind): boolean {
   return ROWS[kind].delivered;
 }
