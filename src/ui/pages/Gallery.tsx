@@ -2,7 +2,8 @@ import { Layout } from '../layout';
 import { GenerationCard, type GenerationCardData } from '../components/GenerationCard';
 import { dateLabel, slotKeyOf, slotRangeLabel } from '../../lib/timeline';
 import { MODEL_FILTER_LABELS, MODEL_FILTER_VALUES } from '../../lib/model-family';
-import { PHASE_CHAIN, PHASE_EXTRA, PHASE_LABELS, type Phase } from '../../lib/phases';
+import { isPhase, phaseLabel, type Phase } from '../../lib/kinds';
+import { PHASE_CHAIN, PHASE_EXTRA } from '../../lib/phases';
 import { ViewSwitch, type GalleryView } from '../components/ViewSwitch';
 
 export interface GalleryItem extends GenerationCardData {
@@ -87,17 +88,17 @@ function PhaseButton({ filters, phase }: { filters: GalleryFilters; phase: Phase
   const on = selectedValues(filters.phase).includes(phase);
   return (
     <a class="phase-chip" href={phaseToggleHref(filters, phase)} aria-pressed={on ? 'true' : 'false'} data-phase={phase}>
-      {PHASE_LABELS[phase]}
+      {phaseLabel(phase)}
     </a>
   );
 }
 
 /** 段階のポップオーバーの見出し。選んでいなければ「すべて」、2 つ以上なら先頭と残りの数。 */
 function phaseSummaryLabel(filters: GalleryFilters): string {
-  const selected = selectedValues(filters.phase).filter((p): p is Phase => p in PHASE_LABELS);
+  const selected = selectedValues(filters.phase).filter(isPhase);
   const head = selected[0];
   if (head === undefined) return 'すべて';
-  const first = PHASE_LABELS[head];
+  const first = phaseLabel(head);
   return selected.length === 1 ? first : `${first} ほか ${selected.length - 1}`;
 }
 

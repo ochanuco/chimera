@@ -11,7 +11,7 @@ import { findRootGeneration } from './workbench';
 import { loraTrainTargets } from './lora-train';
 import { badRequest } from './errors';
 import { MODEL_FILTER_VALUES } from './model-family';
-import { isPhase, PHASE_KINDS, PHASES, type Phase } from './phases';
+import { isPhase, kindsOfPhase, PHASES, type RefiningKind } from './kinds';
 import type { RequestReferenceRow, ComfyJobRow, GenerationAssetRow, GenerationRow, RequestRow, RequestStatus } from '../types';
 
 function parseSemantic(row: GenerationRow) {
@@ -234,7 +234,7 @@ export interface GenerationListItem {
 
 export interface GenerationRefinementRequestBadge {
   id: string;
-  kind: 'finalize' | 'redraw' | 'repair' | 'masked_redraw' | 'deliver' | 'dof' | 'lens' | 'photo' | 'stage' | 'trail' | 'lighting' | 'saturation';
+  kind: RefiningKind;
   status: RequestStatus;
   /** result_json.generation_ids[0] を解決したshort_id。done以外、または未解決ならnull。 */
   result_short_id: string | null;
@@ -461,7 +461,7 @@ function buildGenerationFilter(query: Record<string, string | undefined>): { con
   if (query.phase) {
     const values = splitFilterList(query.phase);
     if (values.length === 0 || !values.every(isPhase)) throw badRequest(`phase must be a comma-separated list of ${PHASES.join(', ')}`);
-    const kinds = values.flatMap((v) => PHASE_KINDS[v as Phase]);
+    const kinds = values.flatMap((v) => kindsOfPhase(v));
     conditions.push('g.request_id IN (SELECT id FROM requests WHERE kind IN (SELECT value FROM json_each(?)))');
     binds.push(JSON.stringify(kinds));
   }

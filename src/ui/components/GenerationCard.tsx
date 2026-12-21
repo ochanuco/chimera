@@ -1,10 +1,11 @@
 import { slotKeyOf } from '../../lib/timeline';
 import { SafetyBadge, SafetyStrip, type SafetyView } from './SafetyBadge';
 import { REQUEST_KIND_LABELS } from './OptionControls';
+import type { RefiningKind } from '../../lib/kinds';
 
 export interface RequestBadgeData {
   id: string;
-  kind: 'finalize' | 'redraw' | 'repair' | 'masked_redraw' | 'deliver' | 'dof' | 'lens' | 'photo' | 'stage' | 'trail' | 'lighting' | 'saturation';
+  kind: RefiningKind;
   status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
   result_short_id: string | null;
 }

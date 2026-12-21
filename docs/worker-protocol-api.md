@@ -124,13 +124,13 @@ POST /api/v1/requests/claim
 ```
 
 ``` json
-{ "worker_id": "gpu-box-1", "kinds": ["generate", "redraw", "repair", "masked_redraw", "deliver", "dof", "lens", "photo", "stage", "trail", "lighting", "saturation", "reference", "reference_render", "train"], "worker_version": "r44-4608692" }
+{ "worker_id": "gpu-box-1", "kinds": ["generate", "redraw", "deliver", "dof", "lens", "photo", "stage", "trail", "lighting", "saturation", "reference", "reference_render", "train"], "worker_version": "r44-4608692" }
 ```
 
 `worker_version` は省略可（null も可、100 文字まで）。`hello` の `version` と同じ release 版を送り（release 外の worker は null）、claim した行の `worker_version` に書きます。
 
-`worker_id` は worker のホスト名です。`kinds` は省略すると`train`を除く全種です。`train`は`kinds`に書いた worker だけが取ります（[train](worker-protocol-payload-train.md#claim)）。`kinds` に `finalize` や `import` を入れると 400 です。
-`repair` / `masked_redraw` は作れなくなりましたが、作成が止まる前に積まれた queued の行を取れるよう、`kinds` と省略時の全種には残しています。
+`worker_id` は worker のホスト名です。`kinds` は省略すると`train`を除く全種です。`train`は`kinds`に書いた worker だけが取ります（[train](worker-protocol-payload-train.md#claim)）。`kinds` に `finalize` / `repair` / `masked_redraw` / `import` を入れると 400 です。claim が取らない kind は `src/lib/kinds.ts` の表で決まります。
+`repair` / `masked_redraw` は作れず、claim もしません。既存の行は読めますが、queued のまま残っても取られません。
 
 queued の最古の 1 件を `running` にして 200 で返します。無ければ 204。1 文の
 `UPDATE ... WHERE id = (SELECT id FROM requests WHERE status = 'queued' AND kind IN (...) ORDER BY created_at LIMIT 1) RETURNING *`
