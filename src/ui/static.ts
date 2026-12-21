@@ -2058,7 +2058,7 @@ export const appJs = `
   }
 
   function initLoraTrain() {
-    // rating を直接変えたとき、その Generation を指すボタンの good を合わせる（good を外した連鎖の子孫が good のままなら、次の押下で rating を足すだけ）
+    // rating を直接変えたとき、その Generation を指すボタンの good を合わせる
     document.addEventListener('chimera:rating', function (ev) {
       qsa('.lora-train-btn[data-generation-id="' + ev.detail.id + '"]').forEach(function (b) {
         b.setAttribute('data-good', ev.detail.rating === 'good' ? 'true' : 'false');
