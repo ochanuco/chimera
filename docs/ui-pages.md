@@ -81,18 +81,12 @@ cold load の含める / 除くトグル（`?period=&cold=include|exclude`、既
 
 ブックマークした対象を素早く呼び出します。
 
-``` text
-実験
-Generations
-```
+BookmarkはFavoriteではなく再利用・再訪のための導線です。1操作で切り替えます。
+Generationはカードと Generation Detail にしおりのアイコンボタンを置きます。
 
-BookmarkはFavoriteではなく再利用・再訪のための導線です。どの対象も1操作で切り替えます。
-Generationはカードと Generation Detail にしおりのアイコンボタンを、
-ExperimentはExperiment一覧の行とExperiment詳細に🔖を置きます。
-
-GenerationsセクションはGalleryと同じ3-way view switch（`納品以外` / `納品` /
+一覧はGalleryと同じ3-way view switch（`納品以外` / `納品` /
 `すべて`）を持ちますが、既定は`view=refined`（納品済みの出力）です。bad非表示の
-トグルはありません。Experimentsセクションにはこの切り替えはありません。
+トグルはありません。
 
 Generationsセクションのカードは[GenerationCard](ui-gallery.md#gallery)でGalleryと共通です（bad非表示との
 組み合わせは無いため、[Gallery pending changes](ui-gallery.md#gallery-pending-changes)のbadの扱いはありません）。

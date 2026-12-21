@@ -1,6 +1,3 @@
-// lib/experiments.ts が canonicalPayloadHash / buildRunRequestPayload をここから呼ぶが、逆方向には依存しない
-// (循環 import 回避のため touchExperiment は lib/db.ts 側に置く)。
-
 import {
   chunk,
   D1_MAX_BOUND_PARAMS,
@@ -8,7 +5,6 @@ import {
   nowIso,
   resolveRequestShortIds,
   resolveRequestThumbnails,
-  touchExperiment,
 } from './db';
 import { parseJsonObject, type JsonObject } from './overrides';
 import { ApiError, badRequest, conflict, notFound } from './errors';
@@ -23,8 +19,6 @@ import { validate } from './validate';
 import { TRAIN_DEFAULT_EPOCHS, trainResultSchema } from '../schemas/request-payloads';
 import { normalizeResolution, resolutionStatements, type ResolutionInput } from './request-resolution';
 import type {
-  ExperimentRow,
-  ExperimentRunRow,
   GenerationRow,
   RequestCreatedBy,
   RequestKind,
@@ -37,42 +31,6 @@ export async function canonicalPayloadHash(kind: string, payload: unknown): Prom
   const bytes = new TextEncoder().encode(`${kind}\n${stableStringify(payload)}`);
   const digest = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-/** ExperimentRun 由来の generate payload。comfy-recipes の watch.build_request と同じ request.json v1 形式にする（語彙は解釈せず base_parameters を詰め替えるだけ）。 */
-export function buildRunRequestPayload(experiment: ExperimentRow, run: ExperimentRunRow): JsonObject {
-  const baseParameters = parseJsonObject(experiment.base_parameters_json) as JsonObject & { count?: unknown; seeds?: unknown };
-  const { count, seeds, ...baseRest } = baseParameters;
-  // pose sweep の Run は overrides に自分の pose と seed を持ち、Experiment の共有値より優先する。
-  const { parameters: runParameters, seeds: runSeeds, ...workerOverrides } = parseJsonObject(run.overrides_json) as JsonObject & {
-    parameters?: { pose?: unknown };
-    seeds?: unknown;
-  };
-  const parameters = typeof runParameters?.pose === 'string' ? { ...baseRest, pose: runParameters.pose } : baseRest;
-  const instruction = run.objective ?? `run #${run.run_index} of ${experiment.name}`;
-  // seeds は Run の overrides.seeds、無ければ全 Run で共有する base_parameters.seeds が request.seeds になり、件数は seeds で決まる (docs/generation-request.md「Seeds」)。
-  const validSeeds = (value: unknown): number[] | null =>
-    Array.isArray(value) && value.length > 0 && value.every((n) => Number.isInteger(n) && n >= 0) ? (value as number[]) : null;
-  const sharedSeeds = validSeeds(runSeeds) ?? validSeeds(seeds);
-  const requestBody: JsonObject = sharedSeeds
-    ? { instruction, count: sharedSeeds.length, seeds: sharedSeeds }
-    : { instruction, count: typeof count === 'number' ? count : 1 };
-  const payload: JsonObject = {
-    schema_version: 1,
-    request: requestBody,
-    generation: { recipe: experiment.base_recipe, parameters },
-    semantic: { summary: instruction },
-    experiment: {
-      experiment_id: experiment.id,
-      run_id: run.id,
-      overrides: workerOverrides,
-    },
-  };
-  // base_generation_id は「再現(rebuild)対象」で、pose/outfit の構図参照とは purpose が違う (docs/generation-request.md)。
-  if (experiment.base_generation_id) {
-    payload.references = [{ generation_id: experiment.base_generation_id, purpose: 'rebuild' }];
-  }
-  return payload;
 }
 
 /** `resolveDerivationSource` が遡れる仕上げ連鎖の上限。循環データに対する安全弁。 */
@@ -255,8 +213,6 @@ export interface CreateRequestInput {
   payload?: JsonObject;
   /** kind=import の解決済みの値。import は done で作られ、worker は claim しない。 */
   resolution?: ResolutionInput;
-  /** kind=import だけが持てる。Run の結果として紐付け、Run を pending から外す。 */
-  run_id?: string;
   recipe_ref?: string;
   idempotency_key: string;
   created_by: RequestCreatedBy;
@@ -274,11 +230,6 @@ export interface CreateRequestResult {
 }
 
 export interface CreateRequestOptions {
-  /**
-   * `kind=generate` かつ run_id があるときの Run 解決・所属検証 (worker-protocol.md) を行うか。既定 true。
-   * createExperimentRun はまだコミットしていない同じ db.batch 内で呼ぶため false にする（SELECT で見えない）。
-   */
-  runValidation?: boolean;
   /** `recipe_ref` 省略時の値。routes / MCP は defaultRecipeRef(env) を渡す。 */
   defaultRecipeRef?: string;
   /**
@@ -294,7 +245,6 @@ export async function createRequest(
   input: CreateRequestInput,
   options: CreateRequestOptions = {},
 ): Promise<CreateRequestResult> {
-  const { runValidation = true } = options;
   if (input.kind === 'finalize') throw badRequest(FINALIZE_CREATION_MESSAGE);
   if (input.kind === 'repair' || input.kind === 'masked_redraw') throw badRequest(PARTIAL_FIX_CREATION_MESSAGE);
   if (input.kind === 'import') return createImportRequest(db, input, options);
@@ -342,24 +292,6 @@ export async function createRequest(
     }
   }
 
-  let runId: string | null = null;
-  if (runValidation && input.kind === 'generate') {
-    const experimentBlock = (input.payload as { experiment?: { run_id?: unknown; experiment_id?: unknown } }).experiment;
-    const candidateRunId = typeof experimentBlock?.run_id === 'string' ? experimentBlock.run_id : undefined;
-    if (candidateRunId) {
-      const run = await db
-        .prepare('SELECT id, experiment_id FROM experiment_runs WHERE id = ?')
-        .bind(candidateRunId)
-        .first<{ id: string; experiment_id: string }>();
-      if (!run) throw notFound('experiment run');
-      if (run.experiment_id !== experimentBlock?.experiment_id) {
-        throw badRequest("payload.experiment.experiment_id does not match the run's experiment");
-      }
-      runId = run.id;
-    }
-  }
-  // redraw / deliver / repair / masked_redraw の payload.experiment は無視する。
-
   const id = uuidv7();
   const now = nowIso();
   const settled = input.status === 'done' && input.result !== undefined;
@@ -368,10 +300,10 @@ export async function createRequest(
     await db
       .prepare(
         `INSERT INTO requests (
-           id, kind, status, payload_json, payload_hash, recipe_ref, run_id, worker_id, attempt, max_attempts,
+           id, kind, status, payload_json, payload_hash, recipe_ref, worker_id, attempt, max_attempts,
            claimed_at, heartbeat_at, finished_at, error, result_json, idempotency_key, created_by, created_at, updated_at,
            short_id, reroll_of_generation_id
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, 0, 3, NULL, NULL, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`,
+         ) VALUES (?, ?, ?, ?, ?, ?, NULL, 0, 3, NULL, NULL, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         id,
@@ -380,7 +312,6 @@ export async function createRequest(
         JSON.stringify(payload),
         payloadHash,
         recipeRef,
-        runId,
         settled ? now : null,
         settled ? JSON.stringify(input.result) : null,
         input.idempotency_key,
@@ -426,19 +357,13 @@ async function createImportRequest(
     schema_version: 1,
     request: { instruction: resolutionInput.raw_instruction ?? null },
   };
-  const payloadHash = await canonicalPayloadHash('import', { payload, resolution: resolutionInput, run_id: input.run_id ?? null });
+  const payloadHash = await canonicalPayloadHash('import', { payload, resolution: resolutionInput });
 
   const find = () => db.prepare('SELECT * FROM requests WHERE idempotency_key = ?').bind(input.idempotency_key).first<RequestRow>();
   const existing = await find();
   if (existing) return replayOrConflict(existing, 'import', payloadHash);
 
   const resolution = await normalizeResolution(db, resolutionInput, null);
-  if (input.run_id !== undefined) {
-    const run = await db.prepare('SELECT id FROM experiment_runs WHERE id = ?').bind(input.run_id).first();
-    if (!run) throw notFound(`experiment run '${input.run_id}'`);
-    const taken = await db.prepare('SELECT 1 FROM requests WHERE run_id = ?').bind(input.run_id).first();
-    if (taken) throw conflict('run already has a request');
-  }
   const id = uuidv7();
   const now = nowIso();
   const shortId = await createUniqueRequestShortId(db);
@@ -447,17 +372,16 @@ async function createImportRequest(
       db
         .prepare(
           `INSERT INTO requests (
-             id, kind, status, payload_json, payload_hash, recipe_ref, run_id, worker_id, attempt, max_attempts,
+             id, kind, status, payload_json, payload_hash, recipe_ref, worker_id, attempt, max_attempts,
              claimed_at, heartbeat_at, finished_at, error, result_json, idempotency_key, created_by, created_at, updated_at,
              short_id
-           ) VALUES (?, 'import', 'done', ?, ?, ?, ?, NULL, 0, 3, NULL, NULL, ?, NULL, NULL, ?, ?, ?, ?, ?)`,
+           ) VALUES (?, 'import', 'done', ?, ?, ?, NULL, 0, 3, NULL, NULL, ?, NULL, NULL, ?, ?, ?, ?, ?)`,
         )
         .bind(
           id,
           JSON.stringify(payload),
           payloadHash,
           input.recipe_ref ?? options.defaultRecipeRef ?? 'production',
-          input.run_id ?? null,
           now,
           input.idempotency_key,
           input.created_by,
@@ -478,7 +402,6 @@ async function createImportRequest(
 export interface RequestListFilters {
   status?: RequestStatus;
   kind?: RequestKind;
-  run_id?: string;
   /** claim した worker。自分が握ったまま落ちた行を起動時に拾うために使う。 */
   worker_id?: string;
   /** UUID / short_id どちらでも受ける。該当する Generation が無ければ空リストを返す。 */
@@ -501,10 +424,6 @@ export async function listRequests(
   if (filters.kind) {
     conditions.push('kind = ?');
     binds.push(filters.kind);
-  }
-  if (filters.run_id) {
-    conditions.push('run_id = ?');
-    binds.push(filters.run_id);
   }
   if (filters.worker_id) {
     conditions.push('worker_id = ?');
@@ -681,12 +600,7 @@ export async function updateRequest(db: D1Database, row: RequestRow, body: Updat
     )
     .bind('done', resultJson, now, now, presetVersionsJson, row.id);
 
-  const run = row.run_id
-    ? await db.prepare('SELECT experiment_id FROM experiment_runs WHERE id = ?').bind(row.run_id).first<{ experiment_id: string }>()
-    : null;
-  if (row.run_id && !run) throw notFound('experiment run');
   await doneStatement.run();
-  if (run) await touchExperiment(db, run.experiment_id, now);
 
   return getRequestOr404(db, row.id);
 }
@@ -709,8 +623,7 @@ export interface RequestSummaryGroup {
   key: string;
   /** redraw / deliver / repair / masked_redraw の仕上げ元 Generation が属する Request。thumbnail はその最初の Generation。 */
   request: { id: string; short_id: string | null; thumbnail_generation_short_id: string | null } | null;
-  experiment: { id: string; short_id: string } | null;
-  /** 仕上げ元 Request の最初の Generation (`/g/:short_id`) または Experiment 詳細 (`/experiments/:short_id`) への遷移先。無ければ null。 */
+  /** 仕上げ元 Request の最初の Generation (`/g/:short_id`) への遷移先。無ければ null。 */
   href: string | null;
   kinds: Partial<Record<RequestKind, number>>;
   counts: { queued: number; running: number; failed: number };
@@ -728,7 +641,6 @@ interface SummaryRequestRow {
   kind: RequestKind;
   status: RequestStatus;
   payload_json: string;
-  run_id: string | null;
   claimed_at: string | null;
   finished_at: string | null;
   created_at: string;
@@ -763,28 +675,6 @@ async function resolveGenerationRequestIds(db: D1Database, refs: string[]): Prom
   return map;
 }
 
-type SummaryExperimentRef = { id: string; short_id: string };
-
-/** generate request の run_id から所属 Experiment を引く (Run 単体の詳細ページは無いので遷移先は Experiment)。 */
-async function resolveRunExperiments(db: D1Database, runIds: string[]): Promise<Map<string, SummaryExperimentRef>> {
-  const map = new Map<string, SummaryExperimentRef>();
-  const unique = Array.from(new Set(runIds));
-  if (unique.length === 0) return map;
-  for (const part of chunk(unique, D1_MAX_BOUND_PARAMS)) {
-    const placeholders = part.map(() => '?').join(', ');
-    const { results } = await db
-      .prepare(
-        `SELECT er.id AS run_id, e.id AS experiment_id, e.short_id AS experiment_short_id
-         FROM experiment_runs er JOIN experiments e ON e.id = er.experiment_id
-         WHERE er.id IN (${placeholders})`,
-      )
-      .bind(...part)
-      .all<{ run_id: string; experiment_id: string; experiment_short_id: string }>();
-    for (const r of results ?? []) map.set(r.run_id, { id: r.experiment_id, short_id: r.experiment_short_id });
-  }
-  return map;
-}
-
 function latestTimestamp(row: SummaryRequestRow): string {
   let latest = row.created_at;
   if (row.claimed_at && row.claimed_at > latest) latest = row.claimed_at;
@@ -795,7 +685,6 @@ function latestTimestamp(row: SummaryRequestRow): string {
 interface SummaryBucket {
   key: string;
   sourceRequestId: string | null;
-  experiment: SummaryExperimentRef | null;
   kinds: Partial<Record<RequestKind, number>>;
   counts: { queued: number; running: number; failed: number };
   latest_at: string;
@@ -803,14 +692,14 @@ interface SummaryBucket {
 
 /**
  * ナビの queue pill / パネル (docs/ui.md「キュー状態」) 向けの集計。1 グループ = 1 遷移先:
- * 仕上げ元の Request (redraw/deliver/repair/masked_redraw)、Experiment (generate で run_id あり)、request 単体 (generate で run_id 無し)。
+ * 仕上げ元の Request (redraw/deliver/repair/masked_redraw)、request 単体 (generate)。
  */
 export async function summarizeRequests(db: D1Database, now: string): Promise<RequestSummary> {
   const cutoff = new Date(new Date(now).getTime() - SUMMARY_FAILED_WINDOW_MS).toISOString();
 
   const { results } = await db
     .prepare(
-      `SELECT id, kind, status, payload_json, run_id, claimed_at, finished_at, created_at
+      `SELECT id, kind, status, payload_json, claimed_at, finished_at, created_at
        FROM requests
        WHERE status IN ('queued', 'running') OR (status = 'failed' AND finished_at >= ?)`,
     )
@@ -826,34 +715,20 @@ export async function summarizeRequests(db: D1Database, now: string): Promise<Re
   }
 
   const generationRefs: string[] = [];
-  const runIds: string[] = [];
   for (const row of rows) {
-    if (row.kind === 'generate') {
-      if (row.run_id) runIds.push(row.run_id);
-    } else {
-      const generationId = extractPayloadGenerationId(row.payload_json);
-      if (generationId) generationRefs.push(generationId);
-    }
+    if (row.kind === 'generate') continue;
+    const generationId = extractPayloadGenerationId(row.payload_json);
+    if (generationId) generationRefs.push(generationId);
   }
-  const [generationToRequest, runToExperiment] = await Promise.all([
-    resolveGenerationRequestIds(db, generationRefs),
-    resolveRunExperiments(db, runIds),
-  ]);
+  const generationToRequest = await resolveGenerationRequestIds(db, generationRefs);
 
   const buckets = new Map<string, SummaryBucket>();
   for (const row of rows) {
     let key: string;
     let sourceRequestId: string | null = null;
-    let experiment: SummaryExperimentRef | null = null;
 
     if (row.kind === 'generate') {
-      const resolved = row.run_id ? (runToExperiment.get(row.run_id) ?? null) : null;
-      if (resolved) {
-        key = `experiment:${resolved.id}`;
-        experiment = resolved;
-      } else {
-        key = `request:${row.id}`;
-      }
+      key = `request:${row.id}`;
     } else {
       const generationId = extractPayloadGenerationId(row.payload_json);
       const resolvedRequestId = generationId ? (generationToRequest.get(generationId) ?? null) : null;
@@ -868,7 +743,7 @@ export async function summarizeRequests(db: D1Database, now: string): Promise<Re
     const rowLatest = latestTimestamp(row);
     let bucket = buckets.get(key);
     if (!bucket) {
-      bucket = { key, sourceRequestId, experiment, kinds: {}, counts: { queued: 0, running: 0, failed: 0 }, latest_at: rowLatest };
+      bucket = { key, sourceRequestId, kinds: {}, counts: { queued: 0, running: 0, failed: 0 }, latest_at: rowLatest };
       buckets.set(key, bucket);
     }
     bucket.kinds[row.kind] = (bucket.kinds[row.kind] ?? 0) + 1;
@@ -893,10 +768,8 @@ export async function summarizeRequests(db: D1Database, now: string): Promise<Re
       const thumbnail = requestThumbnails.get(b.sourceRequestId) ?? null;
       request = { id: b.sourceRequestId, short_id: sourceRequests.get(b.sourceRequestId) ?? null, thumbnail_generation_short_id: thumbnail };
       href = thumbnail ? `/g/${thumbnail}` : null;
-    } else if (b.experiment) {
-      href = `/experiments/${b.experiment.short_id}`;
     }
-    return { key: b.key, request, experiment: b.experiment, href, kinds: b.kinds, counts: b.counts, latest_at: b.latest_at };
+    return { key: b.key, request, href, kinds: b.kinds, counts: b.counts, latest_at: b.latest_at };
   });
 
   groups.sort((a, b) => {

@@ -97,7 +97,7 @@ tag = outfit-good
 date = 2026-01..2026-05
 ```
 
-過去Experimentを再開せず、新しいRequestから過去Generationを参照します。
+新しいRequestから過去Generationを参照します。
 
 ``` text
 Old G123 -- purpose=reference / aspect=outfit --> New Request
@@ -153,7 +153,7 @@ ComfyUI JOB IDとの対応と生成履歴を維持します。
 
 ## UC-13: Bookmarkする
 
-Generation / Experiment を Bookmark できます。
+Generation を Bookmark できます。
 
 Bookmark は品質評価ではなく「後から素早く呼び出す」ための導線です。
 
@@ -169,45 +169,10 @@ file yk-lineT3_00001_.png
 `comfy_prompt_id` + `original_filename`
 等からGenerationを検索できるようにします。
 
-## UC-15: overrideを変えながら検証を反復する
+## UC-15: Agentが派生ラウンドを回す
 
-人間 / Claude / Agent いずれかが検証テーマとして Experiment
-を作成し、override を変えた Run の生成、評価、decision の記録を繰り返します。
-次の Run は decision を踏まえて `parent_run_id` に前 Run を指定して作り、安定するまで繰り返します。
+Agent が Git リポジトリへの書き込み権限を持たなくても、起点の Generation を探して派生 request を積み、
+人間の rating と semantic を読んで次の一手を決め、選ばれた絵を仕上げて納品を記録するまでが chimera だけで完結します。
 
-1周の流れは [experiment-agent.md「1サイクル」](experiment-agent.md#1サイクル)、
-各エンドポイントは [api.md](api.md) を参照してください。
-
-## UC-16: 安定した条件をchagamaへ昇格する
-
-反復の結果、条件が安定したら、安定したRunをsource_run_idに指定し、Promotionを作成します。
-Experimentのstatusを進める必要はありません。Experimentは最後に触られてから14日で消えます
-（[domain-model-experiment.md「一時記録の期限」](domain-model-experiment.md#一時記録の期限)）。
-
-``` text
-POST /api/v1/experiments/{id}/promotions
-```
-
-chagama側への反映後、commit SHA / PR URLを記録し、applied
-に確定します。
-
-``` text
-PATCH /api/v1/promotions/{promotion_id}
-```
-
-``` json
-{
-  "status": "applied",
-  "commit_sha": "a1b2c3d",
-  "pull_request_url": "https://github.com/.../pull/12"
-}
-```
-
-## UC-17: AgentがExperimentサイクルを回す
-
-Agent が Git リポジトリへの書き込み権限を持たなくても、過去 Run の読み取りから
-Run の作成、生成結果の紐付け、evaluation / decision の記録、必要なら Promotion の提案
-（`POST /api/v1/experiments/{id}/promotions`）までが chimera だけで完結します。
-
-手順は [experiment-agent.md「1サイクル」](experiment-agent.md#1サイクル)、
-Agent に許さない操作は [「生やさない操作」](experiment-agent.md#生やさない操作) を参照してください。
+手順は [mcp.md「1ラウンド」](mcp.md#1ラウンド)、
+Agent に許さない操作は [「生やさない操作」](mcp.md#生やさない操作) を参照してください。

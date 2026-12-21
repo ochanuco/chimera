@@ -5,7 +5,6 @@
 Management API の詳細は次の文書に分けています。
 
 - [api-request.md](api-request.md): requests キューの Request と、その下の ComfyJob の API です。
-- [api-experiment.md](api-experiment.md): Experiment のサイクルと A/B 判定の API です。
 - [api-preset.md](api-preset.md): Preset と、それに関わる記録と catalog の API です。
 - [api-generation.md](api-generation.md): Generation の ingest と、それに付く asset や文脈の API です。
 - [api-generation-search.md](api-generation-search.md): Generation の検索と、検索の上に載る画面向けの API です。
@@ -47,8 +46,6 @@ POST /api/v1/jobs/{id}/generations        # 画像 ingest（multipart: metadata 
 GET  /api/v1/generations?tag=...          # 検索
 GET  /api/v1/generations/{id}/context     # Claude 向け軽量 context
 PUT  /api/v1/generations/{id}/semantic    # semantic metadata 保存
-POST /api/v1/experiments/{id}/runs        # 検証試行の記録（overrides / evaluation / decision）
-POST /api/v1/experiments/{id}/promotions  # 安定条件を chagama へ昇格する記録
 ```
 
 Request / Job 作成と ingest は冪等で、同一 idempotency_key / 同一 (job, output_index)
@@ -68,8 +65,6 @@ chagama の `comfy-recipes generate` CLI（`chagama` パッケージ、
 /reroll/{short_id}   # リロール画面（仕上げ済みの id は元絵の /reroll/ へ 302）
 ```
 
-Experiment の人間向けパスは `/experiments/{short_id}` です。
-
 Claudeはcanonical URLを受け取った後、context
 APIへ解決可能な設計とします。
 
@@ -86,11 +81,8 @@ APIへ解決可能な設計とします。
 Generation ingest はGeneration ID / R2
 keyを決定的に扱い、R2成功・D1失敗等から再実行可能にします。
 
-ExperimentRun create の `idempotency_key` は任意です。Run
-は期限まで消えないため、Agent
-がレスポンスを失って作成の成否が分からなくなった場合の再送手段として使います。
-人間がGUIから作る場合や一回限りのcurlなど、再送保護を必要としない経路も
-引き続きキーなしで使えるようにするため、他の必須の経路と異なりキーを必須にはしません。
-
 Publication create（`POST /api/v1/generations/{id}/publications`、MCP
-`record_publication`）の `idempotency_key` も同じ理由で任意です。
+`record_publication`）の `idempotency_key` は任意です。Agent がレスポンスを失って
+作成の成否が分からなくなった場合の再送手段として使います。人間がGUIから作る場合や
+一回限りのcurlなど、再送保護を必要としない経路もキーなしで使えるようにするため、
+他の必須の経路と異なりキーを必須にはしません。

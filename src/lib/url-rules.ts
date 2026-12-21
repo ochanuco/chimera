@@ -11,9 +11,3 @@ function parseUrl(value: string): URL | null {
 export function isParsableUrl(value: string): boolean {
   return parseUrl(value) !== null;
 }
-
-/** `javascript:` などの実行可能スキームを弾くため、http(s) だけを通す。 */
-export function isHttpUrl(value: string): boolean {
-  const url = parseUrl(value);
-  return url !== null && (url.protocol === 'http:' || url.protocol === 'https:');
-}

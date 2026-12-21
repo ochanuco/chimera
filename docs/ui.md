@@ -9,7 +9,6 @@ Web GUI の詳細は次の文書に分けています。
 - [ui-compare.md](ui-compare.md): Generation を並べて比べる画面です。
 - [ui-generation-detail.md](ui-generation-detail.md): 1 枚の Generation の詳細画面です。
 - [ui-workbench.md](ui-workbench.md): ワークベンチと、そこから開く仕上げの画面です。
-- [ui-experiment.md](ui-experiment.md): Experiment と A/B Judge の画面です。
 - [ui-pages.md](ui-pages.md): ナビの「その他」から開くページと Bookmarks です。
 
 ## Core Principle
@@ -43,12 +42,11 @@ Chimera
 ```
 
 `その他` は `<details><summary>`によるドロップダウンです。開くと
-`実験` `絵柄チェック` `写真` `参考画像` `統計` の5リンクを持つパネルが summary の直下に現れます。
+`絵柄チェック` `写真` `参考画像` `学習` `統計` の5リンクを持つパネルが summary の直下に現れます。
 パネル外クリックまたは
 Escapeで閉じます（キュー状態pill・[絞り込みパネル](ui-gallery.md#gallery)と共通の挙動、`initPopoverClose`）。
 
-現在地に対応するナビ項目には`aria-current="page"`を付け、浮きの面（`--raised`）で塗ります。ほかの項目は副文字の色です。`/gallery`ではGallery、`/bookmarks`ではBookmarks、`/work` 配下（`/work/{short_id}`含む）ではワークベンチ、`/experiments` 配下
-（`/experiments/{short_id}` `/experiments/{short_id}/ab`含む）と`/check`・`/stats`・`/photos`・`/references`では`More`のsummaryが
+現在地に対応するナビ項目には`aria-current="page"`を付け、浮きの面（`--raised`）で塗ります。ほかの項目は副文字の色です。`/gallery`ではGallery、`/bookmarks`ではBookmarks、`/work` 配下（`/work/{short_id}`含む）ではワークベンチ、`/check`・`/stats`・`/photos`・`/references`・`/trains`では`More`のsummaryが
 アクティブになります。`/compare`はGalleryの`選んで比べる`から入る
 導線なのでGalleryをアクティブにします。`/g/{short_id}`はどの項目もアクティブになりません。
 
@@ -73,10 +71,10 @@ pillはdotとテキストで状態を表します。
 
 pillは`<details><summary>`で開閉し、開くと`More`と同じ見た目のパネルが現れます。パネルは
 1行 = 1グループで、redraw/deliver/repair/masked_redraw（と古いfinalize）は仕上げ元Generationが属するRequest単位、
-run_idを持つgenerateはExperiment単位、run_idの無いgenerateはrequest単位にまとめます
-（集計規則は[api-request.md](api-request.md#summary)）。各行はサムネイル・Request（仕上げ元のRequest）または
-Experimentのshort_id・kind別件数・状態別件数を表示し、遷移先（仕上げ元Requestの最初の
-Generation `/g/{short_id}` またはExperiment詳細 `/experiments/{short_id}`）があればリンク、
+generateはrequest単位にまとめます
+（集計規則は[api-request.md](api-request.md#summary)）。各行はサムネイル・Request（仕上げ元のRequest）の
+short_id・kind別件数・状態別件数を表示し、遷移先（仕上げ元Requestの最初の
+Generation `/g/{short_id}`）があればリンク、
 無ければリンクなしの行です。パネルは表示・
 遷移専用で、redraw/deliverのような再実行やcancelledなどの操作は一切持ちません。パネル
 末尾に接続中のworkerを1台1行（`worker r44-4608692 · 20:22 から`。ビルドはversion、無ければcommitの先頭7文字、
@@ -94,8 +92,6 @@ worker未接続のときは`worker 未接続`です。グループが無けれ�
 | `/b/{short_id}` | `short_id` を持つ Request の最初の Generation（Job の index、出力の index の昇順で先頭）の `/g/{short_id}` へ 302 でリダイレクトする。該当する Request か Generation が無ければ 404 ページ |
 | `/g/{short_id}` | [Generation Detail](ui-generation-detail.md#generation-detail)（Generation の canonical URL） |
 | `/check` | [絵柄チェック](ui-workbench.md#絵柄チェック) |
-| `/experiments`, `/experiments/{short_id}` | [Experiment View](ui-experiment.md#experiment-view) |
-| `/experiments/{short_id}/ab` | [A/B Judge View](ui-experiment.md#ab-judge-view) |
 | `/bookmarks` | [Bookmarks](ui-pages.md#bookmarks) |
 
 `/b/{short_id}` は、過去に Discord などへ貼られた URL を壊さないための入口です。
@@ -143,7 +139,6 @@ autocapture・pageview・pageleaveに加えセッションリプレイも有効�
 | --- | --- | --- |
 | `rating.set` | `generation_id`, `rating`, `previous` | Generationのrating変更（`initRating`） |
 | `bookmark.toggle` | `kind`, `id`, `bookmarked` | bookmarkの切り替え（`initBookmark`） |
-| `experiment.status` | `experiment_id`, `from`, `to` | Experimentのstatus遷移（`initExperimentStatus`） |
 | `tag.add` | `kind`, `id`, `tag` | tag追加（`initTagAdd`） |
 | `tag.remove` | `kind`, `id`, `tag_id` | tag削除（`initTagRemove`） |
 | `publication.add` | `generation_id`, `has_url` | Publicationの追加（`initPublicationAdd`） |
@@ -155,7 +150,6 @@ autocapture・pageview・pageleaveに加えセッションリプレイも有効�
 | `style_check.render` | `recipe`, `pose`, `axis`, `value`（行列のときだけ`angle` / `framing`と語） | 絵柄チェックの描き直しと行列の`列を描く` / `描く`（`initStyleCheck`） |
 | `queue.open` | `counts` | [キュー状態](#キュー状態)pillを開く（`initNavQueue`） |
 | `queue.group.click` | `kinds`, `has_request` | キュー状態パネルの行クリック（`navQueueRow`） |
-| `judge.pick` | `experiment_id`, `verdict`, `seed`, `index`, `judged`, `duplicate`（既判定時のみ） | A/B judgeの投票（`initAbJudge`） |
 | `compare.add` | `generation_id`, `count` | [選択モード](ui-compare.md#選択モード)でカードをcompare setに入れる |
 | `compare.remove` | `generation_id`, `count` | 選択モードでカードをcompare setから外す（`initCompareBar`） |
 | `compare.clear` | `count` | compareバーの`解除`（`initCompareBar`） |

@@ -138,7 +138,7 @@ export async function promoteGenerationToPreset(db: D1Database, input: PromoteGe
 
   try {
     // MAX(version) の読み取りと確定を1文にして、同じ (recipe, kind, name) への同時 promote が同じ次番号を
-    // 読んで UNIQUE(recipe, kind, name, version) に落ちるレースを避ける (lib/experiments.ts の run_index 採番と同じ手)。
+    // 読んで UNIQUE(recipe, kind, name, version) に落ちるレースを避ける。
     await db
       .prepare(
         `INSERT INTO presets (id, recipe, kind, name, version, body_json, status, source, source_generation_id, note, created_by, created_at, idempotency_key, base_fingerprint)

@@ -189,11 +189,7 @@ redraw / deliver（と古い repair / masked_redraw）前のGeneration `{ "id", 
 `null`）、`publications`（[Publication](api-labels.md#publication)の一覧、
 新しい順）、`pose_reference`（このGenerationが現行の pose 基準 render として pin
 されていれば `{ "recipe": "...", "pose": "..." }`、無ければ `null`。
-[Pose Reference Pin](api-labels.md#pose-reference-pin)参照）、`judgments`（この Generation が左右どちらかに出た
-PairwiseJudgment の新しい順の一覧。無ければ `[]`）を加えたフルの detail です。`judgments` の要素は
-`{ "id", "verdict", "winner": "this" | "other" | "tie", "other_generation": { "id", "short_id", "rating" },
-"this_was_baseline", "seed", "judged_at", "experiment" }` で、`winner` はこの Generation から見た結果、
-`experiment` は Experiment の short_id（Experiment が期限切れで消えていれば `null`）です。ロジックは
+[Pose Reference Pin](api-labels.md#pose-reference-pin)参照）を加えたフルの detail です。ロジックは
 `src/lib/generations.ts` の `getGenerationDetail` に一本化されており、MCP
 `get_generation` もここを呼ぶ同じ形を返します。
 
@@ -205,7 +201,7 @@ pose を持たなければ（graph-mode、redraw / deliver / repair の Request�
 `pose_reference` が「この Generation 自身が pin か」を答えるのに対し、`drawn_pose` は
 「同じ pose の基準はどこか」を答えます。Agent の手順は catalog（`list_catalog`）で pose 名を確かめ、名前のある look は
 `plain_render` で pin の seed から再現し、派生は pin の Generation から `derive_request` を
-起こす順です（[experiment-agent.md](experiment-agent.md)）。
+起こす順です（[mcp.md](mcp.md)）。
 
 `comfy_job.prompt_not_reusable` は、render_facts の prompt を generate に流用してはいけない
 Generation で `{ "reason": ..., "message": ... }` になり、それ以外は `null` です。所属 Request の

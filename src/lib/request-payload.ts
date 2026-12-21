@@ -70,7 +70,6 @@ export function createRequestIssues(
     kind: RequestKind;
     payload?: unknown;
     status?: string;
-    run_id?: string;
     result?: unknown;
     parameters?: unknown;
     patches?: unknown[] | null;
@@ -113,9 +112,6 @@ export function createRequestIssues(
     if (value.result !== undefined) {
       issues.push({ message: 'result is only accepted for kind train', path: ['result'] });
     }
-  }
-  if (value.run_id !== undefined) {
-    issues.push({ message: 'run_id is only accepted for kind import', path: ['run_id'] });
   }
   for (const key of resolutionKeys) {
     if ((value as Record<string, unknown>)[key] !== undefined) {

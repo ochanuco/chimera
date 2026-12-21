@@ -31,7 +31,7 @@ original は redraw / deliver が読むため、すべて残していた。容�
 
 ## 決定
 
-選択肢 3。残すかどうかは利用者が付ける印（good / neutral、bookmark、Publication）で決め、印のある絵の祖先も残す。import の写真、pin や Experiment などの記録が指す絵も残す。
+選択肢 3。残すかどうかは利用者が付ける印（good / neutral、bookmark、Publication）で決め、印のある絵の祖先も残す。import の写真、pin や preset などの記録が指す絵も残す。
 
 ### 結果
 

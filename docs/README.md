@@ -22,7 +22,7 @@ provenance（来歴）、評価、再利用可能な semantic
 2.  Generation は永続的な資産。ComfyUI output を削除しても R2
     上で保持する。
 3.  素材参照と仕上げ元を混同しない。
-4.  chimera は Generation Experiment Orchestrator である。semantic
+4.  chimera は Generation Orchestrator である。semantic
     な判断主体は Claude Code / Agent / Human のいずれでもよく、worker
     は実行と記録を担当する。
 5.  chimera 自身は ComfyUI へ到達しない。GUI が積んでよい操作の範囲は
@@ -30,8 +30,8 @@ provenance（来歴）、評価、再利用可能な semantic
 6.  canonical Generation URL を、人間・Claude・Discord・CLI
     の共通参照とする。
 7.  削除よりラベリングを優先し、生成履歴を破壊しない。
-8.  Experiment / override / evaluation / decision / promotion
-    を管理し、検証の反復と chagama への昇格を追跡可能にする。
+8.  試行は Generation の semantic と人間の rating に残し、
+    派生の連鎖を lineage として追跡可能にする。
 
 ## ドキュメント
 
@@ -40,6 +40,6 @@ provenance（来歴）、評価、再利用可能な semantic
 -   `docs/use-cases.md` --- 主要ユースケース
 -   `docs/generation-request.md` --- request.json 契約（brain → chimera requests キュー → worker）
 -   `docs/worker-protocol.md` --- requests キューと worker の契約
--   `docs/experiment-agent.md` --- MCP 経由の Experiment agent 運用
+-   `docs/mcp.md` --- MCP の契約
 -   `docs/api.md` --- Management API
 -   `docs/ui.md` --- Web GUI

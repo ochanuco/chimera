@@ -1,4 +1,4 @@
-export type BookmarkableTable = 'generations' | 'experiments';
+export type BookmarkableTable = 'generations';
 
 /** Sets bookmark on a row by primary key `id`. Returns false if no row matched. */
 export async function setBookmark(

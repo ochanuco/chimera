@@ -127,13 +127,6 @@ redraw・deliver・stage などのどの Generation で押しても、`data-id`�
 フォームは自由入力のテキスト欄で、入力のたびに`GET /api/v1/tags?q=`（前方一致）を引き、既存タグ名を`<datalist>`の候補として出します。未登録の名前を送ればそのタグを
 作って付与します。追加・削除ともリロードせずチップを書き換えます。
 
-### 判定
-
-表の下に、このGenerationが[PairwiseJudgment](domain-model.md)の左右どちらかに出ているときだけ`判定 (N)`
-を開いた`<details>`で出します。1判定1行で、この絵から見た結果（`勝ち` / `負け` / `引き分け`）、相手の
-short_id（`/g/`へのリンク、rating付き）、seed、基準側だったときの`基準側`、判定日、Experimentが
-残っていれば`実験`リンクを並べます。
-
 ### 同じ指示の N 枚
 
 同じRequestに属する他のGeneration（`GET /api/v1/generations/{id}` の `siblings`）があるとき、右の列の下寄せで
@@ -147,7 +140,7 @@ short_id（`/g/`へのリンク、rating付き）、seed、基準側だったと
 最後に、既定で畳んだ3つの`<details>`を置きます。
 
 -   `prompt と指示文`: Requestの指示文（`raw_instruction`、あれば）と、[Workflow](#workflow)
--   `系譜`: `親 (N)`・`子 (N)`・`兄弟 (N)`の FamilyCard の帯
+-   `系譜`: `親 (N)`・`子 (N)`の FamilyCard の帯
 -   `記録`: `仕上げの解決値`（あれば）、`要約`、`Semantic`（Raw JSONは畳む）、`ComfyUI Job`、`Git`、[Requests](#requests)（畳む）
 
 #### 仕上げの解決値
@@ -159,22 +152,18 @@ short_id（`/g/`へのリンク、rating付き）、seed、基準側だったと
 
 #### 系譜
 
-親・子・兄弟は、FamilyCard（サムネイル + タイプバッジ + short_id + 補足テキストの横並びカード、
+親・子は、FamilyCard（サムネイル + タイプバッジ + short_id + 補足テキストの横並びカード、
 `family-strip`）で表示します。関係は 素材参照（Generation → Request、`request_references`）と
 仕上げ元（Generation → Generation、`generations.refines_generation_id`）の2種に分離されたまま
-（CLAUDE.md の不変条件）で、画面上は用途別ではなく「親・子・兄弟」の3つにまとめます。
+（CLAUDE.md の不変条件）で、画面上は用途別ではなく「親・子」の2つにまとめます。
 カードのリンク先は相手の `/g/{short_id}` です。Requestを相手にする関係は、そのRequestの最初のGeneration
 （Jobのindex、出力のindexの昇順で先頭）を代表にし、カードに「via request」という補足を添えて、
 Generation自身の関係と区別します。まだGenerationを持たないRequest（queued / running）はカードにしません。
 
--   親: ①このGenerationが属するRequestの素材（バッジ `Reference`、素材のGenerationカードに purpose/aspectを表示）②このGenerationが仕上げた元のGeneration（`refines_generation_id`、バッジ`Refinement`、Generationカード） ③このGenerationが属するRequestの結果にあたるRunの親Run（`parent_run_id`が指すRun）の結果Request（バッジ `Experiment`、`run #親 → run #自分`を表示、「via request」）
--   子: ①このGenerationを素材に使ったRequest（バッジ `Reference`、Requestの代表Generationカード。purpose/aspectを表示、「via request」） ②このGenerationを仕上げ元とするGeneration（バッジ `Refinement`、Generationカード） ③このGenerationが属するRequestの結果にあたるRunを`parent_run_id`とする子Runの結果Request（バッジ `Experiment`、`run #自分 → run #子`を表示、「via request」）
--   兄弟: 同じExperimentの他Run（親・子を除く、結果Requestを持つRunのみ）の結果Request
-    （バッジ `Experiment`、「via request」）
+-   親: ①このGenerationが属するRequestの素材（バッジ `Reference`、素材のGenerationカードに purpose/aspectを表示）②このGenerationが仕上げた元のGeneration（`refines_generation_id`、バッジ`Refinement`、Generationカード）
+-   子: ①このGenerationを素材に使ったRequest（バッジ `Reference`、Requestの代表Generationカード。purpose/aspectを表示、「via request」） ②このGenerationを仕上げ元とするGeneration（バッジ `Refinement`、Generationカード）
 
-`Experiment` バッジのカードは素材参照・仕上げ元のどちらでもない、ExperimentRun（`parent_run_id` /
-`run_index`）から読み取り時に導出するだけの表示専用の軸です（CLAUDE.mdの2種統合禁止の対象外で、行を
-作りません）。Reference / Refinement / Experiment はそれぞれ青・橙・紫の固定配色です。
+Reference / Refinement はそれぞれ青・橙の固定配色です。
 
 #### Workflow
 

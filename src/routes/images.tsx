@@ -1,7 +1,6 @@
 import { Hono } from 'hono';
 import { internalApiRequest } from '../lib/internal-api';
 import { getGenerationByIdOrShortId, resolveGenerationShortIds } from '../lib/db';
-import { getExperimentRunFamily } from '../lib/experiments';
 import { getGenerationFamily } from '../lib/generation-family';
 import { listTagsForTarget } from '../lib/tags';
 import { LORA_TRAIN_TAG, loraTrainTargets } from '../lib/lora-train';
@@ -148,8 +147,7 @@ images.get('/:shortId', async (c) => {
       .bind(generation.id)
       .first()) !== null;
 
-  const experimentRun = generation.request_id ? await getExperimentRunFamily(db, generation.request_id) : null;
-  const family = await getGenerationFamily(db, generation, experimentRun);
+  const family = await getGenerationFamily(db, generation);
 
   return c.html(
     <GenerationDetailPage

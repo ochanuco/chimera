@@ -30,7 +30,7 @@ describe('Batch removal migrations', () => {
     }
     expect(tables).not.toContain('_m27_generations');
 
-    for (const table of ['comfy_jobs', 'generations', 'experiment_runs']) {
+    for (const table of ['comfy_jobs', 'generations']) {
       expect((await columns(table)).map((c) => c.name), table).not.toContain('batch_id');
     }
     const indexes = await schemaNames('index');
@@ -49,10 +49,6 @@ describe('Batch removal migrations', () => {
       'idx_comfy_jobs_comfy_prompt_id',
       'idx_comfy_jobs_request_id',
       'idx_comfy_jobs_source_generation_id',
-      'idx_experiment_runs_experiment_id',
-      'idx_experiment_runs_parent_run_id',
-      'idx_experiment_runs_generation_id',
-      'idx_experiment_runs_idempotency_key',
     ]) {
       expect(indexes, expected).toContain(expected);
     }
@@ -70,18 +66,11 @@ describe('Batch removal migrations', () => {
       ['generation_assets', 'generation_id', 'generations'],
       ['generation_publications', 'generation_id', 'generations'],
       ['preset_references', 'generation_id', 'generations'],
-      ['pairwise_judgments', 'left_generation_id', 'generations'],
-      ['experiments', 'base_generation_id', 'generations'],
-      ['experiment_runs', 'generation_id', 'generations'],
       ['comfy_jobs', 'source_generation_id', 'generations'],
       ['generations', 'refines_generation_id', 'generations'],
       ['generations', 'comfy_job_id', 'comfy_jobs'],
       ['generations', 'request_id', 'requests'],
       ['comfy_jobs', 'request_id', 'requests'],
-      ['pairwise_judgments', 'baseline_run_id', 'experiment_runs'],
-      ['experiment_promotions', 'source_run_id', 'experiment_runs'],
-      ['experiment_runs', 'parent_run_id', 'experiment_runs'],
-      ['requests', 'run_id', 'experiment_runs'],
     ];
     for (const [table, from, target] of referencing) {
       const found = (await foreignKeys(table)).some((fk) => fk.from === from && fk.table === target);

@@ -5,50 +5,6 @@
 import { z } from 'zod';
 
 const jsonObject = z.record(z.string(), z.unknown());
-const jsonObjectOrNull = jsonObject.nullable();
-
-/** serializeExperimentRun (lib/serialize.ts)。 */
-const runSchema = z.looseObject({
-  id: z.string(),
-  experiment_id: z.string(),
-  run_index: z.number(),
-  parent_run_id: z.string().nullable(),
-  generation_id: z.string().nullable(),
-  overrides: jsonObject,
-  objective: z.string().nullable(),
-  evaluation: jsonObjectOrNull,
-  decision: jsonObjectOrNull,
-  note: z.string().nullable(),
-  variables: jsonObjectOrNull,
-  created_at: z.string(),
-  updated_at: z.string(),
-});
-
-/** serializeGenerationLight (lib/serialize.ts)。 */
-const generationLightSchema = z.looseObject({
-  id: z.string(),
-  short_id: z.string(),
-  canonical_url: z.string(),
-  image_url: z.string(),
-  rating: z.string().nullable(),
-  bookmark: z.boolean(),
-  created_at: z.string(),
-  image_width: z.number().nullable(),
-  image_height: z.number().nullable(),
-  original_purged_at: z.string().nullable().optional(),
-});
-
-/** decorateRuns (lib/experiments.ts) — Run に結果 request / generation / render_facts を足したもの。 */
-const decoratedRunSchema = runSchema.extend({
-  request: z.looseObject({
-      id: z.string(),
-      short_id: z.string().nullable(),
-      thumbnail_url: z.string().nullable(),
-      thumbnail_generation_short_id: z.string().nullable(),
-    }).nullable(),
-  generation: generationLightSchema.nullable(),
-  render_facts: z.unknown().optional(),
-});
 
 /** serializeRequest (lib/serialize.ts)。payload_hash は含まない。 */
 const requestSchema = z.looseObject({
@@ -58,7 +14,6 @@ const requestSchema = z.looseObject({
   status: z.string(),
   payload: jsonObject,
   recipe_ref: z.string().nullable(),
-  run_id: z.string().nullable(),
   worker_id: z.string().nullable(),
   worker_version: z.string().nullable().optional(),
   attempt: z.number(),
@@ -139,119 +94,7 @@ const publishWarningSchema = z.looseObject({
   message: z.string(),
 });
 
-/** serializeObservation (lib/observations.ts)。 */
-const observationSchema = z.looseObject({
-  id: z.string(),
-  character: z.string(),
-  pose: z.string().nullable(),
-  component: z.string().nullable(),
-  parameter: z.string(),
-  value: z.string(),
-  outcome: z.string(),
-  reason: z.string(),
-  seed: z.number().nullable(),
-  render_id: z.string().nullable(),
-  generation_ids: z.array(z.string()).nullable(),
-  recipe: z.string().nullable(),
-  observed_at: z.string().nullable(),
-  supersedes_id: z.string().nullable(),
-  source: z.string(),
-  created_at: z.string(),
-});
-
 export const mcpOutputs = {
-  list_experiments: z.looseObject({
-    items: z.array(
-      z.looseObject({
-        id: z.string(),
-        short_id: z.string(),
-        name: z.string(),
-        status: z.string(),
-        base_recipe: z.string().nullable(),
-        base_parameters: jsonObjectOrNull,
-        base_generation_id: z.string().nullable(),
-        run_count: z.number(),
-        latest_run: z
-          .looseObject({
-            id: z.string(),
-            run_index: z.number(),
-            created_at: z.string(),
-            evaluation_overall: z.string().nullable(),
-          })
-          .nullable(),
-      }),
-    ),
-  }),
-
-  get_experiment: z.looseObject({
-    id: z.string(),
-    short_id: z.string(),
-    name: z.string(),
-    status: z.string(),
-    base_recipe: z.string().nullable(),
-    base_parameters: jsonObjectOrNull,
-    tags: z.array(z.string()),
-    run_count: z.number(),
-    runs: z.array(decoratedRunSchema),
-    promotions: z.array(z.looseObject({ id: z.string(), source_run_id: z.string().nullable(), status: z.string() })),
-  }),
-
-  create_experiment: z.looseObject({
-    experiment: z.looseObject({
-      id: z.string(),
-      short_id: z.string(),
-      url: z.string(),
-      compare_url: z.string(),
-    }),
-    runs: z.array(
-      z.looseObject({
-        id: z.string(),
-        arm: z.string(),
-        request_id: z.string().nullable(),
-        request_short_id: z.string().nullable(),
-      }),
-    ),
-    created: z.boolean(),
-  }),
-
-  sweep_patch: z.looseObject({
-    experiment: z.looseObject({
-      id: z.string(),
-      short_id: z.string(),
-      url: z.string(),
-      compare_url: z.string(),
-      check_url: z.string(),
-    }),
-    runs: z.array(
-      z.looseObject({
-        id: z.string(),
-        pose: z.string(),
-        seed: z.number(),
-        request_id: z.string().nullable(),
-        request_short_id: z.string().nullable(),
-      }),
-    ),
-    created: z.boolean(),
-    skipped: z.array(z.looseObject({ pose: z.string(), reason: z.string() })),
-  }),
-
-  create_run: z.looseObject({
-    created: z.boolean(),
-    run: runSchema.extend({ request_id: z.string().nullable().optional() }),
-  }),
-
-  get_run: decoratedRunSchema.extend({
-    experiment: z.looseObject({
-      id: z.string(),
-      short_id: z.string(),
-      name: z.string(),
-      status: z.string(),
-      base_recipe: z.string().nullable(),
-      base_generation_id: z.string().nullable(),
-    }),
-    generations: z.array(generationLightSchema),
-  }),
-
   // 画像そのものは content の image ブロックで返る。structuredContent は「返せたか/なぜ返せなかったか」だけ。
   get_generation_image: z.looseObject({
     short_id: z.string(),
@@ -276,10 +119,6 @@ export const mcpOutputs = {
     // 未判定は null。
     verdict: z.enum(['block', 'sensitive', 'caution', 'none']).nullable(),
   }),
-
-  attach_generation: runSchema,
-  set_evaluation: runSchema,
-  set_decision: runSchema,
 
   create_request: createdRequestSchema,
   redraw_generation: createdRequestSchema,
@@ -319,20 +158,6 @@ export const mcpOutputs = {
     refines_generation: z
       .object({ id: z.string(), short_id: z.string(), rating: z.string().nullable() })
       .nullable()
-      .optional(),
-    judgments: z
-      .array(
-        z.object({
-          id: z.string(),
-          verdict: z.enum(['left', 'right', 'tie']),
-          winner: z.enum(['this', 'other', 'tie']),
-          other_generation: z.object({ id: z.string(), short_id: z.string(), rating: z.string().nullable() }),
-          this_was_baseline: z.boolean(),
-          seed: z.number(),
-          judged_at: z.string(),
-          experiment: z.string().nullable(),
-        }),
-      )
       .optional(),
     semantic: z.unknown().optional(),
     request: z
@@ -435,10 +260,6 @@ export const mcpOutputs = {
     seed: z.number(),
     reference: presetReferenceSchema.nullable(),
   }),
-
-  list_observations: z.looseObject({ items: z.array(observationSchema), total: z.number() }),
-  get_observation: observationSchema,
-  record_observation: observationSchema,
 
   record_publication: publicationSchema.extend({ warning: publishWarningSchema.nullable().optional() }),
 } as const;

@@ -1,15 +1,10 @@
-# Experiment Agent
+# MCP
 
 Agent が MCP サーバー（`/mcp`）越しに chimera を操作するための契約です。
-中心になるのは Experiment のサイクルで、Agent はこれを1周ずつ回します。
+Agent は Generation から派生した request を積み、人間の rating を読み、仕上げ（redraw / deliver など）を積み、納品を記録します。
+一回の試行の記録は Generation の semantic と人間の rating で、これが永続の証拠です。
 
-``` text
-Experiment → Run → override 決定 → ComfyUI 生成 → evaluation → decision
-```
-
-同じ MCP サーバーは、Experiment を経由しない派生、仕上げ、pose の基準 render の pin、Preset への昇格、Observation と Publication の記録も受け持ちます。
-
-各 tool の振る舞いは [experiment-agent-tools.md](experiment-agent-tools.md) にあります。
+各 tool の振る舞いは [mcp-tools.md](mcp-tools.md) にあります。
 
 ## 構成
 
@@ -39,97 +34,28 @@ MCP は同じドメインへの別インターフェースで、tool のハン�
 
 | 主体 | 持つもの | 持たないもの |
 | --- | --- | --- |
-| chimera | Experiment / Run / evaluation / decision / promotion、requests 行、Preset と pin の正本。MCP は既存ドメインの別インターフェース | ComfyUI workflow の詳細 |
-| chagama | recipe、workflow 構築、override 適用、ComfyUI 実行 | Experiment の意味論、評価履歴 |
-| worker | requests 行を claim し、overrides と parameters の通りに実行して結果を返すこと | evaluation / decision / promotion / ライフサイクル |
-| Agent | override の決定、評価、次の一手 | Git 書き込み、recipe の変更、履歴の破壊 |
-
-worker が Run について知るのは機械的な範囲に留めます。
-ここを越えると chagama 側に Experiment の意味論が漏れます。
-
-## Experiment と Run の Agent 向けの欄
-
-### base_parameters
-
-Experiment は、検証中ずっと固定する生成条件を持ちます。
-
-``` json
-{ "pose": "lounge", "costume": "default", "count": 3 }
-```
-
-seed を共有したいときは `count` の代わりに `seeds` を置きます（[base_parameters.seeds](#base_parametersseeds)）。
-
-Run の `overrides.patches` が変える差分、Experiment の `base_parameters` が固定する土台です。
-これがないと Run 単体を実行できません。
-`overrides` に混ぜると差分という概念が濁るため分けています。
-
-chimera は中身を検証しません。
-`base_recipe` と同じく、語彙は chagama のものです。
-例外は `seeds` だけです。
-
-### base_parameters.seeds
-
-`base_parameters.seeds` は、0 以上の整数を 1〜16 個並べた配列です。
-指定すると、その Experiment の全 Run が同じ seed で描画されます。
-Run 作成時に自動起票する request.json は、`request.seeds` にこの配列を入れ、`request.count` を `seeds` の件数にします。
-`seeds` は generation.parameters には入りません。
-`count` も指定したときは `seeds` の件数と一致させる必要があり、食い違う作成・更新は 400 です。
-seed を揃えると、Run 同士で同じ seed の Generation を並べて比べられます。
-
-### base_generation_id
-
-Experiment は、その検証が起点とする Generation を1つ持てます（`base_generation_id`、nullable）。
-設定すると、Run 作成時に自動起票される request.json に `references: [{ generation_id, purpose: "rebuild" }]` が乗ります（[generation-request.md](generation-request.md#references)）。
-Agent が個々の Run で参照を組み立てる必要はありません。
-
-### evaluation と decision
-
-どちらも Run に付く任意の JSON object で、chimera は形を検証しません。
-`set_evaluation` / `set_decision` で上書きでき、`null` でクリアできます。
-evaluation の `overall` が文字列なら、`list_experiments` の各 Experiment の `latest_run.evaluation_overall` に出ます。
-
-### 未実行 Run
-
-Run は作られた時点で「まだ実行されていない」状態で、`requests.run_id` がその Run を指す Request が done になった時点で実行済みになります。
-この2状態のために別のカラムは持ちません。
-実行の待機、実行中、失敗は Run ではなく requests 行の status が表します。
-
-worker の作業キューは requests テーブルです。
-Run 作成時に chimera が `kind = generate` の requests 行を自動起票し、worker はそれを claim します（[worker-protocol-resume.md](worker-protocol-resume.md#experimentrun-由来の-generate)）。
-
-``` text
-GET /api/v1/experiment-runs?pending=true
-```
-
-これは「requests 行が付かなかった Run」（base_recipe の無い Experiment の Run など）を見つけるための読み取りです。
-status が active / stabilized の Experiment を横断して、requests 行（status を問わない）を持たない Run を返します。
+| chimera | Generation / requests 行 / Preset と pin / Publication の正本。MCP は既存ドメインの別インターフェース | ComfyUI workflow の詳細 |
+| chagama | recipe、workflow 構築、patch 適用、ComfyUI 実行 | 評価履歴 |
+| worker | requests 行を claim し、payload の通りに実行して結果を返すこと | 評価 / 昇格 / ライフサイクル |
+| Agent | patch の決定、semantic の記載、次の一手 | Git 書き込み、recipe の変更、履歴の破壊、rating（人間だけが付ける） |
 
 ## tool 一覧
 
 読み取り tool は D1 / R2（`get_gpu_status` だけは wol API）を読むだけです。
-追記 tool は行を1つ足すか Run の欄を埋めるだけで、既存の行を削除も上書きもしません（[生やさない操作](#生やさない操作)）。
+追記 tool は行を1つ足すだけで、既存の行を削除も上書きもしません（[生やさない操作](#生やさない操作)）。
 
 | tool | 引数 | 種別 | 返すもの |
 | --- | --- | --- | --- |
-| `list_experiments` | `status?` | 読み取り | Experiment の一覧。各行に base_recipe / base_parameters / base_generation_id / run_count / latest_run |
-| `get_experiment` | `id` | 読み取り | `GET /api/v1/experiments/{id}` と同じ形（runs / promotions / tags 込み） |
-| `create_experiment` | `name, recipe, parameters?, seeds?, base_generation_id?, description?, arms, idempotency_key` | 追記 | Experiment を1件と、arm ごとの Run を作る。各 Run が requests 行を自動起票する。Experiment の `url` / `compare_url` と、arm ごとの Run id・`request_id`・`request_short_id` を返す |
-| `sweep_patch` | `recipe, name, patches, poses?, description?, idempotency_key` | 追記 | 1つの patch 集合を recipe の pin 済みの全 pose に、その pose の pin の seed で当てる。Experiment を1件と pose ごとの Run を作る。Experiment の `url` / `compare_url` / `check_url` と、pose ごとの Run id・`seed`・`request_id`・`request_short_id`、対象から外した pose の `skipped` を返す |
-| `create_run` | `experiment_id, overrides, objective?, parent_run_id?, idempotency_key?, variables?` | 追記 | Run を1件作る。自動起票した requests 行の id を `run.request_id` に返す |
-| `get_run` | `run_id` | 読み取り | Run、所属 Experiment の要約、結果 Request の Generation 一覧 |
-| `attach_generation` | `run_id, generation_id` | 追記 | Run の代表 Generation を記録する |
-| `set_evaluation` | `run_id, evaluation` | 追記 | Run の evaluation を書く（`null` でクリア） |
-| `set_decision` | `run_id, decision` | 追記 | Run の decision を書く（`null` でクリア） |
 | `create_request` | `kind, payload, recipe_ref?, idempotency_key` | 追記 | requests 行を手組みの payload で積む（`kind` は generate / redraw / deliver / stage / dof / lens / photo / trail / lighting / saturation など。dof / lens / photo / trail / lighting は専用 tool を持たず、ここで積む。finalize / repair / masked_redraw は作れない） |
 | `get_request` | `id, include_prompts?` | 読み取り | requests 行1件（payload、done / failed 後は result / error） |
-| `list_requests` | `status?, kind?, run_id?, include_prompts?` | 読み取り | requests 行の一覧（`kind` は `import` も指定できる）。claim はしない |
+| `list_requests` | `status?, kind?, include_prompts?` | 読み取り | requests 行の一覧（`kind` は `import` も指定できる）。claim はしない |
 | `derive_request` | `from_generation_id, instruction, count?, seeds?, parameters?, patches?, replace_patches?, semantic, reference?, identity_override?, idempotency_key, recipe_ref?` | 追記 | 既存 Generation を起点にした generate request を積む |
 | `redraw_generation` | `generation_id, options, idempotency_key` | 追記 | redraw request を積む。`options` は `{method: "hires", hires, denoise?, cut?}` で、`hires`（長辺 px、64 以上）が必須 |
 | `deliver_generation` | `generation_id, options?, profile?, idempotency_key` | 追記 | deliver request を積む。切り抜いて背景・フチのリスト（`outlines`）などを付ける（絵は変えない） |
 | `stage_generation` | `generation_id, photo?, place?, height?, backdrop?, shadow_from?, idempotency_key` | 追記 | stage request を積む。納品の層をぼかさずに写真の中か背景の柄の上へ置く |
 | `saturation_generation` | `generation_id, strength?, idempotency_key` | 追記 | saturation request を積む。描いた絵ならフチの前にキャラを切り抜いて彩度を圧縮し、deliver の出力ならキャラとフチ（フチの色も）を圧縮する |
 | `list_generations` | `q?, tag?, published?, reference?, rating?, bookmark?, from?, to?, limit?, offset?` | 読み取り | `GET /api/v1/generations` と同じフィルタで Generation を探す |
-| `get_generation` | `generation_id, include_prompts?` | 読み取り | `GET /api/v1/generations/{id}` と同じ形（request / siblings / publications / judgments / pose_reference / refines_generation / assets 込み） |
+| `get_generation` | `generation_id, include_prompts?` | 読み取り | `GET /api/v1/generations/{id}` と同じ形（request / siblings / publications / pose_reference / refines_generation / assets 込み） |
 | `get_generation_lineage` | `generation_id, depth?` | 読み取り | Request 単位の祖先と子孫。depth 既定 5、上限 10 |
 | `get_generation_image` | `short_id, width?, asset?` | 読み取り | 縮小した JPEG 画像。cutout があれば既定でそちら（透過は薄い灰色に敷く）。載らなければ canonical URL |
 | `get_reference_image` | `reference, width?` | 読み取り | 参考画像（/references の解析の入力）を縮小した JPEG。判定が none / caution で、上げてから 24 時間以内の done だけ。それ以外は理由だけ |
@@ -140,9 +66,6 @@ status が active / stabilized の Experiment を横断して、requests 行（s
 | `get_preset` | `recipe, kind, name, version?` | 読み取り | 解決済みの本文。既定は最新の active 版 |
 | `set_pose_reference` | `recipe, pose, generation_id, idempotency_key` | 追記 | 基準 render を `(recipe, pose)` に pin する |
 | `plain_render` | `recipe, pose, seed?, idempotency_key?, recipe_ref?` | 追記 | pin（または明示 seed）で recipe 既定の generate request を積む |
-| `list_observations` | `character?, pose?, component?, parameter?, outcome?, q?, limit?` | 読み取り | Observation の一覧。`q` は parameter / value / reason の部分一致 |
-| `get_observation` | `id` | 読み取り | Observation 1件 |
-| `record_observation` | Observation の欄（`observed_at` を除く） | 追記 | Observation を1件記録する |
 | `record_publication` | `generation_id, url?, published_at?, idempotency_key?` | 追記 | Generation の納品を1件記録する |
 
 Generation を取る tool は、`generation_id` に UUID と short_id のどちらも受けます。
@@ -221,40 +144,20 @@ MCP client は tools/call のレスポンスの大きさに上限を設けてい
 MCP には次の操作を tool として置きません。
 
 ``` text
-Experiment / Run / Promotion の削除
-attach 済みの Generation の付け替え
-attach 後の overrides 変更
+Generation の削除
+rating の書き込み（人間だけが付ける）
 recipe への書き込み、chagama のファイル編集
 ```
 
-API 側も同じ操作を 409 / 404 で拒みます。
-tool として存在しないことと合わせて、防御が二重になります。
-
-Run の代表 Generation は、その Run 自身の結果 Request に属するものだけを選べます。
-結果 Request の無い Run への attach、別 Request の Generation の attach、既に別の Generation が付いた Run への attach は、いずれも 409 です。
-REST で Run 作成時に同じ組を渡す経路にも同じ規則が適用されます。
-
-## 1サイクル
+## 1ラウンド
 
 ``` text
-Agent     create_experiment（1つの指示から base_recipe / base_parameters / seeds / arm を作る）
-          （続きの周は list_experiments → get_experiment で過去 Run を読み、override を決めて create_run）
-              ↓ chimera が Run ごとに requests 行を自動起票
-worker    requests 行を claim → request.json → ComfyUI
-              ↓ done を PATCH（Run の結果は Request の run_id で引く）
-Agent     get_run で生成物を見る
-          get_generation_image で画像を確認
-          attach_generation で代表を選ぶ
-          set_evaluation / set_decision
-              ↓ decision を受けて次の create_run
+Agent     list_generations で起点を探す → derive_request（semantic.summary 必須）
+              ↓ chimera が requests 行を積み、worker が claim して ComfyUI で描く
+人間      chimera で見て rating を付ける
+Agent     get_generation で rating と semantic を読み、次の derive_request / redraw_generation を積む
+          選ばれた絵に deliver_generation、納品したら record_publication
 ```
 
-次の周へ入る契機は Agent 側が持ちます。
+次のラウンドへ入る契機は Agent 側が持ちます。
 待ち合わせのために chimera 側へ追加するものはありません。
-
-## 扱わないこと
-
-``` text
-MCP からの Promotion の作成（REST の POST /api/v1/experiments/{id}/promotions だけ）
-chagama への自動 commit / PR 作成
-```

@@ -2,7 +2,6 @@
 // REST と同じ語彙は schemas/request-payloads.ts など既存の宣言を借り、ここに二重定義しない。
 
 import { z } from 'zod';
-import { createExperimentRunSchema, experimentStatusSchema, jsonObject, patchesSchema } from './experiments';
 import { MODEL_FILTER_VALUES } from '../lib/model-family';
 import { PHASES } from '../lib/phases';
 import { creatableRequestKindSchema, requestKindFilterSchema, requestStatusSchema } from './requests';
@@ -14,76 +13,36 @@ import {
   deliverProfileRefSchema,
 } from './request-payloads';
 import { presetKindSchema } from './presets';
-import { createObservationObjectSchema, observationOutcomeSchema, requirePoseOrComponent } from './observations';
 import { publicationUrlSchema } from './publications';
 import { addIssues } from './issues';
-import { createExperimentInputIssues } from '../lib/experiment-rules';
 import { requestPayloadIssues } from '../lib/request-payload';
 import { RECIPE_REF_RE, deriveRequestIssues, stageOptionsIssues } from '../lib/request-rules';
 
-export const listExperimentsInputSchema = z.object({ status: experimentStatusSchema.optional() });
+const jsonObject = z.record(z.string(), z.unknown());
+
+/** derive_request が受ける patches。object 型で書くのは、必須キーを tools/list の JSON Schema に `required` として載せ、enqueue 前に弾くため。
+ * 語彙はここでは検証しない（作成時の文法検査は lib/patch-grammar.ts）。 */
+const patchesSchema = z.array(
+  z.object({ target: z.string().min(1), op: z.string().min(1), reason: z.string().min(1) }).passthrough(),
+);
 
 export const idInputSchema = z.object({ id: z.string().min(1) });
-
-export const getRunInputSchema = z.object({ run_id: z.string().min(1) });
 
 export const getGenerationImageInputSchema = z.object({ short_id: z.string().min(1), width: z.number().optional(), asset: z.string().min(1).optional() });
 
 export const getReferenceImageInputSchema = z.object({ reference: z.string().min(1), width: z.number().optional() });
-
-export const attachGenerationInputSchema = z.object({ run_id: z.string().min(1), generation_id: z.string().min(1) });
-
-export const setEvaluationInputSchema = z.object({ run_id: z.string().min(1), evaluation: jsonObject.nullable() });
-
-export const setDecisionInputSchema = z.object({ run_id: z.string().min(1), decision: jsonObject.nullable() });
 
 export const getRequestInputSchema = z.object({ id: z.string().min(1), include_prompts: z.boolean().default(false) });
 
 export const listRequestsInputSchema = z.object({
   status: requestStatusSchema.optional(),
   kind: requestKindFilterSchema.optional(),
-  run_id: z.string().min(1).optional(),
   include_prompts: z.boolean().default(false),
 });
 
 export const getGenerationInputSchema = z.object({ generation_id: z.string().min(1), include_prompts: z.boolean().default(false) });
 
 export const emptyInputSchema = z.object({});
-
-export const createExperimentInputSchema = z
-  .object({
-    name: z.string().min(1),
-    description: z.string().optional(),
-    recipe: z.string().min(1),
-    parameters: jsonObject.optional(),
-    seeds: z.array(z.number().int().nonnegative()).min(1).max(16).optional(),
-    base_generation_id: z.string().min(1).optional(),
-    arms: z
-      .array(
-        z.object({
-          label: z.string().min(1),
-          instruction: z.string().min(1).optional(),
-          patches: patchesSchema.optional(),
-        }),
-      )
-      .min(1)
-      .max(9),
-    idempotency_key: z.string().min(1),
-  })
-  .superRefine((value, ctx) => addIssues(ctx, createExperimentInputIssues(value)));
-
-export const sweepPatchInputSchema = z.object({
-  recipe: z.string().min(1),
-  name: z.string().min(1),
-  description: z.string().optional(),
-  patches: patchesSchema.min(1),
-  poses: z.array(z.string().min(1)).min(1).optional(),
-  idempotency_key: z.string().min(1),
-});
-
-export const createRunInputSchema = createExperimentRunSchema
-  .pick({ overrides: true, objective: true, parent_run_id: true, idempotency_key: true, variables: true })
-  .extend({ experiment_id: z.string().min(1) });
 
 /** REST の createRequestSchema と同じ封筒検証だが、`created_by` は tool 側で 'mcp' に固定するため受け取らない。 */
 export const createRequestInputSchema = z
@@ -215,16 +174,3 @@ export const plainRenderInputSchema = z.object({
   idempotency_key: z.string().min(1).optional(),
   recipe_ref: z.string().regex(RECIPE_REF_RE).optional(),
 });
-
-export const listObservationsInputSchema = z.object({
-  character: z.string().min(1).optional(),
-  pose: z.string().min(1).optional(),
-  component: z.string().min(1).optional(),
-  parameter: z.string().min(1).optional(),
-  outcome: observationOutcomeSchema.optional(),
-  q: z.string().min(1).optional(),
-  limit: z.number().int().min(1).optional(),
-});
-
-/** observed_at は過去に取り込んだ行だけが持つ欄なので持たない。base は createObservationObjectSchema (schemas/observations.ts) を借り、同じ pose/component 必須 refine をかけ直す。 */
-export const recordObservationInputSchema = createObservationObjectSchema.omit({ observed_at: true }).superRefine(requirePoseOrComponent);

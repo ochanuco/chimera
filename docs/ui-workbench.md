@@ -182,13 +182,7 @@ pinが無いポーズも並び、`pin なし`と出します。1ポーズが1行
 -   セルはvariantのGeneration Detail（`/g/<short_id>`）へのリンクで、評価（`bad` / `neutral` / `good`）はそこで付けます。セルの右下にvariantの評価を出し、
     `bad`のセルは枠を赤くします。
 
-セルの request は一覧と同じく idempotency key で探すだけで、積みません（keyは[api-labels.md](api-labels.md#絵柄チェック)）。sweep表示（下記）のときは行列を出しません。
-
-`/check?sweep=<experimentのshort_id>`は、右側を「最新の描き直し」から「そのpose sweep（MCP `sweep_patch`、[experiment-agent-tools.md](experiment-agent-tools.md#sweep_patch)）の結果」に替えます。
-sweepのRunが無いposeは`対象外`と出し、sweepのRunが生成中の間は同じ3秒ごとの取り直しで埋まります。
-ページ上部にsweepの名前、patches（読み取り専用の折りたたみ）、実験ページへのリンクを出します。
-sweepの結果はplain renderではないので、`pin 済みを全部描き直す`、`今のコードで描き直す`、`good にして基準にする`は出しません（`set_pose_reference`が拒否する絵のため）。
-`?pose=`は`?sweep=`と併用できます。`?sweep=`がsweepでないExperimentを指すときは404です。GUIがsweepを作ることはなく、patchesはMCPから作られたものを表示するだけです。
+セルの request は一覧と同じく idempotency key で探すだけで、積みません（keyは[api-labels.md](api-labels.md#絵柄チェック)）。
 
 #### 比較ビューア
 

@@ -287,7 +287,6 @@ export interface TestRequestOverrides {
   kind?: 'generate' | 'finalize' | 'redraw' | 'repair' | 'masked_redraw' | 'deliver' | 'dof' | 'lens' | 'photo' | 'stage' | 'trail' | 'lighting' | 'saturation' | 'reference' | 'reference_render' | 'train' | 'import';
   status?: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
   idempotency_key?: string;
-  run_id?: string | null;
   created_by?: 'brain' | 'mcp' | 'gui' | 'system';
   created_at?: string;
   payload?: unknown;
@@ -330,10 +329,10 @@ export async function createRequest(overrides: TestRequestOverrides = {}): Promi
   const parameters = overrides.parameters === undefined ? {} : overrides.parameters;
   await env.DB.prepare(
     `INSERT INTO requests (
-       id, kind, status, payload_json, payload_hash, recipe_ref, run_id, idempotency_key, created_by, created_at, updated_at,
+       id, kind, status, payload_json, payload_hash, recipe_ref, idempotency_key, created_by, created_at, updated_at,
        finished_at, short_id, recipe, raw_instruction, parameters_json, patches_json, pose_fingerprint, preset_versions_json,
        git_commit, git_dirty
-     ) VALUES (?, ?, ?, ?, ?, 'production', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     ) VALUES (?, ?, ?, ?, ?, 'production', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       id,
@@ -341,7 +340,6 @@ export async function createRequest(overrides: TestRequestOverrides = {}): Promi
       status,
       JSON.stringify(payload),
       'test',
-      overrides.run_id ?? null,
       overrides.idempotency_key ?? crypto.randomUUID(),
       overrides.created_by ?? 'brain',
       now,
@@ -491,14 +489,9 @@ export async function clearGenerationData(): Promise<void> {
   await env.DB.batch([
     env.DB.prepare('UPDATE generations SET refines_generation_id = NULL'),
     env.DB.prepare('UPDATE comfy_jobs SET source_generation_id = NULL'),
-    env.DB.prepare('UPDATE experiments SET base_generation_id = NULL'),
-    env.DB.prepare('UPDATE requests SET run_id = NULL'),
     env.DB.prepare('DELETE FROM workbenches'),
     env.DB.prepare('DELETE FROM generation_assets'),
     env.DB.prepare('DELETE FROM generation_safety'),
-    env.DB.prepare('DELETE FROM pairwise_judgments'),
-    env.DB.prepare('DELETE FROM experiment_promotions'),
-    env.DB.prepare('DELETE FROM experiment_runs'),
     env.DB.prepare('DELETE FROM generation_publications'),
     env.DB.prepare('DELETE FROM preset_references'),
     env.DB.prepare('DELETE FROM presets'),
@@ -511,7 +504,6 @@ export async function clearGenerationData(): Promise<void> {
     env.DB.prepare('DELETE FROM generations'),
     env.DB.prepare('DELETE FROM comfy_jobs'),
     env.DB.prepare('DELETE FROM requests'),
-    env.DB.prepare('DELETE FROM experiments'),
   ]);
 }
 

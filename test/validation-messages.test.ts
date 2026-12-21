@@ -25,7 +25,6 @@ const REST_CASES: [label: string, method: Method, path: string, body: unknown][]
   ['request update: failed without worker_id and error', 'PATCH', '/api/v1/requests/x', { status: 'failed' }],
   ['request update: done without result', 'PATCH', '/api/v1/requests/x', { status: 'done', worker_id: 'w' }],
   ['request create: finalize', 'POST', '/api/v1/requests', requestCase('finalize', { generation_id: MISSING_ID })],
-  ['request create: run_id on generate', 'POST', '/api/v1/requests', requestCase('generate', { schema_version: 1, request: { instruction: 'i', count: 1 }, generation: {} }, { run_id: 'r' })],
   ['request create: resolution keys on generate', 'POST', '/api/v1/requests', requestCase('generate', { schema_version: 1, request: { instruction: 'i', count: 1 }, generation: {} }, { recipe: 'r', patches: [], parameters: {} })],
   ['request create: generate payload without generation', 'POST', '/api/v1/requests', requestCase('generate', { schema_version: 1, request: { instruction: 'i', count: 1 } })],
   ['request create: generate request block without instruction', 'POST', '/api/v1/requests', requestCase('generate', { schema_version: 1, request: { count: 1 }, generation: {} })],
@@ -44,28 +43,12 @@ const REST_CASES: [label: string, method: Method, path: string, body: unknown][]
   ['request create: bad recipe_ref', 'POST', '/api/v1/requests', requestCase('lighting', { generation_id: MISSING_ID }, { recipe_ref: '-bad' })],
   ['request claim: empty kinds', 'POST', '/api/v1/requests/claim', { worker_id: 'w', kinds: [] }],
   ['request claim: import is not claimable', 'POST', '/api/v1/requests/claim', { worker_id: 'w', kinds: ['import'] }],
-  ['experiment create: non-integer seeds', 'POST', '/api/v1/experiments', { name: 'n', base_parameters: { seeds: [1.5] } }],
-  ['experiment create: seeds and count disagree', 'POST', '/api/v1/experiments', { name: 'n', base_parameters: { seeds: [1, 2], count: 3 } }],
-  ['experiment update: no fields', 'PATCH', '/api/v1/experiments/x', {}],
-  ['experiment update: bad status', 'PATCH', '/api/v1/experiments/x', { status: 'nope' }],
-  ['run create: unexpected overrides key', 'POST', '/api/v1/experiments/x/runs', { overrides: { pose: 'a', count: 1 } }],
-  ['run create: patches is not an array', 'POST', '/api/v1/experiments/x/runs', { overrides: { patches: 'x' } }],
-  ['run create: patches entries', 'POST', '/api/v1/experiments/x/runs', { overrides: { patches: [1, { target: 'a' }, [], { target: 'a', op: '', reason: 3 }] } }],
-  ['run create: batch_id', 'POST', '/api/v1/experiments/x/runs', { batch_id: 'b' }],
-  ['run create: variables with a boolean', 'POST', '/api/v1/experiments/x/runs', { variables: { a: true } }],
-  ['run update: no fields', 'PATCH', '/api/v1/experiment-runs/x', {}],
-  ['run update: batch_id with other fields', 'PATCH', '/api/v1/experiment-runs/x', { batch_id: null, note: 'n' }],
-  ['promotion create: javascript url', 'POST', '/api/v1/experiments/x/promotions', { pull_request_url: 'javascript:alert(1)' }],
-  ['promotion create: not a url', 'POST', '/api/v1/experiments/x/promotions', { pull_request_url: 'nope' }],
-  ['promotion update: no fields', 'PATCH', '/api/v1/promotions/x', {}],
-  ['judgment: bad verdict', 'POST', '/api/v1/experiments/x/judgments', { baseline_run_id: 'a', arm_run_id: 'b', seed: 1, left_generation_id: 'l', right_generation_id: 'r', verdict: 'both' }],
   ['generation rating: bad value', 'PUT', '/api/v1/generations/x/rating', { rating: 'great' }],
   ['generation semantic: missing schema_version', 'PUT', '/api/v1/generations/x/semantic', { summary: 's', core: { pose: 1 } }],
   ['generation safety: probability over 1', 'PUT', '/api/v1/generations/x/safety', { model: 'm', rating: { general: 2, sensitive: 0, questionable: 0, explicit: 0 }, tags: { a: -1 } }],
   ['publication create: http url', 'POST', '/api/v1/generations/x/publications', { url: 'http://example.com/a' }],
   ['publication create: unparsable https url', 'POST', '/api/v1/generations/x/publications', { url: 'https://' }],
   ['publication update: no fields', 'PATCH', '/api/v1/publications/x', {}],
-  ['observation: neither pose nor component', 'POST', '/api/v1/observations', { character: 'c', parameter: 'p', value: 'v', outcome: 'accepted', reason: 'r', idempotency_key: 'k' }],
   ['workbench: unknown phase key', 'PUT', '/api/v1/workbenches/x', { picks: { '8': { skip: true }, '0': { skip: true }, '1': { skip: true } } }],
   ['workbench: malformed picks', 'PUT', '/api/v1/workbenches/x', { picks: { '1': { generation_id: '' }, '2': { skip: true, generation_id: 'g' } } }],
   ['workbench: extra top-level key', 'PUT', '/api/v1/workbenches/x', { picks: {}, extra: 1 }],
@@ -79,11 +62,6 @@ const REST_CASES: [label: string, method: Method, path: string, body: unknown][]
 ];
 
 const MCP_CASES: [label: string, tool: string, args: Record<string, unknown>][] = [
-  ['create_experiment: duplicate arm labels', 'create_experiment', { name: 'n', recipe: 'r', arms: [{ label: 'a' }, { label: 'b' }, { label: 'a' }], idempotency_key: 'k' }],
-  ['create_experiment: seeds and count disagree', 'create_experiment', { name: 'n', recipe: 'r', parameters: { count: 3 }, seeds: [1, 2], arms: [{ label: 'a' }], idempotency_key: 'k' }],
-  ['create_experiment: parameters.seeds invalid', 'create_experiment', { name: 'n', recipe: 'r', parameters: { seeds: ['x'] }, arms: [{ label: 'a' }], idempotency_key: 'k' }],
-  ['create_experiment: patch without reason', 'create_experiment', { name: 'n', recipe: 'r', arms: [{ label: 'a', patches: [{ target: 't', op: 'o' }] }], idempotency_key: 'k' }],
-  ['create_run: bad variables', 'create_run', { experiment_id: 'e', variables: { a: [] }, idempotency_key: 'k' }],
   ['create_request: finalize kind', 'create_request', { kind: 'finalize', payload: {}, idempotency_key: 'k' }],
   ['create_request: invalid deliver envelope', 'create_request', { kind: 'deliver', payload: { generation_id: 'g', options: { stroke_light: 'x' }, extra: 1 }, idempotency_key: 'k' }],
   ['create_request: bad recipe_ref', 'create_request', { kind: 'generate', payload: { schema_version: 1, request: { instruction: 'i', count: 1 }, generation: {} }, recipe_ref: '-bad', idempotency_key: 'k' }],
@@ -98,10 +76,7 @@ const MCP_CASES: [label: string, tool: string, args: Record<string, unknown>][] 
   ['get_generation_lineage: depth over 10', 'get_generation_lineage', { generation_id: 'g', depth: 11 }],
   ['list_catalog: bad recipe_ref', 'list_catalog', { recipe_ref: '-bad' }],
   ['list_presets: bad kind', 'list_presets', { kind: 'nope' }],
-  ['record_observation: neither pose nor component', 'record_observation', { character: 'c', parameter: 'p', value: 'v', outcome: 'accepted', reason: 'r', idempotency_key: 'k' }],
-  ['record_observation: bad outcome', 'record_observation', { character: 'c', parameter: 'p', value: 'v', outcome: 'maybe', reason: 'r', idempotency_key: 'k' }],
   ['record_publication: http url', 'record_publication', { generation_id: 'g', url: 'http://example.com' }],
-  ['set_evaluation: array evaluation', 'set_evaluation', { run_id: 'r', evaluation: [] }],
   ['plain_render: fractional seed', 'plain_render', { recipe: 'r', pose: 'p', seed: 1.5 }],
 ];
 
@@ -147,8 +122,6 @@ const REST_EXPECTED: Record<string, string> = {
     '400 result: result is required when status is done',
   'request create: finalize':
     "400 kind: kind 'finalize' can no longer be created: use 'redraw' (change the picture) or 'deliver' (cut out and finish)",
-  'request create: run_id on generate':
-    '400 run_id: run_id is only accepted for kind import',
   'request create: resolution keys on generate':
     '400 recipe: recipe is only accepted for kind import; patches: patches is only accepted for kind import; parameters: parameters is only accepted for kind import',
   'request create: generate payload without generation':
@@ -184,36 +157,6 @@ const REST_EXPECTED: Record<string, string> = {
     '400 kinds: Too small: expected array to have >=1 items',
   'request claim: import is not claimable':
     '400 kinds.0: Invalid option: expected one of "generate"|"redraw"|"repair"|"masked_redraw"|"deliver"|"dof"|"lens"|"photo"|"stage"|"trail"|"lighting"|"saturation"|"reference"|"reference_render"|"train"',
-  'experiment create: non-integer seeds':
-    '400 base_parameters.seeds: must be an array of 1-16 non-negative integers',
-  'experiment create: seeds and count disagree':
-    '400 base_parameters.count: count (3) must equal seeds length (2); omit count when seeds is given',
-  'experiment update: no fields':
-    '400 (root): no fields to update',
-  'experiment update: bad status':
-    '400 status: Invalid option: expected one of "active"|"stabilized"|"promoted"|"abandoned"',
-  'run create: unexpected overrides key':
-    "400 overrides: must be {} or {\"patches\": [...]}; unexpected key(s): pose, count. Generation parameters (pose, costume, count, ...) belong to the Experiment's base_parameters, not to a Run's overrides.",
-  'run create: patches is not an array':
-    '400 overrides.patches: must be an array of patch objects, e.g. [{ target, op, reason, value? }]',
-  'run create: patches entries':
-    '400 overrides.patches.0: each patch must be an object with target, op and reason; overrides.patches.1.op: must be a non-empty string; overrides.patches.1.reason: must be a non-empty string; overrides.patches.2: each patch must be an object with target, op and reason; overrides.patches.3.op: must be a non-empty string; overrides.patches.3.reason: must be a non-empty string',
-  'run create: batch_id':
-    '400 batch_id: batch_id is no longer supported; runs link to requests via run_id',
-  'run create: variables with a boolean':
-    '400 variables.a: Invalid input',
-  'run update: no fields':
-    '400 (root): no fields to update',
-  'run update: batch_id with other fields':
-    '400 batch_id: batch_id is no longer supported; runs link to requests via run_id',
-  'promotion create: javascript url':
-    '400 pull_request_url: must be an http(s) URL',
-  'promotion create: not a url':
-    '400 pull_request_url: must be an http(s) URL',
-  'promotion update: no fields':
-    '400 (root): no fields to update',
-  'judgment: bad verdict':
-    '400 verdict: Invalid option: expected one of "left"|"right"|"tie"',
   'generation rating: bad value':
     '400 rating: Invalid option: expected one of "bad"|"neutral"|"good"',
   'generation semantic: missing schema_version':
@@ -226,8 +169,6 @@ const REST_EXPECTED: Record<string, string> = {
     '400 url: url must be a valid URL',
   'publication update: no fields':
     '400 (root): url or deleted is required',
-  'observation: neither pose nor component':
-    '400 pose: pose か component の少なくとも一方が必要です',
   'workbench: unknown phase key':
     "400 picks.0: phase key must be one of 1..7, got '0'; picks.8: phase key must be one of 1..7, got '8'",
   'workbench: malformed picks':
@@ -251,16 +192,6 @@ const REST_EXPECTED: Record<string, string> = {
 };
 
 const MCP_EXPECTED: Record<string, string> = {
-  'create_experiment: duplicate arm labels':
-    "Input validation error: Invalid arguments for tool create_experiment: arms.2.label: duplicate arm label 'a'",
-  'create_experiment: seeds and count disagree':
-    'Input validation error: Invalid arguments for tool create_experiment: parameters.count: count (3) must equal seeds length (2); omit count when seeds is given',
-  'create_experiment: parameters.seeds invalid':
-    'Input validation error: Invalid arguments for tool create_experiment: parameters.seeds: must be an array of 1-16 non-negative integers',
-  'create_experiment: patch without reason':
-    'Input validation error: Invalid arguments for tool create_experiment: arms.0.patches.0.reason: Invalid input: expected string, received undefined',
-  'create_run: bad variables':
-    'Input validation error: Invalid arguments for tool create_run: variables.a: Invalid input',
   'create_request: finalize kind':
     'Input validation error: Invalid arguments for tool create_request: kind: Invalid option: expected one of "generate"|"redraw"|"deliver"|"dof"|"lens"|"photo"|"stage"|"trail"|"lighting"|"saturation"|"reference"|"train"',
   'create_request: invalid deliver envelope':
@@ -289,14 +220,8 @@ const MCP_EXPECTED: Record<string, string> = {
     'Input validation error: Invalid arguments for tool list_catalog: recipe_ref: Invalid string: must match pattern /^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/',
   'list_presets: bad kind':
     'Input validation error: Invalid arguments for tool list_presets: kind: Invalid option: expected one of "pose"|"costume"|"expression"|"deliver"',
-  'record_observation: neither pose nor component':
-    'Input validation error: Invalid arguments for tool record_observation: pose: pose か component の少なくとも一方が必要です',
-  'record_observation: bad outcome':
-    'Input validation error: Invalid arguments for tool record_observation: outcome: Invalid option: expected one of "accepted"|"rejected"|"inconclusive"',
   'record_publication: http url':
     'Input validation error: Invalid arguments for tool record_publication: url: url must be an https:// URL',
-  'set_evaluation: array evaluation':
-    'Input validation error: Invalid arguments for tool set_evaluation: evaluation: Invalid input: expected record, received array',
   'plain_render: fractional seed':
     'Input validation error: Invalid arguments for tool plain_render: seed: Invalid input: expected int, received number',
 };

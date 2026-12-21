@@ -16,13 +16,10 @@ worker（comfy-recipes watch）
 ComfyUI → chimera へ resolution / Job / Generation を報告・ingest → Discord 通知
 ```
 
-ExperimentRun の作成時には chimera 自身が同じ形の request.json を組み立てて積みます
-（[worker-protocol-resume.md](worker-protocol-resume.md#experimentrun-由来の-generate)）。
-
 語彙の正本は chagama の `validate_request`
 （`src/chagama/application/generate.py`）です。chimera が検証するのは封筒の形
 （`schema_version = 1`、`request` / `generation` がオブジェクトであること）と、下記の
-preset の pin、Run の所属、`generation.patches` の文法（[patches](#patches)）だけで、
+preset の pin、`generation.patches` の文法（[patches](#patches)）だけで、
 それ以外のキーは解釈せず素通しします。
 
 ## Envelope
@@ -56,8 +53,7 @@ preset の pin、Run の所属、`generation.patches` の文法（[patches](#pat
     }
   ],
   "refinement": null,
-  "story": null,
-  "experiment": null
+  "story": null
 }
 ```
 
@@ -70,9 +66,8 @@ preset の pin、Run の所属、`generation.patches` の文法（[patches](#pat
 | `references` | 任意 | 生成材料にした過去 Generation（[references](#references)） |
 | `refinement` | 任意 | 受理して無視する（[refinement と story](#refinement-と-story)） |
 | `story` | 任意 | 受理して無視する（[refinement と story](#refinement-と-story)） |
-| `experiment` | 任意 | ExperimentRun の実行（[experiment](#experiment)） |
 
-`references` / `refinement` / `story` / `experiment` は、キー省略と明示 `null` のどちらも
+`references` / `refinement` / `story` は、キー省略と明示 `null` のどちらも
 「該当なし」として受理します。
 
 ## request
@@ -117,8 +112,7 @@ requests 行を作るときに `parameters` の pose / costume / expression か�
 ### patches
 
 patch は `{ "target", "op", "reason", ... }` で、`reason` は全 patch で必須です。MCP の
-`derive_request` / `create_experiment` は、この 3 キーが欠けた patch を enqueue 前に拒否します。語彙は
-[domain-model-experiment.md「ExperimentRun」](domain-model-experiment.md#experimentrun)の overrides と同じもので、
+`derive_request` は、この 3 キーが欠けた patch を enqueue 前に拒否します。
 パーツ単位の target `prompt.positive.<part>` は
 [worker-protocol-payload.md「prompt のパーツ単位 patch」](worker-protocol-payload.md#prompt-のパーツ単位-patch)
 にあります。preset の patches は常にこれより先に適用されます
@@ -148,15 +142,12 @@ patches が省略または空、のいずれかなら何も検査しません。
 
 -   `POST /api/v1/requests`（kind = generate）と MCP `create_request`: `payload.generation.patches`
 -   MCP `derive_request`: `patches`。親から引き継ぐ patches は検査しません。
--   MCP `create_experiment`: `arms.N.patches`。Experiment を作る前に全 arm をまとめて検査します。
--   `POST /api/v1/experiments/{id}/runs` と MCP `create_run`: `overrides.patches`
 
-検査は `idempotency_key` の再送の判定より後に行います。受理済みの Request / Run / Experiment の再送は、
+検査は `idempotency_key` の再送の判定より後に行います。受理済みの Request の再送は、
 その後にカタログが変わっても既存のレコードを返し（同じキーで内容が違えば検査の前に 409）、新しく作る
 ときだけ検査します。
 
-リロール・`plain_render`・保存済みの Request / Run・`PATCH /api/v1/experiment-runs/{id}`・
-Promotion・resolution の PUT・import は検査しません。
+リロール・`plain_render`・保存済みの Request・resolution の PUT・import は検査しません。
 
 ### 併用できない組み合わせ
 
@@ -167,7 +158,6 @@ Promotion・resolution の PUT・import は検査しません。
 |---|---|
 | `patches` | `graph`、`prompt` / `negative_prompt` |
 | `presets` | `graph`、`prompt` / `negative_prompt` |
-| `experiment.overrides.patches` | `generation.patches`、`graph`、`prompt` / `negative_prompt` |
 
 `presets` と `patches` は併用できます（派生 = 派生元 + 差分）。
 
@@ -237,40 +227,10 @@ composition
 other
 ```
 
-Experiment が `base_generation_id` を持つとき、Run 由来の request.json は purpose
-`rebuild` の Reference を自動で1件持ちます。brain が組み立てるものではありません
-（[experiment-agent.md](experiment-agent.md#base_generation_id)）。
-
 ## refinement と story
 
 どちらも値の形を問わず受理し、何も記録しません。再試行の関係と Story は持たず、
 仕上げ元は Job の `source_generation_id` で表します。
-
-## experiment
-
-ExperimentRun を実行する request です。通常は Run 作成時に chimera が組み立てます。
-
-``` json
-{
-  "experiment_id": "...",
-  "run_id": "...",
-  "overrides": { "patches": [] }
-}
-```
-
-| キー | 必須 | 内容 |
-|---|---|---|
-| `experiment_id` | 必須 | Experiment |
-| `run_id` | 必須 | ExperimentRun |
-| `overrides` | 任意 | Run の `overrides` をそのまま（`{}` か `{"patches": [...]}`） |
-
-`overrides.patches` は `generation.patches` と同じ語彙で、worker はこれを request の
-patches として適用します。
-
-chimera は requests 行を作るとき、Run が存在しなければ 404、Run の Experiment が
-`experiment_id` と違えば 400 を返し、通れば行に `run_id` を記録します。Run の結果は
-その Request の `run_id` で引きます（[Update Request](worker-protocol-api.md#update-request)）。
-Run の代表 Generation は評価後に人間または agent が選ぶもので、worker は設定しません。
 
 ## Seeds
 
@@ -288,9 +248,6 @@ Job に記録します。
 }
 ```
 
-Experiment の `base_parameters.seeds` を持つ Run は、この `request.seeds` を全 Run で共有し、
-`count` は `seeds` の件数にします（[experiment-agent.md](experiment-agent.md#base_parametersseeds)）。
-
 ## Validation Principles
 
 検証は2か所で行います。chimera で落ちたものは requests 行にならず、worker で落ちたものは
@@ -301,7 +258,6 @@ chimera（requests 行の作成時）:
 -   `schema_version` が `1`、`request` / `generation` がオブジェクトであること。
 -   `generation.patches` の文法（`recipe_ref` のカタログが文法を公開しているときだけ。[作成時の文法検査](#作成時の文法検査)）。
 -   preset の pin の解決（名前が無ければ 400）。
--   `experiment.run_id` があれば Run の存在と `experiment_id` への所属。
 -   `idempotency_key` の再送は、`kind` と payload の正規化ハッシュが一致すれば既存行を 200、
     違えば 409（[Create Request](worker-protocol-api.md#create-request)）。pin した版もハッシュに
     入ります。

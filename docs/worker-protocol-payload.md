@@ -23,8 +23,7 @@ generate と redraw / deliver の payload と、preset の移行です。
       "patches": null,
       "graph": null
     },
-    "semantic": { "summary": "..." },
-    "experiment": { "experiment_id": "...", "run_id": "...", "overrides": { "patches": [] } }
+    "semantic": { "summary": "..." }
   }
 }
 ```
@@ -81,9 +80,8 @@ worker は pin された版を `GET /api/v1/presets/{recipe}/{kind}/{name}/{vers
 
 ### patches の順序
 
-preset が patches を持つので、patch の入口は preset・`generation.patches`・
-`experiment.overrides.patches` の3つになります。適用順は preset が常に先で、その後に
-`generation.patches` / `experiment.overrides.patches` です。この順は派生の意味そのもの
+preset が patches を持つので、patch の入口は preset と `generation.patches` の2つになります。適用順は preset が常に先で、その後に
+`generation.patches` です。この順は派生の意味そのもの
 （派生 = 派生元 + α）なので、preset と `generation.patches` の併用は禁止しません。
 
 worker が resolution に記録する `patches` は request 自身の分（α）だけで、preset 側の分は

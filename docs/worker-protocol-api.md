@@ -34,13 +34,6 @@ Claim の応答と `GET /requests/{id}` にも含まれます。
 （`requests.payload_hash` に保存）。Job の「同じ要求の再送は 200」と同じ契約で、
 「同じキーで別の要求」を弾く点だけ厳しくしています。
 
-`run_id` は `kind = generate` かつ `payload.experiment.run_id` があるときに chimera が
-転記します。転記の前に Run の存在を検証し、無ければ 404 です。存在すれば
-`payload.experiment.experiment_id` がその Run の所属 Experiment と一致するかを検証し、
-食い違えば 400（`payload.experiment.experiment_id does not match the run's experiment`）
-です。`kind = redraw` / `kind = deliver` の payload に
-`experiment` があっても無視します。
-
 MCP の依頼系ツール（`create_request`、`derive_request`、`plain_render`、`redraw_generation` などの
 `*_generation`）は、行を作った後、worker の反応を D1 で見てから返します。返答の `settled` は
 `{outcome, waited_ms}` で、`outcome` は次のどれかです。
@@ -74,8 +67,8 @@ stage / trail / lighting / dof と、リロール、pin の再描画（絵柄チ
 （後述の注意と同じ）。
 
 `recipe_ref` は `^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$` だけを検証し、存在は確認しません。
-省略時の既定は wrangler の var `REQUESTS_DEFAULT_RECIPE_REF`（`production`）で、Run
-自動起票、`POST /requests`、MCP `create_request` の全てに効きます。
+省略時の既定は wrangler の var `REQUESTS_DEFAULT_RECIPE_REF`（`production`）で、
+`POST /requests`、MCP `create_request` の全てに効きます。
 存在しない ref は worker 側で `failed`（error に checkout 失敗）になります。
 kind = generate の `generation.patches` は、その `recipe_ref` のカタログが `patches` の文法を
 公開していれば作成時に検査します。カタログが無くても request は受理します
@@ -107,18 +100,13 @@ kind = generate の `generation.patches` は、その `recipe_ref` のカタロ�
 作成後は `POST /requests/{id}/jobs` で Job を作り、通常どおり ingest します。
 Job の status は ingest で `ingested` になるので、`PATCH /jobs/{id}` で進める必要はありません。
 
-worker を通さずに描いた ExperimentRun の結果（`GET /experiment-runs?pending=true` から拾った Run）は、
-`run_id` を付けた import として登録します。その Run を指す Request ができるので Run は pending から外れ、
-Run の結果はこの Request になります。存在しない Run は 404、既に Request を持つ Run は 409 です。
-`run_id` は import 以外の kind では受け付けません（400）。
-
 実際に送った prompt は Job の `graph`（`PATCH /jobs/{id}`）から読みます。graph の無い画像に prompt は残りません。
 identity guard の許可（`identity_override` / `identity_removed`）は、Generation の `semantic.attributes` に記録します。
 
 ### List Requests
 
 ``` text
-GET /api/v1/requests?status=queued|running|done|failed|cancelled&kind=&run_id=&worker_id=&limit=&offset=
+GET /api/v1/requests?status=queued|running|done|failed|cancelled&kind=&worker_id=&limit=&offset=
 ```
 
 読み取り専用。GUI と brain の状況確認用で、claim は伴いません。`?pending=true` は
@@ -192,9 +180,6 @@ brain / GUI が書く遷移:
 
 queued 以外からの cancelled は 409。done / failed / cancelled は終端で、以後の
 PATCH は 409 です。
-
-`run_id` を持つ generate の `done` は、Run の結果をその Request の `run_id` で引くので、
-worker が別途 `PATCH /api/v1/experiment-runs/{run_id}` を送る必要はありません。
 
 ### Get Request
 

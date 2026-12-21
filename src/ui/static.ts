@@ -25,7 +25,7 @@ export const styleCss = `
   --r-explicit: #d6383f;
   --graph-reference: #6fa8fd;
   --graph-relation: #e2914f;
-  --graph-experiment: #c77dff;
+  --graph-extra: #c77dff;
   --fs-xs: 12px;
   --fs-sm: 13px;
   --fs-md: 15px;
@@ -651,7 +651,6 @@ h2 { font-size: 1.1rem; margin-top: 2rem; }
 .rel-badge.rel-reference { background: color-mix(in srgb, var(--graph-reference) 22%, transparent); color: var(--graph-reference); }
 .rel-badge.rel-refinement { background: color-mix(in srgb, var(--graph-relation) 22%, transparent); color: var(--graph-relation); }
 .rel-badge.rel-request { background: color-mix(in srgb, var(--text-dim) 22%, transparent); color: var(--text-dim); }
-.rel-badge.rel-experiment { background: color-mix(in srgb, var(--graph-experiment) 22%, transparent); color: var(--graph-experiment); }
 
 /* FamilyCard: GenerationCard/.card より軽量で横並びに畳められる */
 .family-strip { display: flex; flex-wrap: wrap; gap: 0.6rem; }
@@ -1503,8 +1502,6 @@ body:has(#compare-bar:not(.hidden)) main:has(> .gd) { padding-bottom: var(--comp
 .sc-drift-match { color: var(--good); }
 .sc-drift-drift { color: var(--bad); }
 .sc-drift-unknown { color: var(--text-dim); }
-.sc-sweep { margin: 0.5rem 0; font-size: 0.85rem; }
-.sc-sweep pre { white-space: pre-wrap; margin: 0.2rem 0; }
 .sc-diff { grid-column: 1 / -1; font-size: 0.8rem; }
 .sc-diff pre { white-space: pre-wrap; margin: 0.2rem 0; }
 .sc-row { cursor: pointer; }
@@ -1587,19 +1584,6 @@ body:has(#compare-bar:not(.hidden)) main:has(> .gd) { padding-bottom: var(--comp
 .compare-table .tok-uniq { background: rgba(95, 191, 123, 0.3); border-radius: 2px; }
 .compare-table .tok-partial { background: rgba(184, 171, 95, 0.35); border-radius: 2px; }
 .compare-legend { font-size: 0.75rem; color: var(--text-dim); margin: 0.75rem 0 0.25rem; }
-/* Experiment Detail の Compare セクション（Run を列にした Compare 表、docs/ui-experiment.md「Experiment View」） */
-.exp-compare { margin-bottom: 1.5rem; }
-.exp-matrix-scroll { overflow-x: auto; }
-.exp-matrix { border-collapse: separate; border-spacing: 0.5rem; }
-.exp-matrix th { font-weight: 600; text-align: left; vertical-align: top; white-space: nowrap; }
-.exp-matrix-seed { font-family: ui-monospace, monospace; color: var(--text-dim); font-size: 0.8rem; }
-.exp-matrix-cell { width: 180px; min-width: 180px; vertical-align: top; }
-.exp-matrix-empty .card { border-style: dashed; border-color: var(--border); background: transparent; }
-.exp-matrix-empty .exp-matrix-wait { display: flex; align-items: center; justify-content: center; aspect-ratio: var(--thumb-ar); color: var(--text-dim); }
-.exp-matrix-empty .exp-matrix-wait-row { height: var(--card-row-h); }
-.exp-compare-seeds { display: flex; flex-wrap: wrap; gap: 0.4rem 0.75rem; align-items: baseline; font-size: 0.85rem; color: var(--text-dim); }
-.exp-compare-seed { font-family: ui-monospace, monospace; }
-.exp-compare-seed.current { color: var(--text); }
 .compare-col-label, .compare-head-label { font-weight: 600; margin-bottom: 0.25rem; }
 .compare-head-pending { color: var(--text-dim); font-weight: 400; }
 .compare-placeholder {
@@ -1610,188 +1594,6 @@ body:has(#compare-bar:not(.hidden)) main:has(> .gd) { padding-bottom: var(--comp
 
 .empty-state { color: var(--text-dim); padding: 2rem 0; }
 .bookmark-section { margin-bottom: 2rem; }
-
-.status-badge {
-  display: inline-block;
-  border-radius: 4px;
-  padding: 0.05rem 0.4rem;
-  font-size: 0.7rem;
-  font-weight: 600;
-  white-space: nowrap;
-  background: color-mix(in srgb, var(--neutral) 22%, transparent);
-  color: var(--neutral);
-}
-.status-badge[data-value="active"] { background: color-mix(in srgb, var(--link) 22%, transparent); color: var(--link); }
-.status-badge[data-value="stabilized"] { background: color-mix(in srgb, var(--good) 22%, transparent); color: var(--good); }
-.status-badge[data-value="promoted"] { background: color-mix(in srgb, var(--good) 22%, transparent); color: var(--good); }
-.status-badge[data-value="abandoned"] { background: color-mix(in srgb, var(--text-dim) 22%, transparent); color: var(--text-dim); }
-.status-badge[data-value="pass"] { background: color-mix(in srgb, var(--good) 22%, transparent); color: var(--good); }
-.status-badge[data-value="fail"] { background: color-mix(in srgb, var(--bad) 22%, transparent); color: var(--bad); }
-.status-badge[data-value="proposed"] { background: color-mix(in srgb, var(--neutral) 22%, transparent); color: var(--neutral); }
-.status-badge[data-value="applied"] { background: color-mix(in srgb, var(--good) 22%, transparent); color: var(--good); }
-.status-badge[data-value="rejected"] { background: color-mix(in srgb, var(--bad) 22%, transparent); color: var(--bad); }
-
-.exp-short-id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; color: var(--text-dim); }
-.exp-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; }
-
-.exp-status-row { margin: 0.5rem 0 1rem; }
-.exp-status-select {
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  color: var(--text);
-  border-radius: 6px;
-  padding: 0.25rem 0.5rem;
-  font-size: 0.85rem;
-}
-
-.exp-run {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0.8rem 1rem;
-  margin-bottom: 0.9rem;
-  background: var(--bg-elevated);
-}
-.exp-run-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
-.exp-run-index { font-weight: 600; }
-.exp-run-objective { color: var(--text-dim); font-size: 0.85rem; }
-
-.exp-delta { font-size: 0.8rem; margin-bottom: 0.5rem; }
-.exp-delta-label { color: var(--text-dim); margin-bottom: 0.2rem; }
-.exp-delta-line { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-.exp-delta-path { color: var(--text-dim); }
-.exp-delta-added { color: var(--good); }
-.exp-delta-removed { color: var(--bad); }
-.exp-delta-changed { color: var(--link); }
-.exp-delta-kept { color: var(--text-dim); }
-.exp-delta-reason { color: var(--text-dim); font-style: italic; }
-.exp-delta-empty { color: var(--text-dim); font-style: italic; }
-
-.exp-run-thumb { display: flex; align-items: center; gap: 0.6rem; margin: 0.6rem 0; }
-.exp-run-thumb .card { width: 7.5rem; }
-.exp-run-thumb > a img { width: 84px; height: 84px; object-fit: cover; border-radius: 6px; background: var(--checker); }
-.exp-run-request-link { font-size: 0.82rem; }
-
-.exp-base-generation { display: inline-flex; align-items: center; gap: 0.5rem; }
-.exp-base-generation-thumb { width: 40px; height: 40px; object-fit: cover; border-radius: 4px; background: var(--checker); }
-
-.exp-evaluation, .exp-decision { margin-top: 0.6rem; font-size: 0.85rem; }
-.exp-evaluation-head, .exp-decision-head { display: flex; align-items: center; gap: 0.4rem; font-weight: 600; margin-bottom: 0.3rem; }
-.exp-aspects { margin-bottom: 0.3rem; }
-.exp-notes { margin: 0.2rem 0; padding-left: 1.2rem; color: var(--text-dim); }
-.exp-decision-action {
-  display: inline-block;
-  border-radius: 4px;
-  padding: 0.05rem 0.4rem;
-  font-size: 0.7rem;
-  font-weight: 600;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  color: var(--text);
-}
-.exp-decision-reason { color: var(--text-dim); margin: 0.2rem 0; }
-
-.exp-promotion {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0.8rem 1rem;
-  margin-bottom: 0.9rem;
-  background: var(--bg-elevated);
-}
-.exp-promotion-head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem; }
-.exp-promotion-target { font-weight: 600; }
-.exp-promotion-meta { color: var(--text-dim); font-size: 0.78rem; }
-
-.exp-run-ab-link { margin-left: 0.6rem; font-size: 0.8rem; }
-
-.exp-ab-pairs, .exp-ab-ratings { margin-top: 0.6rem; margin-bottom: 1.5rem; }
-.exp-ab-pairs th, .exp-ab-ratings th {
-  text-align: left;
-  padding: 0.2rem 0.8rem 0.2rem 0;
-  font-size: 0.78rem;
-  color: var(--text-dim);
-  font-weight: 600;
-}
-.exp-ab-pairs td, .exp-ab-ratings td { padding: 0.2rem 0.8rem 0.2rem 0; font-size: 0.85rem; }
-
-.ab-warning { color: var(--bad); font-weight: 600; }
-.ab-subtitle { color: var(--text-dim); }
-.ab-progress { font-weight: 600; }
-.ab-seed { color: var(--text-dim); font-size: 0.85rem; margin-bottom: 0.5rem; }
-.ab-hint { color: var(--text-dim); font-size: 0.78rem; margin-top: 0.75rem; text-align: center; }
-.ab-done { font-weight: 600; }
-
-.ab-pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-}
-.ab-side {
-  position: relative;
-  display: block;
-}
-.ab-side img {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-height: calc(100vh - 12rem);
-  object-fit: contain;
-  background: var(--checker);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-.ab-side-label {
-  position: absolute;
-  top: 0.5rem;
-  left: 0.5rem;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 0.1rem 0.5rem;
-  font-weight: 600;
-  font-size: 0.85rem;
-}
-
-.ab-votes {
-  display: flex;
-  justify-content: center;
-  gap: 1rem;
-  margin-top: 1.25rem;
-}
-.ab-vote {
-  background: var(--bg-elevated);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  font-size: 1.1rem;
-  padding: 0.7rem 2rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-.ab-vote:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
-.ab-vote:disabled { opacity: 0.5; cursor: default; }
-
-.ab-reveal {
-  margin-top: 1.25rem;
-  text-align: center;
-}
-.ab-reveal-line { color: var(--text); font-size: 0.9rem; margin-bottom: 0.75rem; }
-.ab-next {
-  background: var(--accent);
-  color: var(--on-accent);
-  border: none;
-  border-radius: 8px;
-  font-size: 1rem;
-  padding: 0.6rem 2.2rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.exp-facts { margin-bottom: 0.4rem; }
-.exp-facts th { text-align: left; padding: 0.2rem 0.8rem 0.2rem 0; font-size: 0.78rem; color: var(--text-dim); font-weight: 600; }
-.exp-facts td { padding: 0.2rem 0.8rem 0.2rem 0; font-size: 0.85rem; }
-.exp-facts-diff { background: color-mix(in srgb, var(--link) 18%, transparent); }
-.exp-facts-legend { color: var(--text-dim); font-size: 0.78rem; margin-bottom: 1rem; }
-.exp-facts-patches td { color: var(--text-dim); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; }
 
 /* ---- 枠エディタ (/frame/:shortId, docs/ui-workbench.md「枠」) ---- */
 .fr [hidden] { display: none !important; }
@@ -2373,26 +2175,6 @@ export const appJs = `
       b.classList.toggle('active', b.getAttribute('data-rating') === g.rating);
     });
     return card;
-  }
-
-  function initExperimentStatus() {
-    document.addEventListener('change', async function (ev) {
-      const select = ev.target.closest('.exp-status-select');
-      if (!select) return;
-      const id = select.getAttribute('data-id');
-      const previous = select.getAttribute('data-current');
-      const next = select.value;
-      try {
-        await api('/api/v1/experiments/' + id, 'PATCH', { status: next });
-        select.setAttribute('data-current', next);
-        track('experiment.status', { experiment_id: id, from: previous, to: next });
-        location.reload();
-      } catch (e) {
-        trackError('experiment.status', e, { experiment_id: id, from: previous, to: next });
-        alert('status update failed: ' + e.message);
-        select.value = previous;
-      }
-    });
   }
 
   function initThumbPreview() {
@@ -3003,14 +2785,13 @@ export const appJs = `
   // 絵柄チェック (/check): recipe の全 pose を 1 行ずつ並べる。左の pin と、そのポーズの最新の plain render (右) を見比べ、
   // 描き直しと「good にして基準にする」(rating good → pose-reference) だけを呼ぶ。実行中の request は 3 秒ごとに取り直す。
   // 行を押すとワークベンチと同じ比較ペイン (wbViewer) の大きな 2 枚並びを開く。開いている pose は ?pose= に載せる。
-  // ?sweep= のときは右を sweep の結果に替える。sweep の結果は plain render ではないので、描き直しと「good にして基準にする」は出さない。
   function initStyleCheck() {
     var root = qs('[data-style-check]');
     if (!root) return;
     var initial = {};
     try { initial = JSON.parse(root.getAttribute('data-initial') || '{}'); } catch (e) { initial = {}; }
     var recipe = root.getAttribute('data-recipe');
-    var sc = { poses: initial.poses || [], sweep: initial.sweep || null, timer: null, active: null, cursor: null, loupe: { on: true, zoom: 3 } };
+    var sc = { poses: initial.poses || [], timer: null, active: null, cursor: null, loupe: { on: true, zoom: 3 } };
     var viewerEl = qs('[data-sc-viewer]', root);
     var viewer = wbViewer(viewerEl, sc);
     viewer.trackCursor();
@@ -3036,7 +2817,7 @@ export const appJs = `
     }
 
     function resultMessage(p) {
-      return !p.pin ? '' : p.excluded ? '対象外' : !p.request ? '未描画'
+      return !p.pin ? '' : !p.request ? '未描画'
         : p.request.status === 'queued' ? '待機中…' : p.request.status === 'running' ? '処理中…'
         : p.request.status === 'failed' ? '失敗: ' + (p.request.error || '') : p.request.status;
     }
@@ -3058,7 +2839,7 @@ export const appJs = `
       if (p.pin) viewer.fillPane(leftPane, p.pin.id, 'input', p.pin, null);
       else emptyPane(leftPane, 'pin なし');
       qs('[data-scv-left-cap]', viewerEl).textContent = p.pin ? captionWithMeta('pin ' + seedText(p.pin), p.pin) : 'pin';
-      var latestLabel = sc.sweep ? 'sweep' : '最新';
+      var latestLabel = '最新';
 
       var rightPane = qs('[data-wb-cmp-pane]', viewerEl);
       var rating = qs('[data-wb-rating]', viewerEl);
@@ -3069,12 +2850,12 @@ export const appJs = `
         applyRatingToGroups(p.result.id, p.result.rating);
       } else {
         emptyPane(rightPane, resultMessage(p));
-        qs('[data-scv-right-cap]', viewerEl).textContent = latestLabel + (p.excluded ? ' 対象外' : p.request ? ' ' + p.request.status : '');
+        qs('[data-scv-right-cap]', viewerEl).textContent = latestLabel + (p.request ? ' ' + p.request.status : '');
       }
       rating.hidden = !p.result;
 
       qs('[data-scv-render]', viewerEl).disabled = !p.pin;
-      qs('[data-scv-adopt]', viewerEl).disabled = sc.sweep !== null || !(p.pin && p.result && p.pin.id !== p.result.id);
+      qs('[data-scv-adopt]', viewerEl).disabled = !(p.pin && p.result && p.pin.id !== p.result.id);
       var link = qs('[data-scv-compare-link]', viewerEl);
       link.hidden = !(p.pin && p.result);
       if (!link.hidden) link.href = '/compare?ids=' + encodeURIComponent(p.pin.short_id) + ',' + encodeURIComponent(p.result.short_id);
@@ -3121,14 +2902,12 @@ export const appJs = `
         var card = buildGenerationCard(p.result, { compact: true });
         card.appendChild(wbEl('div', 'card-extra', 'seed ' + (p.result.seed == null ? '-' : p.result.seed)));
         cell.appendChild(card);
-        if (!sc.sweep) {
-          var same = p.result.id === p.pin.id;
-          var adopt = wbEl('button', 'wb-pill', same ? 'pin と同じ絵' : 'good にして基準にする');
-          adopt.type = 'button';
-          adopt.setAttribute('data-sc-adopt', '');
-          adopt.disabled = same;
-          cell.appendChild(adopt);
-        }
+        var same = p.result.id === p.pin.id;
+        var adopt = wbEl('button', 'wb-pill', same ? 'pin と同じ絵' : 'good にして基準にする');
+        adopt.type = 'button';
+        adopt.setAttribute('data-sc-adopt', '');
+        adopt.disabled = same;
+        cell.appendChild(adopt);
         var compare = wbEl('a', 'wb-pill', '/compare で開く');
         compare.href = '/compare?ids=' + encodeURIComponent(p.pin.short_id) + ',' + encodeURIComponent(p.result.short_id);
         cell.appendChild(compare);
@@ -3226,12 +3005,12 @@ export const appJs = `
       return p.request && (p.request.status === 'queued' || p.request.status === 'running' || (p.request.status === 'done' && !p.result));
     }
 
-    // 取り直しの対象: 各行の描き直し結果と、行列の variant セル (sweep 中は行列を出さない)。
+    // 取り直しの対象: 各行の描き直し結果と、行列の variant セル。
     function slots() {
       var out = [];
       sc.poses.forEach(function (p) {
         out.push({ p: p, slot: p });
-        if (!sc.sweep) (p.variants || []).forEach(function (v) { out.push({ p: p, slot: v }); });
+        (p.variants || []).forEach(function (v) { out.push({ p: p, slot: v }); });
       });
       return out;
     }
@@ -3862,7 +3641,6 @@ export const appJs = `
 
   function navQueueRowLabel(group) {
     if (group.request && group.request.short_id) return group.request.short_id;
-    if (group.experiment) return group.experiment.short_id;
     return group.key.replace(/^request:/, '').slice(0, 8);
   }
 
@@ -4264,154 +4042,6 @@ export const appJs = `
     updateCompareBar();
   }
 
-  function initAbJudge() {
-    const root = qs('.ab-root');
-    if (!root) return;
-
-    const pairsEl = document.getElementById('ab-pairs');
-    let pairs = [];
-    try { pairs = JSON.parse((pairsEl && pairsEl.textContent) || '[]'); } catch (e) { pairs = []; }
-
-    const experimentId = root.getAttribute('data-experiment-id');
-    const baselineRunId = root.getAttribute('data-baseline-run-id');
-    const armRunId = root.getAttribute('data-arm-run-id');
-    let judged = parseInt(root.getAttribute('data-judged') || '0', 10);
-    const total = parseInt(root.getAttribute('data-total') || '0', 10);
-    let index = 0;
-    // キー連打で同じペアを二重 POST すると 2 件目の 409 で index が余分に進みペアを飛ばすので、送信中は受け付けない。
-    let inFlight = false;
-
-    const progressEl = qs('.ab-progress');
-    const doneEl = qs('.ab-done', root);
-    const areaEl = qs('.ab-pair-area', root);
-    const seedEl = qs('.ab-seed-value', root);
-    const leftLink = qs('.ab-side[data-side="left"]', root);
-    const rightLink = qs('.ab-side[data-side="right"]', root);
-    const leftImg = leftLink ? leftLink.querySelector('img') : null;
-    const rightImg = rightLink ? rightLink.querySelector('img') : null;
-    const voteButtons = qsa('.ab-vote', root);
-    const revealEl = qs('.ab-reveal', root);
-    const revealLineEl = qs('.ab-reveal-line', root);
-    const nextBtn = qs('.ab-next', root);
-
-    function updateProgress() {
-      if (progressEl) progressEl.textContent = judged + ' / ' + total;
-    }
-
-    function setButtonsDisabled(disabled) {
-      voteButtons.forEach(function (b) { b.disabled = disabled; });
-    }
-
-    function renderCurrent() {
-      if (revealEl) revealEl.hidden = true;
-      if (index >= pairs.length) {
-        if (areaEl) areaEl.hidden = true;
-        if (doneEl) doneEl.hidden = false;
-        return;
-      }
-      const pair = pairs[index];
-      if (seedEl) seedEl.textContent = String(pair.seed);
-      if (leftImg) leftImg.src = pair.left.image_url;
-      if (leftLink) leftLink.href = pair.left.image_url;
-      if (rightImg) rightImg.src = pair.right.image_url;
-      if (rightLink) rightLink.href = pair.right.image_url;
-      setButtonsDisabled(false);
-    }
-
-    // reveal.render_diff の各行を "column: baseline → arm"（delta 付きは "column: <delta>"）に
-    // まとめる。POST の 409（既に判定済み）は response body を持たないため、成功時のみ通る整形。
-    function formatReveal(reveal) {
-      var line = 'A = #' + reveal.left.run_index + ' (' + reveal.left.role + ') · B = #' + reveal.right.run_index + ' (' + reveal.right.role + ')';
-      if (reveal.render_diff && reveal.render_diff.length > 0) {
-        reveal.render_diff.forEach(function (d) {
-          if (d.delta) {
-            line += ' · ' + d.column + ': ' + d.delta;
-          } else {
-            line += ' · ' + d.column + ': ' + (d.baseline == null ? '—' : d.baseline) + ' → ' + (d.arm == null ? '—' : d.arm);
-          }
-        });
-      } else {
-        line += ' · 事実の差なし';
-      }
-      return line;
-    }
-
-    function showReveal(text) {
-      if (revealLineEl) revealLineEl.textContent = text;
-      if (revealEl) revealEl.hidden = false;
-    }
-
-    function advance() {
-      index += 1;
-      renderCurrent();
-    }
-
-    async function vote(verdict) {
-      const pair = pairs[index];
-      if (!pair || inFlight) return;
-      inFlight = true;
-      setButtonsDisabled(true);
-      try {
-        const res = await api('/api/v1/experiments/' + experimentId + '/judgments', 'POST', {
-          baseline_run_id: baselineRunId,
-          arm_run_id: armRunId,
-          seed: pair.seed,
-          left_generation_id: pair.left.id,
-          right_generation_id: pair.right.id,
-          verdict: verdict,
-        });
-        judged += 1;
-        updateProgress();
-        showReveal(formatReveal(res.reveal));
-        track('judge.pick', { experiment_id: experimentId, verdict: verdict, seed: pair.seed, index: index, judged: judged });
-      } catch (e) {
-        if (e.status === 409) {
-          judged += 1;
-          updateProgress();
-          showReveal('already judged');
-          track('judge.pick', { experiment_id: experimentId, verdict: verdict, seed: pair.seed, index: index, judged: judged, duplicate: true });
-          return;
-        }
-        trackError('judge.pick', e, { experiment_id: experimentId, verdict: verdict, seed: pair.seed, index: index });
-        alert('判定できません: ' + e.message);
-        setButtonsDisabled(false);
-      } finally {
-        inFlight = false;
-      }
-    }
-
-    voteButtons.forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        vote(btn.getAttribute('data-verdict'));
-      });
-    });
-
-    if (nextBtn) {
-      nextBtn.addEventListener('click', function () {
-        advance();
-      });
-    }
-
-    document.addEventListener('keydown', function (ev) {
-      if (!areaEl || areaEl.hidden) return;
-      if (ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA')) return;
-      if (revealEl && !revealEl.hidden) {
-        if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') {
-          ev.preventDefault();
-          advance();
-        }
-        return;
-      }
-      if (ev.key === '1' || ev.key === 'ArrowLeft') vote('left');
-      else if (ev.key === '2' || ev.key === 'ArrowRight') vote('right');
-      else if (ev.key === '0' || ev.key === 't' || ev.key === 'T') vote('tie');
-    });
-
-    updateProgress();
-    renderCurrent();
-  }
-
-  // Fires on submit before the normal GET navigation happens; preventDefault is intentionally not called.
   function initGalleryFilter() {
     document.addEventListener('submit', function (ev) {
       const form = ev.target.closest('.filter-form');
@@ -8019,8 +7649,6 @@ export const appJs = `
     initSafetyTagsMore();
     initCompareCols();
     initCompareSame();
-    initExperimentStatus();
-    initAbJudge();
   });
 })();
 `;

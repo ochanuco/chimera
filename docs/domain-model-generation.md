@@ -6,8 +6,8 @@ Generation と、それに付くものや他の Generation との関係のモデ
 
 生成画像そのものの永続単位です。
 
-1 Generation は必ず1 Requestに属します。別の Experiment
-で再利用しても、元の Request 所属は変更しません。
+1 Generation は必ず1 Requestに属します。別の Request の素材に
+再利用しても、元の Request 所属は変更しません。
 
 `refines_generation_id` は仕上げ元の Generation です。ingest 時に Job の `source_generation_id` から写し、raw の
 Generation は NULL です。
@@ -63,7 +63,7 @@ cron trigger の `scheduled` ハンドラが R2 から消し、`original_purged_
 | 価値の印がある Generation の祖先（`refines_generation_id` を根まで辿った全部） | 印のある絵への dof や、saturation への deliver は、worker が下の絵を読むため |
 | kind `import` の Generation | 写真ページとワークベンチの背景が選ぶ写真 |
 | 木のどれかが 14 日以内に作られた、木のワークベンチが 14 日以内に触られた、木のどれかを queued / running の Request が読む（`$.generation_id`、`$.options.photo`、`$.references[*].generation_id`、`reroll_of_generation_id`） | 作業中の木 |
-| pin（`preset_references` の両列）、Preset の起点、Experiment の base、ExperimentRun、PairwiseJudgment から参照されている Generation | 記録が指す絵 |
+| pin（`preset_references` の両列）、Preset の起点から参照されている Generation | 記録が指す絵 |
 
 消えるのは、印のある絵につながらない枝（試して捨てた下書きや加工）です。
 
@@ -297,7 +297,6 @@ FK 整合性を維持するため、assignment は対象ごとに分けます。
 
 ``` text
 generation_tags
-experiment_tags
 ```
 
 Tag は rename / delete 可能です。
@@ -344,12 +343,7 @@ metadata を読んで改善案を設計する側であり、Rating を書き込�
 
 Bookmark は「後から素早く呼び出す」ための状態です。
 
-以下すべてに対応します。
-
-``` text
-Generation
-Experiment
-```
+Generation に付けます。
 
 Favorite ではなく Bookmark と呼びます。品質評価の段階ではありません。
 「超気に入った」Generation は再利用したい Generation と実質同じ集合なので、

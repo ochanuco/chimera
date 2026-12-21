@@ -32,7 +32,7 @@ export interface CompareItem extends GenerationCardData {
   patches: unknown[];
   semantic: CompareSemantic | null;
   render_facts: RenderFacts | null;
-  /** 結果の Generation がまだ無い列。画像もセル値も持たず、差分の対象にならない（Experiment Detail の Run 列）。 */
+  /** 結果の Generation がまだ無い列。画像もセル値も持たず、差分の対象にならない（結果待ちの列）。 */
   placeholder?: boolean;
 }
 
@@ -345,8 +345,8 @@ function CompareTable({ items, rows, headers }: { items: CompareItem[]; rows: Co
   );
 }
 
-/** 2 列以上の Compare 本体（カード・全列同一バー・差分表）。/compare と Experiment Detail が共有する。
- * headers があれば各列の見出し（Experiment では arm 名）としてカードと表ヘッダに出す。 */
+/** 2 列以上の Compare 本体（カード・全列同一バー・差分表）。/compare が使う。
+ * headers があれば各列の見出しとしてカードと表ヘッダに出す。 */
 export function CompareView({ items, headers }: { items: CompareItem[]; headers?: string[] }) {
   const changeRows: CompareRow[] = [];
   const rows: CompareRow[] = [];

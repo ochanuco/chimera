@@ -15,7 +15,6 @@ interface RequestBody {
   status: string;
   payload: Record<string, unknown>;
   recipe_ref: string;
-  run_id: string | null;
   worker_id: string | null;
   attempt: number;
   max_attempts: number;
@@ -28,24 +27,6 @@ interface RequestBody {
   created_by: string;
   created_at: string;
   updated_at: string;
-}
-
-function uniqueName(prefix: string): string {
-  return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
-}
-
-async function createExperiment(overrides: Record<string, unknown> = {}) {
-  return postJson<{ id: string; short_id: string; status: string }>('/api/v1/experiments', {
-    name: uniqueName('exp'),
-    ...overrides,
-  });
-}
-
-async function createRun(experimentId: string, overrides: Record<string, unknown> = {}) {
-  return postJson<{ id: string; request_id: string | null }>(
-    `/api/v1/experiments/${experimentId}/runs`,
-    overrides,
-  );
 }
 
 function deliverRequestBody(generationId: string, overrides: Record<string, unknown> = {}) {
@@ -191,7 +172,7 @@ describe('POST /api/v1/requests', () => {
     expect(count?.n).toBe(0);
   });
 
-  it('recipe_ref defaults to the REQUESTS_DEFAULT_RECIPE_REF var (production), for POST and for run auto-provisioning', async () => {
+  it('recipe_ref defaults to the REQUESTS_DEFAULT_RECIPE_REF var (production)', async () => {
     const { generation } = await createGeneration();
     const posted = await createDeliverRequest(generation.id);
     expect(posted.status).toBe(201);
@@ -199,50 +180,8 @@ describe('POST /api/v1/requests', () => {
 
     const explicit = await createDeliverRequest(generation.id, { recipe_ref: 'dev/x' });
     expect(explicit.body.recipe_ref).toBe('dev/x');
-
-    const exp = await createExperiment({ base_recipe: 'yukari' });
-    const run = await createRun(exp.body.id, {});
-    const auto = await getJson<{ items: RequestBody[] }>(`/api/v1/requests?run_id=${run.body.id}`);
-    expect(auto.body.items[0]!.recipe_ref).toBe('production');
   });
 
-  it('generate: payload.experiment.run_id belonging to a different experiment is a 400', async () => {
-    const expA = await createExperiment();
-    const expB = await createExperiment();
-    const run = await createRun(expA.body.id);
-
-    const res = await postJson(
-      '/api/v1/requests',
-      generateRequestBody({
-        payload: {
-          schema_version: 1,
-          request: { instruction: 'x', count: 1 },
-          generation: { recipe: 'yukari', parameters: {} },
-          experiment: { experiment_id: expB.body.id, run_id: run.body.id },
-        },
-      }),
-    );
-    expect(res.status).toBe(400);
-  });
-
-  it('generate: resolves and records run_id when payload.experiment matches', async () => {
-    const exp = await createExperiment();
-    const run = await createRun(exp.body.id);
-
-    const res = await postJson<RequestBody>(
-      '/api/v1/requests',
-      generateRequestBody({
-        payload: {
-          schema_version: 1,
-          request: { instruction: 'x', count: 1 },
-          generation: { recipe: 'yukari', parameters: {} },
-          experiment: { experiment_id: exp.body.id, run_id: run.body.id },
-        },
-      }),
-    );
-    expect(res.status).toBe(201);
-    expect(res.body.run_id).toBe(run.body.id);
-  });
 });
 
 describe('POST /api/v1/requests/claim', () => {
@@ -352,8 +291,6 @@ describe('POST /api/v1/requests/claim', () => {
   });
 
   it('kinds filter: only claims rows of the requested kind', async () => {
-    const exp = await createExperiment();
-    const run = await createRun(exp.body.id);
     // generate created first (older), but kinds filter should skip it.
     await postJson(
       '/api/v1/requests',
@@ -362,7 +299,6 @@ describe('POST /api/v1/requests/claim', () => {
           schema_version: 1,
           request: { instruction: 'x', count: 1 },
           generation: { recipe: 'yukari', parameters: {} },
-          experiment: { experiment_id: exp.body.id, run_id: run.body.id },
         },
       }),
     );
@@ -530,8 +466,6 @@ describe('PATCH /api/v1/requests/{id}', () => {
   });
 
   it('done: requires result and stores it', async () => {
-    const exp = await createExperiment();
-    const run = await createRun(exp.body.id);
     const generateReq = await postJson<RequestBody>(
       '/api/v1/requests',
       generateRequestBody({
@@ -539,7 +473,6 @@ describe('PATCH /api/v1/requests/{id}', () => {
           schema_version: 1,
           request: { instruction: 'x', count: 1 },
           generation: { recipe: 'yukari', parameters: {} },
-          experiment: { experiment_id: exp.body.id, run_id: run.body.id },
         },
       }),
     );
@@ -556,8 +489,6 @@ describe('PATCH /api/v1/requests/{id}', () => {
     expect(done.status).toBe(200);
     expect(done.body.status).toBe('done');
     expect(done.body.result).toEqual({ generation_ids: [] });
-    const updatedRun = await getJson<Record<string, unknown>>(`/api/v1/experiment-runs/${run.body.id}`);
-    expect(updatedRun.body).not.toHaveProperty('batch_id');
   });
 
   it('failed: requires error, sets finished_at', async () => {
@@ -581,9 +512,7 @@ describe('PATCH /api/v1/requests/{id}', () => {
 });
 
 describe('GET /api/v1/requests', () => {
-  it('filters by status, kind, run_id, generation_id (short_id), and pending=true', async () => {
-    const exp = await createExperiment();
-    const run = await createRun(exp.body.id);
+  it('filters by status, kind, generation_id (short_id), and pending=true', async () => {
     const generateReq = await postJson<RequestBody>(
       '/api/v1/requests',
       generateRequestBody({
@@ -591,7 +520,6 @@ describe('GET /api/v1/requests', () => {
           schema_version: 1,
           request: { instruction: 'x', count: 1 },
           generation: { recipe: 'yukari', parameters: {} },
-          experiment: { experiment_id: exp.body.id, run_id: run.body.id },
         },
       }),
     );
@@ -617,9 +545,6 @@ describe('GET /api/v1/requests', () => {
     const deliverList = await getJson<{ items: RequestBody[] }>('/api/v1/requests?kind=deliver&limit=200');
     expect(deliverList.body.items.every((r) => r.kind === 'deliver')).toBe(true);
     expect(deliverList.body.items.map((r) => r.id)).toEqual(expect.arrayContaining([deliverA.body.id, deliverB.body.id]));
-
-    const runList = await getJson<{ items: RequestBody[] }>(`/api/v1/requests?run_id=${run.body.id}`);
-    expect(runList.body.items.map((r) => r.id)).toEqual([generateReq.body.id]);
 
     // generation_id, resolved by short_id even though the request stored the UUID
     const byShortId = await getJson<{ items: RequestBody[] }>(`/api/v1/requests?generation_id=${gA.short_id}`);
@@ -660,7 +585,6 @@ interface RequestSummaryBody {
   groups: {
     key: string;
     request: { id: string; short_id: string | null; thumbnail_generation_short_id: string | null } | null;
-    experiment: { id: string; short_id: string } | null;
     href: string | null;
     kinds: Record<string, number>;
     counts: { queued: number; running: number; failed: number };
@@ -737,32 +661,4 @@ describe('GET /api/v1/requests/summary', () => {
     expect(alone.kinds.deliver).toBe(1);
   });
 
-  it('groups generate requests with a run_id by their experiment', async () => {
-    const exp = await createExperiment();
-    const runA = await createRun(exp.body.id);
-    const runB = await createRun(exp.body.id);
-    for (const run of [runA, runB]) {
-      const res = await postJson(
-        '/api/v1/requests',
-        generateRequestBody({
-          payload: {
-            schema_version: 1,
-            request: { instruction: 'x', count: 1 },
-            generation: { recipe: 'yukari', parameters: {} },
-            experiment: { experiment_id: exp.body.id, run_id: run.body.id },
-          },
-        }),
-      );
-      expect(res.status).toBe(201);
-    }
-
-    const res = await getJson<RequestSummaryBody>('/api/v1/requests/summary');
-    expect(res.body.counts.queued).toBe(2);
-    expect(res.body.groups).toHaveLength(1);
-    const group = res.body.groups[0]!;
-    expect(group.key).toBe(`experiment:${exp.body.id}`);
-    expect(group.experiment).toEqual({ id: exp.body.id, short_id: exp.body.short_id });
-    expect(group.href).toBe(`/experiments/${exp.body.short_id}`);
-    expect(group.kinds.generate).toBe(2);
-  });
 });

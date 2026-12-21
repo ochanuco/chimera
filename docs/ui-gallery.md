@@ -219,7 +219,7 @@ request live更新と同じ指数バックオフ（1s→2s→…上限30s）で�
 ### GenerationCard
 
 Generation のサムネイルはどのページも`GenerationCard`（`src/ui/components/GenerationCard.tsx`）で出します。ギャラリー・ブックマーク・
-Compare の列・実験のマトリクスと Run・[絵柄チェック](ui-workbench.md#絵柄チェック)の pin と結果・[`/work`](ui-workbench.md#work)・ワークベンチの候補の帯が使い、
+Compare の列・[絵柄チェック](ui-workbench.md#絵柄チェック)の pin と結果・[`/work`](ui-workbench.md#work)・ワークベンチの候補の帯が使い、
 どこでも short_id のコピー・bookmark・rating をその場で操作できます。rating / bookmark / コピーは class と data 属性を拾う
 ページ共通の委譲ハンドラが動かすので、カードごとの JS はありません。bookmark を切り替えると同じ Generation の bookmark ボタンを
 すべて揃え、`chimera:bookmark` を投げます（rating の`chimera:rating`と同じ）。

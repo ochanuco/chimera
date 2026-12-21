@@ -29,74 +29,6 @@ export type Rating = 'bad' | 'neutral' | 'good';
 export type Actor = 'human' | 'claude';
 export type CreatedBy = 'human' | 'claude';
 
-export type ExperimentStatus = 'active' | 'stabilized' | 'promoted' | 'abandoned';
-export type PromotionStatus = 'proposed' | 'applied' | 'rejected';
-
-export interface ExperimentRow {
-  id: string;
-  short_id: string;
-  name: string;
-  description: string | null;
-  note: string | null;
-  status: ExperimentStatus;
-  base_recipe: string | null;
-  base_parameters_json: string | null;
-  base_generation_id: string | null;
-  bookmark: number;
-  created_at: string;
-  updated_at: string;
-  completed_at: string | null;
-}
-
-export interface ExperimentRunRow {
-  id: string;
-  experiment_id: string;
-  run_index: number;
-  parent_run_id: string | null;
-  generation_id: string | null;
-  overrides_json: string;
-  objective: string | null;
-  evaluation_json: string | null;
-  decision_json: string | null;
-  note: string | null;
-  idempotency_key: string | null;
-  variables_json: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-export type JudgmentVerdict = 'left' | 'right' | 'tie';
-export type JudgmentWinner = 'baseline' | 'arm' | 'tie';
-
-export interface PairwiseJudgmentRow {
-  id: string;
-  experiment_id: string | null;
-  baseline_run_id: string | null;
-  arm_run_id: string | null;
-  seed: number;
-  left_generation_id: string;
-  right_generation_id: string;
-  baseline_generation_id: string;
-  verdict: JudgmentVerdict;
-  judged_at: string;
-}
-
-export interface ExperimentPromotionRow {
-  id: string;
-  experiment_id: string;
-  source_run_id: string | null;
-  promoted_overrides_json: string;
-  status: PromotionStatus;
-  target_repository: string;
-  target_path: string | null;
-  commit_sha: string | null;
-  pull_request_url: string | null;
-  note: string | null;
-  created_at: string;
-  updated_at: string;
-  completed_at: string | null;
-}
-
 export interface ComfyJobRow {
   id: string;
   request_id: string;
@@ -182,7 +114,6 @@ export interface RequestRow {
   payload_json: string;
   payload_hash: string;
   recipe_ref: string;
-  run_id: string | null;
   worker_id: string | null;
   worker_version: string | null;
   attempt: number;
@@ -277,26 +208,3 @@ export interface GenerationSafetyRow {
   tags_json: string;
   rated_at: string;
 }
-
-export type ObservationOutcome = 'accepted' | 'rejected' | 'inconclusive';
-export type ObservationSource = 'import' | 'mcp' | 'gui';
-
-export interface ObservationRow {
-  id: string;
-  character: string;
-  pose: string | null;
-  component: string | null;
-  parameter: string;
-  value: string;
-  outcome: ObservationOutcome;
-  reason: string;
-  seed: number | null;
-  render_id: string | null;
-  generation_ids_json: string | null;
-  recipe: string | null;
-  observed_at: string | null;
-  supersedes_id: string | null;
-  source: ObservationSource;
-  created_at: string;
-}
-

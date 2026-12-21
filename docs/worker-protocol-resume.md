@@ -1,6 +1,6 @@
 # Worker Protocol: 再実行の再開
 
-idempotency による再実行の再開と、ExperimentRun 由来の generate です。
+idempotency による再実行の再開です。
 
 ## idempotency と再実行の再開
 
@@ -8,7 +8,7 @@ idempotency による再実行の再開と、ExperimentRun 由来の generate �
 
 | 対象 | idempotency_key | 備考 |
 |---|---|---|
-| requests 行 | 積む側が作る | GUI はボタン押下ごとに 1 つ生成（`gui:{kind}:{generation_short_id}:{uuid}`）し応答が返るまで再送に使い回す（リロールは元絵と回ごとの `reroll:{元絵の id}:{回番号}`）、brain は request ごとに 1 つ、Run 由来は `run:{run_id}`、[reference_render](worker-protocol-payload-reference.md#reference_render) が積む generate は `reference_render:{reference_render の request id}` |
+| requests 行 | 積む側が作る | GUI はボタン押下ごとに 1 つ生成（`gui:{kind}:{generation_short_id}:{uuid}`）し応答が返るまで再送に使い回す（リロールは元絵と回ごとの `reroll:{元絵の id}:{回番号}`）、brain は request ごとに 1 つ、[reference_render](worker-protocol-payload-reference.md#reference_render) が積む generate は `reference_render:{reference_render の request id}` |
 | Job | `request:{request_id}:job:{index}` | worker が導出。`index` は request 内の 0 始まり |
 | Generation | キー無し。`(comfy_job_id, comfy_output_index)` の unique | `comfy_job_id` は chimera の Job UUID（ComfyUI の prompt_id ではない） |
 
@@ -93,40 +93,3 @@ worker が claim した requests 行（`attempt >= 2`）に対して:
 5. 全 Job が ingested になったら `PATCH /requests/{id}` に `done`
 
 redraw / deliver の再実行も同じ規則です。
-
-## ExperimentRun 由来の generate
-
-案: 一本化する。Run を作ると chimera が `kind = generate` の requests 行を自動起票し、
-worker は requests だけを見ます。
-
-- 起票のタイミングは `POST /api/v1/experiments/{id}/runs`（MCP `create_run` も同じ関数）で、
-  Experiment に `base_recipe` があり status が active / stabilized のときだけ。Run の INSERT と
-  requests 行の INSERT は D1 の batch で 1 トランザクションにし、片方だけが残る状態を
-  作りません。
-  無い Run は起票されず、後から Experiment に `base_recipe` を付けても自動では
-  起票されません（`POST /api/v1/requests` で明示的に積む）。
-- payload は今 `watch.build_request` が Run から組み立てているものと同じ
-  `schema_version: 1` の request.json を chimera 側で作ります。`base_parameters`
-  の `count` を `request.count` に抜き、残りを `generation.parameters` に入れ、
-  `objective` を `request.instruction` と `semantic.summary` に写します。
-  語彙の解釈はしません（詰め替えだけ）。
-- `idempotency_key` は `run:{run_id}`。Run が期限で消えるまで、1 Run につき起票は 1 回です。
-- `GET /api/v1/experiment-runs?pending=true` は残しますが、migration 後は
-  「requests 行を持たない Run」だけを返します。backfill 直後は空で、
-  以後も Run 作成時に自動起票される限り空です。段階 1 の watch（このエンドポイントを
-  poll する版）が移行後も box で動き続けていても、同じ Run を requests 版と二重に
-  実行することはありません。worker の切り替えが済んだら状況確認用の読み取りに留めます。
-- 移行: requests テーブルを作る migration で、結果をまだ持たず Experiment が
-  active / stabilized の既存 Run について requests 行を backfill します
-  （`created_by = system`、payload は同じ規則）。順序は次の通りで、どの時点でも同じ Run を
-  2 つの worker が取ることはありません。
-  1. box で段階 1 の watch を止める（logon タスクを無効化）
-  2. chimera で migration（テーブル作成 + backfill）を適用し、`pending=true` の条件変更を
-     含む Worker を deploy する。この間 box には worker がいない
-  3. box で `comfy-recipes work` を起動する
-  migration と deploy の間に段階 1 の watch が動いていても、`pending=true` は backfill
-  済みの Run を返さないので二重実行にはなりません（1 を省いた場合の保険）。
-
-並存させない理由: worker が 2 つのキューを見ると、優先順位・heartbeat・失敗の記録が
-2 系統になり、段階 3 の push も 2 種類になります。Run から request への詰め替えは
-機械的で、chimera がやっても「判断しない」境界を越えません。

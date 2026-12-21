@@ -1,15 +1,10 @@
 import { Hono, type Context } from 'hono';
 import { internalApiRequest } from '../lib/internal-api';
-import { getGenerationByIdOrShortId, resolveGenerationShortIds, resolveRequestThumbnails, resolveRunRequests } from '../lib/db';
+import { getGenerationByIdOrShortId, resolveGenerationShortIds, resolveRequestThumbnails } from '../lib/db';
 import { generationImageUrl, generationPreviewUrl } from '../lib/serialize';
-import { listBookmarkedExperiments, listWorkSources, WORK_SOURCES_PAGE_SIZE } from '../lib/ui-queries';
+import { listWorkSources, WORK_SOURCES_PAGE_SIZE } from '../lib/ui-queries';
 import { GalleryPage, GalleryCards, GallerySlotCards, type GalleryFilters, type GalleryItem } from '../ui/pages/Gallery';
 import type { GalleryView } from '../ui/components/ViewSwitch';
-import { ExperimentsPage, type ExperimentListItem } from '../ui/pages/Experiments';
-import { EXPERIMENT_STATUSES } from '../lib/experiment-status';
-import { ExperimentDetailPage, type ExperimentDetailData, type ExperimentJudgmentSummary } from '../ui/pages/ExperimentDetail';
-import { ExperimentAbPage, type AbPair, type ExperimentAbData } from '../ui/pages/ExperimentAb';
-import { judgedSeedsForPair } from '../lib/judgments';
 import { BookmarkCards, BookmarksPage } from '../ui/pages/Bookmarks';
 import { ComparePage } from '../ui/pages/Compare';
 import { StatsPage } from '../ui/pages/Stats';
@@ -33,9 +28,9 @@ import { getRerollState } from '../lib/reroll';
 import { StyleCheckPage, type StyleCheckNode, type StyleCheckPoseView } from '../ui/pages/StyleCheck';
 import { decodeCursor, queryTimeline } from '../lib/generations';
 import { slotEndIso, slotStartIso } from '../lib/timeline';
-import { buildCompareItems, buildExperimentCompare, parseSeedQuery } from '../lib/compare-items';
+import { buildCompareItems } from '../lib/compare-items';
 import { defaultRecipeRef } from '../lib/requests';
-import { STYLE_CHECK_RECIPE, loadPoseSweep, loadStyleCheckRows } from '../lib/style-check';
+import { STYLE_CHECK_RECIPE, loadStyleCheckRows } from '../lib/style-check';
 import {
   findBackdrops,
   findStageFrameDefaults,
@@ -53,7 +48,7 @@ import { planTrain } from '../lib/train';
 import { listRequests } from '../lib/requests';
 import { TrainsPage } from '../ui/pages/Trains';
 import type { RecipeCatalogDoc } from '../schemas/catalogs';
-import type { AppEnv, ExperimentRunRow, GenerationRow, RequestRow } from '../types';
+import type { AppEnv, GenerationRow, RequestRow } from '../types';
 import type { GenerationCardData } from '../ui/components/GenerationCard';
 import type { OutlineStyle } from '../ui/components/OutlineEditor';
 
@@ -247,164 +242,6 @@ pages.get('/b/:shortId', async (c) => {
   return c.redirect(`/g/${firstGenerationShortId}`, 302);
 });
 
-pages.get('/experiments', async (c) => {
-  // 未知の status を転送すると API が 400 を返し描画できなくなるため、候補外は指定なし扱いにする。
-  const statusParam = c.req.query('status');
-  const status = statusParam && (EXPERIMENT_STATUSES as readonly string[]).includes(statusParam)
-    ? statusParam
-    : undefined;
-  const bookmarkOnly = c.req.query('bookmark') === 'true';
-  const params = new URLSearchParams();
-  if (status) params.set('status', status);
-  if (bookmarkOnly) params.set('bookmark', 'true');
-
-  const res = await internalApiRequest(c, `/api/v1/experiments?${params.toString()}`);
-  const data = (await res.json()) as { items: ExperimentListItem[] };
-  return c.html(<ExperimentsPage path={c.req.path} items={data.items} status={status} />);
-});
-
-pages.get('/experiments/:id', async (c) => {
-  const id = c.req.param('id');
-  const res = await internalApiRequest(c, `/api/v1/experiments/${id}`);
-  if (res.status === 404) {
-    return c.html(<NotFoundPage what="Experiment" />, 404);
-  }
-  const data = (await res.json()) as ExperimentDetailData;
-  const judgmentsRes = await internalApiRequest(c, `/api/v1/experiments/${id}/judgments/summary`);
-  const judgments = (await judgmentsRes.json()) as ExperimentJudgmentSummary;
-  const baseGenerationShortIds = await resolveGenerationShortIds(
-    c.env.DB,
-    data.base_generation_id ? [data.base_generation_id] : [],
-  );
-  const experiment: ExperimentDetailData = {
-    ...data,
-    base_generation_short_id: data.base_generation_id ? baseGenerationShortIds.get(data.base_generation_id) ?? null : null,
-  };
-  const compare = await buildExperimentCompare(
-    c.env.DB,
-    experiment.runs,
-    experiment.base_parameters,
-    parseSeedQuery(c.req.query('seed')),
-    new URL(c.req.url).origin,
-  );
-  return c.html(<ExperimentDetailPage path={c.req.path} experiment={experiment} judgments={judgments} compare={compare} />);
-});
-
-pages.get('/experiments/:id/ab', async (c) => {
-  const id = c.req.param('id');
-  const experimentRes = await internalApiRequest(c, `/api/v1/experiments/${id}`);
-  if (experimentRes.status === 404) {
-    return c.html(<NotFoundPage what="Experiment" />, 404);
-  }
-  const experiment = (await experimentRes.json()) as ExperimentDetailData;
-
-  const db = c.env.DB;
-  const origin = new URL(c.req.url).origin;
-  const baselineId = c.req.query('baseline');
-  const armId = c.req.query('arm');
-
-  let warning: string | null = null;
-  let baselineRun: ExperimentRunRow | null = null;
-  let armRun: ExperimentRunRow | null = null;
-  let baselineRequestId: string | null = null;
-  let armRequestId: string | null = null;
-
-  if (!baselineId || !armId) {
-    warning = 'Select a baseline and an arm run.';
-  } else if (baselineId === armId) {
-    warning = 'baseline and arm must be different runs.';
-  } else {
-    const [b, a] = await Promise.all([
-      db.prepare('SELECT * FROM experiment_runs WHERE id = ?').bind(baselineId).first<ExperimentRunRow>(),
-      db.prepare('SELECT * FROM experiment_runs WHERE id = ?').bind(armId).first<ExperimentRunRow>(),
-    ]);
-    if (!b || !a) {
-      warning = 'Select a baseline and an arm run.';
-    } else if (b.experiment_id !== experiment.id || a.experiment_id !== experiment.id) {
-      warning = 'baseline / arm run belongs to a different experiment.';
-    } else {
-      const requestByRunId = await resolveRunRequests(db, [b.id, a.id]);
-      baselineRequestId = requestByRunId.get(b.id)?.id ?? null;
-      armRequestId = requestByRunId.get(a.id)?.id ?? null;
-      if (!baselineRequestId || !armRequestId) {
-        warning = 'baseline and arm runs must both have a request attached.';
-      } else if (baselineRequestId === armRequestId) {
-        warning = 'baseline and arm runs share the same request.';
-      } else {
-        baselineRun = b;
-        armRun = a;
-      }
-    }
-  }
-
-  let pairs: AbPair[] = [];
-  let judgedCount = 0;
-  let totalSeeds = 0;
-
-  if (baselineRun && armRun) {
-    const seedRows =
-      'SELECT id, seed, original_purged_at FROM generations WHERE request_id = ? AND seed IS NOT NULL ORDER BY created_at ASC, id ASC';
-    const [baselineGens, armGens, judgedSeeds] = await Promise.all([
-      db.prepare(seedRows).bind(baselineRequestId).all<{ id: string; seed: number; original_purged_at: string | null }>(),
-      db.prepare(seedRows).bind(armRequestId).all<{ id: string; seed: number; original_purged_at: string | null }>(),
-      judgedSeedsForPair(db, baselineRun.id, armRun.id),
-    ]);
-
-    // multi-output job の複数枚は先頭の1枚 (created_at, id 昇順) だけを A/B の対象にする。
-    const firstBySeed = (
-      rows: { id: string; seed: number; original_purged_at: string | null }[],
-    ): Map<number, { id: string; purged: boolean }> => {
-      const map = new Map<number, { id: string; purged: boolean }>();
-      for (const row of rows) {
-        if (!map.has(row.seed)) map.set(row.seed, { id: row.id, purged: row.original_purged_at !== null });
-      }
-      return map;
-    };
-    const baselineBySeed = firstBySeed(baselineGens.results ?? []);
-    const armBySeed = firstBySeed(armGens.results ?? []);
-
-    const commonSeeds = Array.from(baselineBySeed.keys())
-      .filter((seed) => armBySeed.has(seed))
-      .sort((x, y) => x - y);
-
-    totalSeeds = commonSeeds.length;
-    judgedCount = judgedSeeds.size;
-
-    const imageUrlFor = (gen: { id: string; purged: boolean }) =>
-      gen.purged ? generationPreviewUrl(origin, gen.id) : generationImageUrl(origin, gen.id);
-
-    pairs = commonSeeds
-      .filter((seed) => !judgedSeeds.has(seed))
-      .map((seed) => {
-        const baselineGen = baselineBySeed.get(seed)!;
-        const armGen = armBySeed.get(seed)!;
-        // 表示の左右はブラウザに judgment を推測させないよう毎回サーバー側で決める。
-        const baselineOnLeft = Math.random() < 0.5;
-        const leftGen = baselineOnLeft ? baselineGen : armGen;
-        const rightGen = baselineOnLeft ? armGen : baselineGen;
-        return {
-          seed,
-          left: { id: leftGen.id, image_url: imageUrlFor(leftGen) },
-          right: { id: rightGen.id, image_url: imageUrlFor(rightGen) },
-        };
-      });
-  }
-
-  const data: ExperimentAbData = {
-    experiment: { id: experiment.id, short_id: experiment.short_id, name: experiment.name },
-    baseline_run_id: baselineRun?.id ?? null,
-    arm_run_id: armRun?.id ?? null,
-    baseline_run_index: baselineRun?.run_index ?? null,
-    arm_run_index: armRun?.run_index ?? null,
-    warning,
-    pairs,
-    judged_count: judgedCount,
-    total_seeds: totalSeeds,
-  };
-
-  return c.html(<ExperimentAbPage path={c.req.path} data={data} />);
-});
-
 pages.get('/bookmarks', async (c) => {
   const q = c.req.query();
   const view = parseGalleryView(q.view, 'refined');
@@ -431,13 +268,11 @@ pages.get('/bookmarks', async (c) => {
     return c.html(<BookmarkCards generations={genData.items} nextCursor={genData.next_cursor} view={view} />);
   }
 
-  const bookmarkedExperiments = await listBookmarkedExperiments(c.env.DB);
   return c.html(
     <BookmarksPage
       path={c.req.path}
       generations={genData.items}
       nextCursor={genData.next_cursor}
-      experiments={bookmarkedExperiments}
       view={view}
     />,
   );
@@ -461,9 +296,6 @@ pages.get('/check', async (c) => {
   const gitCommit = catalog?.row.git_commit ?? null;
 
   const { rows, vocab, labels } = await loadStyleCheckRows(c.env.DB, recipe, recipeRef);
-  const sweepParam = c.req.query('sweep');
-  const sweep = sweepParam ? await loadPoseSweep(c.env.DB, sweepParam) : null;
-  if (sweep) for (const row of rows) row.request = sweep.requests.get(row.pose) ?? null;
 
   const resultIds = rows.map((r) => (r.request ? resolveDoneGenerationId(r.request) : null));
   const variantResultIds = rows.map((r) => r.variants.map((v) => (v.request ? resolveDoneGenerationId(v.request) : null)));
@@ -489,7 +321,6 @@ pages.get('/check', async (c) => {
     prompt_diff: row.prompt_diff,
     request: row.request ? requestView(row.request) : null,
     result: resultIds[i] ? nodeById.get(resultIds[i]!) ?? null : null,
-    excluded: sweep ? !sweep.requests.has(row.pose) : false,
     framing: row.framing,
     variants: row.variants.map((v, j) => {
       const id = variantResultIds[i]![j];
@@ -508,7 +339,6 @@ pages.get('/check', async (c) => {
       angleLabels={labels.angle}
       framingLabels={labels.framing}
       selectedPose={c.req.query('pose') ?? null}
-      sweep={sweep ? { short_id: sweep.short_id, name: sweep.name, patches: sweep.patches } : null}
     />,
   );
 });
