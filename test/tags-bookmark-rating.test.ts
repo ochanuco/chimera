@@ -210,26 +210,40 @@ describe('lora:train tag', () => {
     await rate(raw.id, 'good');
     await postJson(`/api/v1/generations/${raw.id}/tags`, { name });
 
-    const list = await getJson<{ items: { id: string; lora_train: { id: string; on: boolean } | null }[] }>('/api/v1/generations?limit=200');
+    const list = await getJson<{ items: { id: string; lora_train: { id: string; on: boolean; good: boolean } | null }[] }>('/api/v1/generations?limit=200');
     const byId = new Map(list.body.items.map((i) => [i.id, i.lora_train]));
-    expect(byId.get(raw.id)).toEqual({ id: raw.id, on: true });
-    expect(byId.get(tip.id)).toEqual({ id: raw.id, on: true });
+    expect(byId.get(raw.id)).toEqual({ id: raw.id, on: true, good: true });
+    expect(byId.get(tip.id)).toEqual({ id: raw.id, on: true, good: true });
     expect(byId.get(photo.id)).toBeNull();
   });
 
-  it('offers the button only for a good chain, or when the tag is already on', async () => {
+  it('offers the button for an unrated chain with its original kept, and when the tag is already on', async () => {
     const { generation: raw } = await createGeneration();
     const tip = await refinedFrom(raw.id);
     const listed = async () =>
-      (await getJson<{ items: { id: string; lora_train: { id: string; on: boolean } | null }[] }>('/api/v1/generations?limit=200')).body.items.find((i) => i.id === tip.id)!.lora_train;
-    expect(await listed()).toBeNull();
-    expect(await (await req(`/g/${tip.short_id}`)).text()).not.toContain('lora-train-btn');
+      (await getJson<{ items: { id: string; lora_train: { id: string; on: boolean; good: boolean } | null }[] }>('/api/v1/generations?limit=200')).body.items.find((i) => i.id === tip.id)!.lora_train;
+    expect(await listed()).toEqual({ id: raw.id, on: false, good: false });
+    expect(await (await req(`/g/${tip.short_id}`)).text()).toContain(`data-pressed="false" aria-pressed="false" data-good="false" data-generation-id="${tip.id}"`);
 
+    await rate(tip.id, 'good');
+    expect(await listed()).toEqual({ id: raw.id, on: false, good: true });
+    await postJson(`/api/v1/generations/${raw.id}/tags`, { name });
+    await rate(tip.id, null);
+    expect(await listed()).toEqual({ id: raw.id, on: true, good: false });
+    expect(await (await req(`/g/${tip.short_id}`)).text()).toContain(`lora-train-btn" data-id="${raw.id}" data-pressed="true"`);
+  });
+
+  it('offers no button for an unrated chain whose original was purged, unless tagged', async () => {
+    const { generation: raw } = await createGeneration();
     await rate(raw.id, 'good');
     await postJson(`/api/v1/generations/${raw.id}/tags`, { name });
     await rate(raw.id, null);
-    expect(await listed()).toEqual({ id: raw.id, on: true });
-    expect(await (await req(`/g/${tip.short_id}`)).text()).toContain(`lora-train-btn" data-id="${raw.id}" data-pressed="true"`);
+    await env.DB.prepare('UPDATE generations SET original_purged_at = ? WHERE id = ?').bind('2026-01-01T00:00:00.000Z', raw.id).run();
+    const listed = async () =>
+      (await getJson<{ items: { id: string; lora_train: { id: string; on: boolean; good: boolean } | null }[] }>('/api/v1/generations?limit=200')).body.items.find((i) => i.id === raw.id)!.lora_train;
+    expect(await listed()).toEqual({ id: raw.id, on: true, good: false });
+    await del(`/api/v1/generations/${raw.id}/tags/by-name/${encodeURIComponent(name)}`);
+    expect(await listed()).toBeNull();
   });
 
   it('renders the button on gallery cards and detail pages with the root id', async () => {
@@ -238,6 +252,7 @@ describe('lora:train tag', () => {
     await rate(raw.id, 'good');
     const gallery = await (await req('/gallery?limit=200')).text();
     expect(gallery).toContain(`class="lora-train-btn card-train-btn" data-id="${raw.id}"`);
+    expect(gallery).toContain(`data-good="true" data-generation-id="${raw.id}"`);
     const detail = await (await req(`/g/${tip.short_id}`)).text();
     expect(detail).toContain(`lora-train-btn" data-id="${raw.id}" data-pressed="false"`);
   });

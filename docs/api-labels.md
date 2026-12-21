@@ -166,7 +166,7 @@ POST の応答の`generation_id`は、タグを付けた Generation の id で�
 元絵が generate でない連鎖（import など）への POST は 400 です。
 元絵かその子孫（redraw・deliver など）のどれかの rating が good で、元絵の original が消されていない（`original_purged_at`が null）ときだけ付けられ、満たさなければ 400 です。外すのはいつでもできます。
 `by-name`で外すときは、指した Generation と、その連鎖の元絵の両方から外します。
-一覧（`GET /api/v1/generations`、`list_generations`）の各`items[]`の`lora_train`は、連鎖の元絵の`{id, on}`で、学習候補にできない連鎖（元絵が generate でない、good の印が無い、original が消えている）は、`lora:train`が付いていなければ`null`です。
+一覧（`GET /api/v1/generations`、`list_generations`）の各`items[]`の`lora_train`は、連鎖の元絵の`{id, on, good}`（`good`は元絵か子孫が good か）で、元絵が generate でない連鎖と original が消えた連鎖は、`lora:train`が付いていなければ`null`です。good でない連鎖も`good: false`で返します。
 Tag本体はrename/delete可能です。
 
 ## Bookmark

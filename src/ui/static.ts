@@ -2058,19 +2058,36 @@ export const appJs = `
   }
 
   function initLoraTrain() {
+    // rating を直接変えたとき、その Generation を指すボタンの good を合わせる
+    document.addEventListener('chimera:rating', function (ev) {
+      qsa('.lora-train-btn[data-generation-id="' + ev.detail.id + '"]').forEach(function (b) {
+        b.setAttribute('data-good', ev.detail.rating === 'good' ? 'true' : 'false');
+      });
+    });
     document.addEventListener('click', async function (ev) {
       const btn = ev.target.closest('.lora-train-btn');
       if (!btn) return;
       const id = btn.getAttribute('data-id');
       const pressed = btn.getAttribute('data-pressed') === 'true';
+      const genId = btn.getAttribute('data-generation-id');
+      const needsGood = !pressed && btn.getAttribute('data-good') !== 'true';
       const base = '/api/v1/generations/' + id + '/tags';
       try {
+        // 学習セットは good の連鎖だけなので、押された Generation を先に good にしてからタグを付ける
+        if (needsGood) {
+          await api('/api/v1/generations/' + genId + '/rating', 'PUT', { rating: 'good' });
+          applyRatingToGroups(genId, 'good');
+          document.dispatchEvent(new CustomEvent('chimera:rating', { detail: { id: genId, rating: 'good' } }));
+          track('rating.set', { generation_id: genId, rating: 'good', previous: null, via: 'lora_train' });
+          markGalleryPendingBad(genId, false);
+        }
         if (pressed) await api(base + '/by-name/' + encodeURIComponent('lora:train'), 'DELETE');
         else await api(base, 'POST', { name: 'lora:train', created_by: 'human' });
         // 同じ元絵を指すボタンが複数あっても揃える（bookmark と同じ）
         qsa('.lora-train-btn[data-id="' + id + '"]').forEach(function (b) {
           b.setAttribute('data-pressed', pressed ? 'false' : 'true');
           b.setAttribute('aria-pressed', pressed ? 'false' : 'true');
+          if (needsGood) b.setAttribute('data-good', 'true');
         });
         const count = qs('.lora-train-count');
         if (count) {
