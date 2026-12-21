@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { REFINING_KINDS, type RequestKind } from '../src/lib/kinds';
-import { createGeneration, createRequest, postJson } from './helpers';
+import { clearRequests, createGeneration, createRequest, postJson } from './helpers';
 
 const NAME = '0067_requests_source_delivered.sql';
 
@@ -112,6 +112,9 @@ describe(`migrations/${NAME}`, () => {
 });
 
 describe('the consistency query', () => {
+  beforeEach(clearRequests);
+
+
   it('reports a row whose columns disagree with the old rules', async () => {
     const { generation } = await createGeneration();
     const wrong = await createRequest({ kind: 'deliver', payload: { generation_id: generation.id } });
