@@ -39,8 +39,11 @@ const RESULT = {
 const key = () => crypto.randomUUID();
 const cancel = (id: string) => postJson(`/api/v1/requests/${id}`, { status: 'cancelled' }, 'PATCH');
 
+const rate = (id: string, rating: string | null) => postJson(`/api/v1/generations/${id}/rating`, { rating }, 'PUT');
+
 async function tagRaw(): Promise<string> {
   const { generation } = await createGeneration();
+  await rate(generation.id, 'good');
   await postJson(`/api/v1/generations/${generation.id}/tags`, { name: 'lora:train', created_by: 'human' });
   return generation.id;
 }
@@ -264,6 +267,18 @@ describe('Go: POST /api/v1/trains', () => {
     });
     expect((await postJson(`/api/v1/generations/${photo.id}/tags`, { name: 'lora:train' })).status).toBe(400);
     expect((await plan()).total).toBe(0);
+  });
+
+  it('leaves out a tagged root whose rating was cleared or whose original was purged', async () => {
+    const kept = await tagRaw();
+    const unrated = await tagRaw();
+    const purged = await tagRaw();
+    await rate(unrated, null);
+    await env.DB.prepare('UPDATE generations SET original_purged_at = ? WHERE id = ?').bind('2026-01-01T00:00:00.000Z', purged).run();
+    await seedDone({ ids: [kept, unrated, purged] });
+    expect(await plan()).toMatchObject({ total: 1, added: 0, removed: 2 });
+    const res = await go();
+    expect(res.body.payload.generation_ids).toEqual([kept]);
   });
 
   it('rejects keys the GUI may not choose', async () => {

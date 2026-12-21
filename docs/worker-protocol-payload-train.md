@@ -10,7 +10,7 @@ GPU 機の worker が画風 LoRA を学習する request です。Generation は
 | `name` | string | 版の名前。`<lora>-<積んだ日 JST の YYYYMMDD>`で、同じ名前が既にあれば`-2`、`-3`を付ける |
 | `mode` | `incremental` / `scratch` | 差分学習か、一からの学習か |
 | `parent` | `{request_id, name}` / null | 差分学習の元にした版（終わった train）。`incremental`では必須、`scratch`では null |
-| `generation_ids` | string[] | 積んだ時点で`lora:train`が付いていた raw（generate が産んだ元絵）の id。1 件以上で、重複しない |
+| `generation_ids` | string[] | 積んだ時点で`lora:train`が付いていた raw（generate が産んだ元絵）のうち、自分か子孫が good で original が残っているものの id。1 件以上で、重複しない |
 | `epochs` | int（1〜100） | 周回数。省略すると作成時に mode の既定（差分 4、一から 10）で埋め、保存する payload には必ず入る |
 
 未知のキーは 400 です。

@@ -226,6 +226,7 @@ Compare の列・[絵柄チェック](ui-workbench.md#絵柄チェック)の pin
 
 -   `学`ボタン: rating と bookmark の間に置く学習候補の切り替え（`lora_train`を持つ一覧のカード、つまりギャラリーとブックマークだけ）。
     押すとその Generation の連鎖の元絵に`lora:train`を付け外しし、同じ元絵を指すボタンをすべて揃えます。
+    連鎖に good が無い、または元絵の original が消えているカードには、`lora:train`が付いていないかぎり出しません。
     元絵が generate でない連鎖には出しません（[Generation Detail](ui-generation-detail.md#generation-detail)）。
 -   `compact`: 帯や行に並べる小さい版。行の文字とボタンを詰め、`✎` / `↻` は省きます。幅は置く側が決めます。
 -   `href`: サムネイルの行き先。既定は`/g/{short_id}`、`/work`では`/work/{short_id}`です。
