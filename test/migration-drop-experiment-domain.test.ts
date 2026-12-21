@@ -26,7 +26,7 @@ describe('migrations/0066 drop the experiment domain', () => {
       'idx_requests_worker_id',
       'idx_requests_short_id',
       'idx_requests_reroll_of',
-      'idx_requests_payload_generation_id',
+      'idx_requests_source_generation_id',
     ]) {
       expect(indexes, expected).toContain(expected);
     }

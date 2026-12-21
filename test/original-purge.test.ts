@@ -105,17 +105,17 @@ describe('which Generations the purge picks', () => {
   });
 
   it.each([
-    ['payload.generation_id', (n: Node) => ({ kind: 'deliver', payload: { generation_id: n.short_id }, reroll: null })],
+    ['payload.generation_id', (n: Node) => ({ kind: 'deliver', payload: { generation_id: n.short_id }, source: n.id, reroll: null })],
     ['payload.options.photo', (n: Node) => ({ kind: 'stage', payload: { generation_id: crypto.randomUUID(), options: { photo: n.short_id } }, reroll: null })],
     ['payload.references[].generation_id', (n: Node) => ({ kind: 'generate', payload: { references: [{ generation_id: n.id, purpose: 'derive' }] }, reroll: null })],
     ['reroll_of_generation_id', (n: Node) => ({ kind: 'generate', payload: {}, reroll: n.id })],
   ])('leaves a tree alone while a queued request reads one of its pictures via %s', async (_label, build) => {
     const root = await node();
     const child = await node({ parent: root });
-    const { kind, payload, reroll } = build(child);
-    await env.DB.prepare(`INSERT INTO requests (id, short_id, kind, status, payload_json, payload_hash, idempotency_key, created_by, created_at, updated_at, reroll_of_generation_id)
-      VALUES (?, ?, ?, 'queued', ?, 'h', ?, 'gui', ?, ?, ?)`)
-      .bind(crypto.randomUUID(), crypto.randomUUID().slice(0, 8), kind, JSON.stringify(payload), crypto.randomUUID(), RECENT, RECENT, reroll)
+    const { kind, payload, reroll, source } = { source: null, ...build(child) };
+    await env.DB.prepare(`INSERT INTO requests (id, short_id, kind, status, payload_json, payload_hash, idempotency_key, created_by, created_at, updated_at, reroll_of_generation_id, source_generation_id)
+      VALUES (?, ?, ?, 'queued', ?, 'h', ?, 'gui', ?, ?, ?, ?)`)
+      .bind(crypto.randomUUID(), crypto.randomUUID().slice(0, 8), kind, JSON.stringify(payload), crypto.randomUUID(), RECENT, RECENT, reroll, source)
       .run();
     const picked = await candidates();
     expect(picked).not.toContain(root.id);

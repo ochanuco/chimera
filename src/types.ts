@@ -140,6 +140,10 @@ export interface RequestRow {
   git_dirty: number | null;
   /** リロールの元絵 (raw Generation) の id。リロールで作られた generate Request だけが持つ。 */
   reroll_of_generation_id: string | null;
+  /** 手を入れた元の絵の UUID。仕上げ元を持たない kind と、元の絵が見つからない旧い行は NULL。 */
+  source_generation_id: string | null;
+  /** 出力が納品済みの絵なら 1。作るときに kind から決める。 */
+  delivered: number;
 }
 
 export interface RecipeCatalogRow {

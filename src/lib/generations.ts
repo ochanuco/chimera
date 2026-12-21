@@ -242,38 +242,28 @@ export interface GenerationRefinementRequestBadge {
 
 /**
  * 各Generationを対象にした最新のrequest (redraw/deliver/repair/masked_redraw、古いfinalizeも) を1クエリで集める。
- * request.payload.generation_id はUUIDでもshort_idでもよい (worker-protocol-payload.md「payload」) ので両方をIN句に渡し、
- * created_at DESCで取って各Generationにつき最初に見つかった行(=最新)だけを採用する。
+ * requests.source_generation_id (UUID) で引き、created_at DESCで取って各Generationにつき最初に見つかった行(=最新)だけを採用する。
  */
 export async function getLatestRefinementRequestsForGenerations(
   db: D1Database,
-  generations: { id: string; short_id: string }[],
+  generations: { id: string }[],
 ): Promise<Map<string, GenerationRefinementRequestBadge>> {
   const result = new Map<string, GenerationRefinementRequestBadge>();
   if (generations.length === 0) return result;
 
-  const targetByPayloadId = new Map<string, string>();
-  const payloadIds: string[] = [];
-  for (const g of generations) {
-    targetByPayloadId.set(g.id, g.id);
-    targetByPayloadId.set(g.short_id, g.id);
-    payloadIds.push(g.id, g.short_id);
-  }
-
-  // D1 の1クエリ bind 数上限をページサイズ x2 で越えうるので、placeholders ではなく json_each の1 bind にまとめる。
+  // D1 の1クエリ bind 数上限をページサイズで越えうるので、placeholders ではなく json_each の1 bind にまとめる。
   const { results } = await db
     .prepare(
-      `SELECT id, kind, status, payload_json, result_json FROM requests
-       WHERE kind IN ('finalize', 'redraw', 'repair', 'masked_redraw', 'deliver', 'dof', 'lens', 'photo', 'stage', 'trail', 'lighting', 'saturation')
-         AND json_extract(payload_json, '$.generation_id') IN (SELECT value FROM json_each(?))
+      `SELECT id, kind, status, source_generation_id, result_json FROM requests
+       WHERE source_generation_id IN (SELECT value FROM json_each(?))
        ORDER BY created_at DESC`,
     )
-    .bind(JSON.stringify(payloadIds))
+    .bind(JSON.stringify(generations.map((g) => g.id)))
     .all<{
       id: string;
       kind: GenerationRefinementRequestBadge['kind'];
       status: RequestStatus;
-      payload_json: string;
+      source_generation_id: string;
       result_json: string | null;
     }>();
 
@@ -293,15 +283,8 @@ export async function getLatestRefinementRequestsForGenerations(
   const resultShortIds = await resolveGenerationShortIds(db, firstResultGenerationIds);
 
   for (const r of rows) {
-    let payload: { generation_id?: unknown };
-    try {
-      payload = JSON.parse(r.payload_json) as { generation_id?: unknown };
-    } catch {
-      continue;
-    }
-    const payloadGenerationId = typeof payload.generation_id === 'string' ? payload.generation_id : null;
-    const targetGenerationId = payloadGenerationId ? targetByPayloadId.get(payloadGenerationId) : undefined;
-    if (!targetGenerationId || result.has(targetGenerationId)) continue; // rows は created_at DESC なので既にあれば最新
+    const targetGenerationId = r.source_generation_id;
+    if (result.has(targetGenerationId)) continue; // rows は created_at DESC なので既にあれば最新
 
     let resultShortId: string | null = null;
     if (r.status === 'done' && r.result_json) {

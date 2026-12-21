@@ -29,7 +29,7 @@ tree(id, root_id) AS (
   SELECT c.id, t.root_id FROM generations c JOIN tree t ON c.refines_generation_id = t.id
 ),
 busy(id) AS (
-  SELECT g.id FROM requests r JOIN generations g ON json_extract(r.payload_json, '$.generation_id') IN (g.id, g.short_id) WHERE ${IN_FLIGHT}
+  SELECT r.source_generation_id FROM requests r WHERE ${IN_FLIGHT} AND r.source_generation_id IS NOT NULL
   UNION SELECT g.id FROM requests r JOIN generations g ON json_extract(r.payload_json, '$.options.photo') IN (g.id, g.short_id) WHERE ${IN_FLIGHT}
   UNION SELECT g.id FROM requests r, json_each(r.payload_json, '$.references') ref
     JOIN generations g ON json_extract(ref.value, '$.generation_id') IN (g.id, g.short_id) WHERE ${IN_FLIGHT}

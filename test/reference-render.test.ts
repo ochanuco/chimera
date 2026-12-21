@@ -58,7 +58,7 @@ describe('migrations/0053 requests_reference_render', () => {
       ).bind(crypto.randomUUID(), kind, crypto.randomUUID());
     await insert('reference_render').run();
     const indexes = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'requests'").all<{ name: string }>();
-    expect(indexes.results.map((r) => r.name)).toEqual(expect.arrayContaining(['idx_requests_reroll_of', 'idx_requests_payload_generation_id']));
+    expect(indexes.results.map((r) => r.name)).toEqual(expect.arrayContaining(['idx_requests_reroll_of', 'idx_requests_source_generation_id']));
   });
 });
 

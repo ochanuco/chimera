@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { isDeliveredRequest } from '../src/lib/requests';
+import type { RequestRow } from '../src/types';
 import { clearRequests, createGeneration, createRequest, getJson, mcpToolCall, postJson, req, TINY_PNG } from './helpers';
 
 beforeEach(async () => {
@@ -12,6 +13,10 @@ interface RequestBody {
   kind: string;
   status: string;
   payload: Record<string, unknown>;
+}
+
+async function storedRow(id: string): Promise<RequestRow> {
+  return (await env.DB.prepare('SELECT * FROM requests WHERE id = ?').bind(id).first<RequestRow>())!;
 }
 
 function create(kind: string, payload: unknown) {
@@ -151,7 +156,7 @@ describe('dof request', () => {
       source_generation_id: source.generation.short_id,
     });
     expect(job.status).toBe(201);
-    expect(isDeliveredRequest({ kind: 'dof', parameters_json: null })).toBe(true);
+    expect(isDeliveredRequest(await storedRow(dof.body.id))).toBe(true);
   });
 });
 
@@ -195,7 +200,7 @@ describe('lens request', () => {
     const running = await createRequest({ kind: 'lens', status: 'running' });
     const missing = await postJson(`/api/v1/requests/${running.body.id}/jobs`, { idempotency_key: crypto.randomUUID(), seed: 1, index: 0 });
     expect(missing.status).toBe(400);
-    expect(isDeliveredRequest({ kind: 'lens', parameters_json: null })).toBe(true);
+    expect(isDeliveredRequest(await storedRow(lens.body.id))).toBe(true);
   });
 });
 
@@ -236,7 +241,7 @@ describe('photo request', () => {
     const photo = await create('photo', { generation_id: source.generation.id, options: { photo: 'p' } });
     const claim = await req('/api/v1/requests/claim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ worker_id: 'w', kinds: ['photo'] }) });
     expect(((await claim.json()) as RequestBody).id).toBe(photo.body.id);
-    expect(isDeliveredRequest({ kind: 'photo', parameters_json: null })).toBe(true);
+    expect(isDeliveredRequest(await storedRow(photo.body.id))).toBe(true);
   });
 });
 
@@ -270,7 +275,7 @@ describe('saturation request', () => {
     const saturation = await create('saturation', { generation_id: source.generation.id });
     const claim = await req('/api/v1/requests/claim', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ worker_id: 'w', kinds: ['saturation'] }) });
     expect(((await claim.json()) as RequestBody).id).toBe(saturation.body.id);
-    expect(isDeliveredRequest({ kind: 'saturation', parameters_json: null })).toBe(true);
+    expect(isDeliveredRequest(await storedRow(saturation.body.id))).toBe(true);
   });
 });
 

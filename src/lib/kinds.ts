@@ -79,6 +79,8 @@ function nonEmpty<K extends string>(kinds: K[]): [K, ...K[]] {
   return kinds as [K, ...K[]];
 }
 
+/** payload の generation_id で仕上げ元を指す kind の一覧。 */
+export const REFINING_KINDS: RefiningKind[] = ALL.filter(refinesSource);
 /** 出力と絞り込み用の全 kind。 */
 export const REQUEST_KINDS = nonEmpty(ALL);
 /** REST と MCP の create_request が受ける kind。 */
@@ -102,7 +104,7 @@ export function refinesSource(kind: RequestKind): kind is RefiningKind {
   return ROWS[kind].source;
 }
 
-/** 出力が納品済みの絵か。parameters の旧データによる例外は呼び出し側が見る。 */
+/** 出力が納品済みの絵か。request を作るときに `delivered` 列へ入れる値。 */
 export function producesDelivered(kind: RequestKind): boolean {
   return ROWS[kind].delivered;
 }

@@ -91,7 +91,7 @@ export async function buildWorkbenchTree(db: D1Database, root: GenerationRow): P
     .prepare(
       `${SUBTREE_CTE}
        SELECT g.id, g.short_id, g.refines_generation_id, g.rating, g.bookmark, g.created_at, g.image_width, g.image_height, g.image_size,
-              r.kind AS request_kind, r.payload_json, r.parameters_json,
+              r.kind AS request_kind, r.payload_json, r.delivered AS request_delivered,
               EXISTS (SELECT 1 FROM generation_assets a WHERE a.generation_id = g.id AND a.role = 'cutout' AND a.region = '') AS has_cutout
        FROM generations g
        JOIN subtree s ON s.id = g.id
@@ -111,12 +111,12 @@ export async function buildWorkbenchTree(db: D1Database, root: GenerationRow): P
       image_size: number | null;
       request_kind: RequestKind;
       payload_json: string;
-      parameters_json: string | null;
+      request_delivered: number;
       has_cutout: number;
     }>();
 
   const rows = results ?? [];
-  const deliveredById = new Map(rows.map((row) => [row.id, isDeliveredRequest({ kind: row.request_kind, parameters_json: row.parameters_json })]));
+  const deliveredById = new Map(rows.map((row) => [row.id, isDeliveredRequest({ delivered: row.request_delivered })]));
   const sourceDelivered = (id: string | null | undefined) => (id ? deliveredById.get(id) === true : false);
   const nodes: WorkbenchNode[] = rows.map((row) => {
     const options = row.request_kind === 'generate' ? null : parseOptions(row.payload_json);
@@ -140,27 +140,20 @@ export async function buildWorkbenchTree(db: D1Database, root: GenerationRow): P
     };
   });
 
-  const idByRef = new Map<string, string>();
-  for (const n of nodes) {
-    idByRef.set(n.id, n.id);
-    idByRef.set(n.short_id, n.id);
-  }
-  const refs = JSON.stringify([...idByRef.keys()]);
+  const refs = JSON.stringify(nodes.map((n) => n.id));
   const pendingRows = await db
     .prepare(
-      `SELECT id, kind, status, payload_json, created_at FROM requests
-       WHERE kind IN ('redraw', 'repair', 'masked_redraw', 'deliver', 'dof', 'lens', 'photo', 'stage', 'trail', 'lighting', 'saturation')
-         AND status IN ('queued', 'running')
-         AND json_extract(payload_json, '$.generation_id') IN (SELECT value FROM json_each(?))
+      `SELECT id, kind, status, payload_json, source_generation_id, created_at FROM requests
+       WHERE status IN ('queued', 'running')
+         AND source_generation_id IN (SELECT value FROM json_each(?))
        ORDER BY created_at ASC, id ASC`,
     )
     .bind(refs)
-    .all<{ id: string; kind: RequestKind; status: RequestStatus; payload_json: string; created_at: string }>();
+    .all<{ id: string; kind: RequestKind; status: RequestStatus; payload_json: string; source_generation_id: string; created_at: string }>();
 
   const pending: WorkbenchPending[] = [];
   for (const row of pendingRows.results ?? []) {
-    const source = idByRef.get((JSON.parse(row.payload_json) as { generation_id: string }).generation_id);
-    if (!source) continue;
+    const source = row.source_generation_id;
     const options = parseOptions(row.payload_json);
     const method = methodOf(row.kind, options);
     pending.push({

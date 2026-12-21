@@ -62,7 +62,7 @@ cron trigger の `scheduled` ハンドラが R2 から消し、`original_purged_
 | 価値の印がある Generation | 完成品と、残すと決めた絵 |
 | 価値の印がある Generation の祖先（`refines_generation_id` を根まで辿った全部） | 印のある絵への dof や、saturation への deliver は、worker が下の絵を読むため |
 | kind `import` の Generation | 写真ページとワークベンチの背景が選ぶ写真 |
-| 木のどれかが 14 日以内に作られた、木のワークベンチが 14 日以内に触られた、木のどれかを queued / running の Request が読む（`$.generation_id`、`$.options.photo`、`$.references[*].generation_id`、`reroll_of_generation_id`） | 作業中の木 |
+| 木のどれかが 14 日以内に作られた、木のワークベンチが 14 日以内に触られた、木のどれかを queued / running の Request が読む（`source_generation_id`、`$.options.photo`、`$.references[*].generation_id`、`reroll_of_generation_id`） | 作業中の木 |
 | pin（`preset_references` の両列）、Preset の起点から参照されている Generation | 記録が指す絵 |
 
 消えるのは、印のある絵につながらない枝（試して捨てた下書きや加工）です。
