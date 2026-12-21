@@ -62,7 +62,7 @@ DELETE /api/v1/publications/{id}                      204
 /api/v1/generations/{id}` は `publications` 配列（`GET
 .../publications` と同じ形）を持ちます。
 
-`POST .../publications` と MCP `record_publication` のレスポンスには `warning` が付きます。
+`POST .../publications` と MCP `create_publication` のレスポンスには `warning` が付きます。
 Generation の安全性判定（[Safety](#safety)）が `block` または `sensitive` のとき
 `{verdict, reasons, message}`、それ以外は `null` です。警告があっても記録は拒否されません。
 
@@ -99,15 +99,15 @@ POST /api/v1/generations/{id}/pose-reference   {idempotency_key?}
 
 GUI の Generation Detail の「基準にする」ボタンが呼ぶ窓口です
 （[ui-generation-detail.md](ui-generation-detail.md#generation-detail)、[domain-model-preset.md](domain-model-preset.md#基準-render-の-pin)）。
-MCP `set_pose_reference` と違い `recipe` / `pose` を渡しません — この Generation を
+MCP `set_pose_pin` と違い `recipe` / `pose` を渡しません — この Generation を
 `resolveDerivationSource` で raw Generation の Request まで遡り、その `recipe` と drawn pose
 （`preset_versions_json` の pose pin、無ければ `parameters_json.pose`）から推測します。
 どちらも特定できなければ 409（`cannot infer which pose to pin`）です。
 
 `idempotency_key` を省略するとサーバーが生成します。推測した `recipe`/`pose` が決まった
-あとは MCP `set_pose_reference`（[domain-model-preset.md](domain-model-preset.md#基準-render-の-pin)）と
+あとは MCP `set_pose_pin`（[domain-model-preset.md](domain-model-preset.md#基準-render-の-pin)）と
 同じ経路・同じ 409 ルール（rating good 必須、patches なし、prompt 非上書き等）を通ります。
-`created_by` は `'gui'` 固定です。レスポンスは `set_pose_reference` と同じ形
+`created_by` は `'gui'` 固定です。レスポンスは `set_pose_pin` と同じ形
 （`created` / `recipe` / `kind` / `name` / `reference` / `source` / `superseded`）で、
 新規作成は 201、idempotency replay は 200 です。
 
@@ -121,7 +121,7 @@ POST /api/v1/style-check/{recipe}   {pose?, angle?, framing?}
 `列を描く` / `描く`ボタンが呼ぶ窓口です。
 body は省略でき、`pose` を渡すとそのポーズだけを対象にします。省略時の対象は、公開済みカタログの
 `recipe` のポーズとPresetだけに存在するポーズ（`src/lib/style-check.ts` の `listStyleCheckPoseNames`）のうち
-pin を持つもの全部です。MCP `plain_render` と同じ組み立て
+pin を持つもの全部です。`derive_request` での pin の再現と同じ中身を作る組み立て
 （`buildPlainRenderRequest` → `createRequest`）で `kind = generate` の request を積みます。
 
 `angle` か `framing` を渡すと variant を描きます。pin の seed・recipe 既定のまま、`generation.parameters` を

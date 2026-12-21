@@ -3,6 +3,7 @@ import {
   D1_MAX_BOUND_PARAMS,
   getGenerationByIdOrShortId,
   nowIso,
+  resolveGenerationOr404,
   resolveRequestShortIds,
   resolveRequestThumbnails,
 } from './db';
@@ -278,11 +279,15 @@ export async function createRequest(
   // resolveDerivationSource のような別 Generation への遡りはしない、docs/worker-protocol.md「元画像を読みます」）。
   // original purge 済みならその読み出しが失敗するのでここで止める。idempotency 再送（上の early return）は
   // ここを通らないので、purge より前に作られた行の再送は妨げない。
+  if (input.kind === 'stage') {
+    const photo = ((payload as { options?: { photo?: unknown } }).options ?? {}).photo;
+    if (typeof photo === 'string') await resolveGenerationOr404(db, photo);
+  }
   if (REFINING_KINDS.includes(input.kind)) {
     const generationId = (payload as { generation_id?: unknown }).generation_id;
     if (typeof generationId === 'string') {
-      const generation = await getGenerationByIdOrShortId(db, generationId);
-      if (generation?.original_purged_at) {
+      const generation = await resolveGenerationOr404(db, generationId);
+      if (generation.original_purged_at) {
         throw new ApiError(
           409,
           'original_purged',

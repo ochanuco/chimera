@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { findStageFrameDefaults } from '../src/lib/catalogs';
 import { frameJs } from '../src/ui/frame-editor';
-import { createGeneration, mcpToolCall, postJson, req, TINY_PNG } from './helpers';
+import { createGeneration, mcpQueue, mcpToolCall, postJson, req, TINY_PNG } from './helpers';
 
 const FRAME = {
   box: [0.1, 0.3, 0.9, 1],
@@ -46,14 +46,9 @@ describe('stage frame validation', () => {
     expect(rest.status).toBe(201);
     expect(rest.body.payload).toEqual({ generation_id: generation.id, options: { backdrop: 'dots', frame: FRAME } });
 
-    const mcp = await mcpToolCall<{ request: { payload: unknown } }>('stage_generation', {
-      generation_id: generation.id,
-      backdrop: '#ffeeaa',
-      frame: FRAME,
-      idempotency_key: crypto.randomUUID(),
-    });
+    const mcp = await mcpQueue<{ request: { payload: unknown } }>('stage', generation.id, { backdrop: '#ffeeaa', frame: FRAME });
     expect(mcp.isError).toBe(false);
-    expect(mcp.data?.request.payload).toEqual({ generation_id: generation.short_id, options: { backdrop: '#ffeeaa', frame: FRAME } });
+    expect(mcp.data?.request.payload).toEqual({ generation_id: generation.id, options: { backdrop: '#ffeeaa', frame: FRAME } });
   });
 
   it('accepts expand as one boolean and a canvas of all automatic edges', async () => {
@@ -106,7 +101,7 @@ describe('stage frame validation', () => {
   it('rejects frame with photo and a bad frame over MCP', async () => {
     const { generation } = await createGeneration();
     for (const bad of [{ photo: generation.id, frame: FRAME }, { frame: { box: [0.9, 0, 0.1, 1] } }, { frame: { box: [0, 0, 1, 1], paper: 'white' } }]) {
-      const call = await mcpToolCall('stage_generation', { generation_id: generation.id, ...bad, idempotency_key: crypto.randomUUID() });
+      const call = await mcpQueue('stage', generation.id, bad);
       expect(call.isError).toBe(true);
     }
   });

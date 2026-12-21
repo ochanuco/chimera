@@ -121,10 +121,6 @@ export const mcpOutputs = {
   }),
 
   create_request: createdRequestSchema,
-  redraw_generation: createdRequestSchema,
-  deliver_generation: createdRequestSchema,
-  stage_generation: createdRequestSchema,
-  saturation_generation: createdRequestSchema,
   get_request: requestSchema,
   list_requests: z.looseObject({ items: z.array(requestSchema) }),
 
@@ -237,13 +233,13 @@ export const mcpOutputs = {
   }),
 
   // catalog の pose record は chagama 側の形。chimera は中身を定義しない。
-  get_catalog_pose: z.looseObject({ name: z.string().optional(), reference: presetReferenceSchema.nullable().optional() }),
+  get_pose: z.looseObject({ name: z.string().optional(), reference: presetReferenceSchema.nullable().optional() }),
 
   list_presets: z.looseObject({ items: z.array(presetSummarySchema) }),
   get_preset: resolvedPresetSchema,
 
   // setPoseReference (lib/preset-references.ts)。
-  set_pose_reference: z.looseObject({
+  set_pose_pin: z.looseObject({
     created: z.boolean(),
     recipe: z.string(),
     kind: z.string(),
@@ -252,14 +248,5 @@ export const mcpOutputs = {
     source: z.looseObject({ generation_id: z.string(), short_id: z.string() }),
     superseded: presetReferenceSchema.nullable(),
   }),
-  plain_render: z.looseObject({
-    created: z.boolean(),
-    request: requestSchema,
-    settled: settledSchema,
-    payload: jsonObject,
-    seed: z.number(),
-    reference: presetReferenceSchema.nullable(),
-  }),
-
-  record_publication: publicationSchema.extend({ warning: publishWarningSchema.nullable().optional() }),
+  create_publication: publicationSchema.extend({ warning: publishWarningSchema.nullable().optional() }),
 } as const;

@@ -114,8 +114,7 @@ attempt の扱いは途絶と同じ規則です。
 - 進捗の step 表示は段階 3。
 - 絵柄チェック (`/check`, [ui-workbench.md](ui-workbench.md#絵柄チェック)): 全ポーズ（カタログの pose と Preset だけの pose、`src/lib/style-check.ts`
   の `listStyleCheckPoseNames`）の pin を、今のカタログ既定でもう一度描く。
-  `POST /api/v1/style-check/{recipe}` が pin を持つ pose ごと（body の `pose` で 1 つに絞れる）に `buildPlainRenderRequest`（MCP
-  `plain_render` と同じ組み立て — pin の seed・recipe 既定のまま patches なし）で
+  `POST /api/v1/style-check/{recipe}` が pin を持つ pose ごと（body の `pose` で 1 つに絞れる）に `buildPlainRenderRequest`（pin の seed・recipe 既定のまま patches なし）で
   `kind = generate` を積む（`created_by = gui`）。GUI は prompt を一切書かない。pin が無い
   pose は skip され、応答にその旨が残る。idempotency key は描画内容のハッシュ
   `style-check:<recipe>:<pose>:<sha256>`（git commit は含めない）なので、描画内容が同じ間の
@@ -133,8 +132,7 @@ Responsibilities を参照してください。Compare が比較表示のみで�
 
 ## MCP
 
-`/mcp` の tool のうち requests 行を積むもの（`create_request`、`derive_request`、
-`plain_render`、`redraw_generation` / `deliver_generation` / `stage_generation` / `saturation_generation`）は、REST と同じ
+`/mcp` の tool のうち requests 行を積むもの（`create_request`、`derive_request`）は、REST と同じ
 規則で行を作ります。worker から見える行の形と claim / 状態遷移は REST 由来の行と変わりません。
 tool ごとの契約と `created_by` は
 [mcp-tools.md「requests キューに積む tool」](mcp-tools.md#requests-キューに積む-tool) が正本です。

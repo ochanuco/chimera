@@ -11,11 +11,11 @@ interface Publication {
   updated_at: string;
 }
 
-describe('MCP record_publication', () => {
+describe('MCP create_publication', () => {
   it('records a publication by short_id, defaults created_by to mcp, and is idempotent', async () => {
     const { generation } = await createGeneration();
 
-    const call = await mcpToolCall<Publication>('record_publication', {
+    const call = await mcpToolCall<Publication>('create_publication', {
       generation_id: generation.short_id,
       url: 'https://x.com/example/status/10',
     });
@@ -24,7 +24,7 @@ describe('MCP record_publication', () => {
     expect(call.data?.url).toBe('https://x.com/example/status/10');
     expect(call.data?.created_by).toBe('mcp');
 
-    const replay = await mcpToolCall<Publication>('record_publication', {
+    const replay = await mcpToolCall<Publication>('create_publication', {
       generation_id: generation.short_id,
       url: 'https://x.com/example/status/10',
     });
@@ -37,13 +37,13 @@ describe('MCP record_publication', () => {
     const { generation } = await createGeneration();
     const key = crypto.randomUUID();
 
-    const first = await mcpToolCall<Publication>('record_publication', {
+    const first = await mcpToolCall<Publication>('create_publication', {
       generation_id: generation.id,
       idempotency_key: key,
     });
     expect(first.isError).toBe(false);
 
-    const second = await mcpToolCall<Publication>('record_publication', {
+    const second = await mcpToolCall<Publication>('create_publication', {
       generation_id: generation.id,
       idempotency_key: key,
     });
@@ -53,7 +53,7 @@ describe('MCP record_publication', () => {
 
   it('rejects a non-https url', async () => {
     const { generation } = await createGeneration();
-    const call = await mcpToolCall('record_publication', {
+    const call = await mcpToolCall('create_publication', {
       generation_id: generation.id,
       url: 'ftp://example.com/x',
     });
@@ -65,7 +65,7 @@ describe('MCP list_generations published + get_generation publications', () => {
   it('filters by published and includes the field on each item', async () => {
     const { generation: published } = await createGeneration();
     const { generation: unpublished } = await createGeneration();
-    await mcpToolCall('record_publication', { generation_id: published.id });
+    await mcpToolCall('create_publication', { generation_id: published.id });
 
     const call = await mcpToolCall<{ items: { short_id: string; published: boolean }[] }>('list_generations', {
       published: true,

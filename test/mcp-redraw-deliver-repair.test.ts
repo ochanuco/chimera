@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createGeneration, getJson, mcpToolCall, postJson } from './helpers';
+import { createGeneration, getJson, mcpQueue, mcpToolCall, postJson } from './helpers';
 
 interface CreateRequestResult {
   created: boolean;
@@ -10,14 +10,10 @@ interface RequestListItem {
   id: string;
 }
 
-describe('MCP redraw_generation', () => {
+describe('MCP create_request kind redraw', () => {
   it('queues a redraw row with created_by mcp and the given method options, returning created: true', async () => {
     const { generation } = await createGeneration();
-    const call = await mcpToolCall<CreateRequestResult>('redraw_generation', {
-      generation_id: generation.id,
-      options: { method: 'hires', hires: 2048, denoise: 0.55 },
-      idempotency_key: crypto.randomUUID(),
-    });
+    const call = await mcpQueue<CreateRequestResult>('redraw', generation.short_id, { method: 'hires', hires: 2048, denoise: 0.55 });
     expect(call.isError).toBe(false);
     expect(call.data?.created).toBe(true);
     expect(call.data?.request.kind).toBe('redraw');
@@ -38,11 +34,7 @@ describe('MCP redraw_generation', () => {
     [{ method: 'hires', hires: 3072, cut: true }],
   ])('stores method options %j in the payload', async (options) => {
     const { generation } = await createGeneration();
-    const call = await mcpToolCall<CreateRequestResult>('redraw_generation', {
-      generation_id: generation.short_id,
-      options,
-      idempotency_key: crypto.randomUUID(),
-    });
+    const call = await mcpQueue<CreateRequestResult>('redraw', generation.short_id, options);
     expect(call.isError).toBe(false);
     expect(call.data?.request.payload).toEqual({ generation_id: generation.short_id, options });
   });
@@ -58,11 +50,7 @@ describe('MCP redraw_generation', () => {
       { method: 'light', scene: 'moon' },
     ];
     for (const options of rejected) {
-      const call = await mcpToolCall('redraw_generation', {
-        generation_id: generation.id,
-        ...(options ? { options } : {}),
-        idempotency_key: crypto.randomUUID(),
-      });
+      const call = await mcpQueue('redraw', generation.id, options);
       expect(call.isError).toBe(true);
     }
     const list = await getJson<{ items: RequestListItem[] }>(`/api/v1/requests?generation_id=${generation.id}&kind=redraw`);
@@ -72,36 +60,43 @@ describe('MCP redraw_generation', () => {
   it('replays the same idempotency_key as created: false', async () => {
     const { generation } = await createGeneration();
     const key = crypto.randomUUID();
-    const input = { generation_id: generation.id, options: { method: 'hires', hires: 2048 }, idempotency_key: key };
+    const options = { method: 'hires', hires: 2048 };
 
-    const first = await mcpToolCall<CreateRequestResult>('redraw_generation', input);
+    const first = await mcpQueue<CreateRequestResult>('redraw', generation.id, options, {}, key);
     expect(first.isError).toBe(false);
     expect(first.data?.created).toBe(true);
 
-    const second = await mcpToolCall<CreateRequestResult>('redraw_generation', input);
+    const second = await mcpQueue<CreateRequestResult>('redraw', generation.id, options, {}, key);
     expect(second.isError).toBe(false);
     expect(second.data?.created).toBe(false);
     expect(second.data?.request.id).toBe(first.data?.request.id);
   });
 
-  it('404s as a tool error for an unknown generation', async () => {
-    const call = await mcpToolCall('redraw_generation', {
-      generation_id: 'does-not-exist',
-      options: { method: 'hires', hires: 2048 },
-      idempotency_key: crypto.randomUUID(),
-    });
+  it.each([
+    ['redraw', { method: 'hires', hires: 2048 }],
+    ['deliver', undefined],
+    ['saturation', undefined],
+    ['stage', undefined],
+    ['dof', { focus: [0.5, 0.5] }],
+  ])('404s as a tool error for an unknown generation (%s)', async (kind, options) => {
+    const call = await mcpQueue(kind, 'does-not-exist', options);
     expect(call.isError).toBe(true);
+    expect(call.text).toContain('not found');
+  });
+
+  it('404s for a stage photo that does not exist and creates no row', async () => {
+    const { generation } = await createGeneration();
+    const call = await mcpQueue('stage', generation.short_id, { photo: 'does-not-exist' });
+    expect(call.isError).toBe(true);
+    const list = await getJson<{ items: RequestListItem[] }>(`/api/v1/requests?generation_id=${generation.id}&kind=stage`);
+    expect(list.body.items).toEqual([]);
   });
 });
 
-describe('MCP deliver_generation', () => {
+describe('MCP create_request kind deliver', () => {
   it('queues a deliver row with created_by mcp and the given options, returning created: true', async () => {
     const { generation } = await createGeneration();
-    const call = await mcpToolCall<CreateRequestResult>('deliver_generation', {
-      generation_id: generation.id,
-      options: { keep_scene: true, backdrop: 'dots', stroke_light: 'n' },
-      idempotency_key: crypto.randomUUID(),
-    });
+    const call = await mcpQueue<CreateRequestResult>('deliver', generation.short_id, { keep_scene: true, backdrop: 'dots', stroke_light: 'n' });
     expect(call.isError).toBe(false);
     expect(call.data?.created).toBe(true);
     expect(call.data?.request.kind).toBe('deliver');
@@ -119,10 +114,7 @@ describe('MCP deliver_generation', () => {
 
   it('omits options from the payload when not given', async () => {
     const { generation } = await createGeneration();
-    const call = await mcpToolCall<CreateRequestResult>('deliver_generation', {
-      generation_id: generation.short_id,
-      idempotency_key: crypto.randomUUID(),
-    });
+    const call = await mcpQueue<CreateRequestResult>('deliver', generation.short_id);
     expect(call.isError).toBe(false);
     expect(call.data?.request.payload).toEqual({ generation_id: generation.short_id });
   });
@@ -135,11 +127,7 @@ describe('MCP deliver_generation', () => {
       outlines: [{ color: '#ffffff', width: 0.4 }],
       light: { scene: 'sunset', from: 'nw' },
     };
-    const call = await mcpToolCall<CreateRequestResult>('deliver_generation', {
-      generation_id: generation.id,
-      options,
-      idempotency_key: crypto.randomUUID(),
-    });
+    const call = await mcpQueue<CreateRequestResult>('deliver', generation.short_id, options);
     expect(call.isError).toBe(false);
     expect(call.data?.request.payload).toEqual({ generation_id: generation.short_id, options });
   });
@@ -147,11 +135,7 @@ describe('MCP deliver_generation', () => {
   it('rejects options that only finalize or redraw knew, as a tool error that creates no row', async () => {
     const { generation } = await createGeneration();
     for (const options of [{ deliver_only: true }, { repair: ['feet'] }, { denoise: 0.5 }, { hires: 2048 }, { route: 'foo' }, { stroke_light: 'none' }, { dof: { focus: [0.5, 0.5], f_number: 2.8 } }, { outlines: [{ color: 'red', width: 1 }] }]) {
-      const call = await mcpToolCall('deliver_generation', {
-        generation_id: generation.id,
-        options,
-        idempotency_key: crypto.randomUUID(),
-      });
+      const call = await mcpQueue('deliver', generation.id, options);
       expect(call.isError).toBe(true);
     }
     const list = await getJson<{ items: RequestListItem[] }>(`/api/v1/requests?generation_id=${generation.id}&kind=deliver`);
@@ -162,22 +146,14 @@ describe('MCP deliver_generation', () => {
     const { generation } = await createGeneration();
     const key = crypto.randomUUID();
 
-    const first = await mcpToolCall<CreateRequestResult>('deliver_generation', { generation_id: generation.id, idempotency_key: key });
+    const first = await mcpQueue<CreateRequestResult>('deliver', generation.id, undefined, {}, key);
     expect(first.isError).toBe(false);
     expect(first.data?.created).toBe(true);
 
-    const second = await mcpToolCall<CreateRequestResult>('deliver_generation', { generation_id: generation.id, idempotency_key: key });
+    const second = await mcpQueue<CreateRequestResult>('deliver', generation.id, undefined, {}, key);
     expect(second.isError).toBe(false);
     expect(second.data?.created).toBe(false);
     expect(second.data?.request.id).toBe(first.data?.request.id);
-  });
-
-  it('404s as a tool error for an unknown generation', async () => {
-    const call = await mcpToolCall('deliver_generation', {
-      generation_id: 'does-not-exist',
-      idempotency_key: crypto.randomUUID(),
-    });
-    expect(call.isError).toBe(true);
   });
 });
 
@@ -255,40 +231,25 @@ describe('MCP create_request for the finishing-extra kinds', () => {
   });
 });
 
-describe('MCP stage_generation', () => {
-  it('queues a photo stage with short_ids and a pattern stage with its shadow', async () => {
+describe('MCP create_request kinds stage and saturation', () => {
+  it('queues a photo stage and a pattern stage with its shadow', async () => {
     const { generation } = await createGeneration();
     const { generation: scene } = await createGeneration();
-    const photo = await mcpToolCall<CreateRequestResult>('stage_generation', {
-      generation_id: generation.id,
-      photo: scene.id,
-      place: [0.6, 1.2],
-      height: 1.1,
-      idempotency_key: crypto.randomUUID(),
-    });
+    const photo = await mcpQueue<CreateRequestResult>('stage', generation.short_id, { photo: scene.short_id, place: [0.6, 1.2], height: 1.1 });
     expect(photo.isError).toBe(false);
     expect(photo.data?.request.kind).toBe('stage');
     expect(photo.data?.request.payload).toEqual({
       generation_id: generation.short_id,
       options: { photo: scene.short_id, place: [0.6, 1.2], height: 1.1 },
     });
-    const pattern = await mcpToolCall<CreateRequestResult>('stage_generation', {
-      generation_id: generation.id,
-      backdrop: 'dots',
-      shadow_from: null,
-      idempotency_key: crypto.randomUUID(),
-    });
+    const pattern = await mcpQueue<CreateRequestResult>('stage', generation.short_id, { backdrop: 'dots', shadow_from: null });
     expect(pattern.isError).toBe(false);
     expect(pattern.data?.request.payload).toEqual({ generation_id: generation.short_id, options: { backdrop: 'dots', shadow_from: null } });
-    const moon = await mcpToolCall<CreateRequestResult>('stage_generation', {
-      generation_id: generation.id,
-      light: { scene: 'moon', from: 'ne' },
-      idempotency_key: crypto.randomUUID(),
-    });
+    const moon = await mcpQueue<CreateRequestResult>('stage', generation.short_id, { light: { scene: 'moon', from: 'ne' } });
     expect(moon.data?.request.payload).toEqual({ generation_id: generation.short_id, options: { light: { scene: 'moon', from: 'ne' } } });
   });
 
-  it('rejects mixed or out-of-range input', async () => {
+  it('rejects mixed or out-of-range stage options', async () => {
     const { generation } = await createGeneration();
     for (const bad of [
       { photo: generation.id, backdrop: 'dots' },
@@ -298,29 +259,21 @@ describe('MCP stage_generation', () => {
       { photo: generation.id, light: null },
       { light: { scene: 'noon' } },
     ]) {
-      const call = await mcpToolCall('stage_generation', { generation_id: generation.id, ...bad, idempotency_key: crypto.randomUUID() });
+      const call = await mcpQueue('stage', generation.id, bad);
       expect(call.isError).toBe(true);
     }
     const list = await getJson<{ items: RequestListItem[] }>(`/api/v1/requests?generation_id=${generation.id}&kind=stage`);
     expect(list.body.items).toEqual([]);
   });
-});
 
-describe('MCP saturation_generation', () => {
   it('queues a saturation row and rejects bad input', async () => {
     const { generation } = await createGeneration();
-    const call = await mcpToolCall<CreateRequestResult>('saturation_generation', {
-      generation_id: generation.id,
-      strength: 0.5,
-      idempotency_key: crypto.randomUUID(),
-    });
+    const call = await mcpQueue<CreateRequestResult>('saturation', generation.short_id, { strength: 0.5 });
     expect(call.isError).toBe(false);
     expect(call.data?.request.kind).toBe('saturation');
     expect(call.data?.request.payload).toEqual({ generation_id: generation.short_id, options: { strength: 0.5 } });
-    const bare = await mcpToolCall<CreateRequestResult>('saturation_generation', { generation_id: generation.id, idempotency_key: crypto.randomUUID() });
-    expect(bare.data?.request.payload).toEqual({ generation_id: generation.short_id, options: {} });
     for (const bad of [{ strength: 2 }, { strength: -0.1 }]) {
-      const rejected = await mcpToolCall('saturation_generation', { generation_id: generation.id, ...bad, idempotency_key: crypto.randomUUID() });
+      const rejected = await mcpQueue('saturation', generation.id, bad);
       expect(rejected.isError).toBe(true);
     }
   });

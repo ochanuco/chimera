@@ -1,5 +1,5 @@
 // 絵柄チェック (docs/ui-workbench.md「絵柄チェック」): recipe の全ポーズについて pin と今のカタログのずれ (ドリフト) を並べ、
-// 人間が見比べる。生成は plain_render (lib/plain-render.ts) と同じ経路 — このファイルは「どのポーズを並べるか」
+// 人間が見比べる。生成は lib/plain-render.ts の buildPlainRenderRequest を通る — このファイルは「どのポーズを並べるか」
 // の導出と、既存 request を探す/積むだけの薄い層。
 
 import { buildPlainRenderRequest } from './plain-render';
@@ -260,7 +260,7 @@ export interface RenderStyleCheckResult {
 }
 
 /**
- * POST /api/v1/style-check/{recipe}: pin を持つ全ポーズ (`pose` 指定ならその 1 つ) について、MCP `plain_render` と同じ組み立て
+ * POST /api/v1/style-check/{recipe}: pin を持つ全ポーズ (`pose` 指定ならその 1 つ) について、`buildPlainRenderRequest` による組み立て
  * (buildPlainRenderRequest → createRequest) で kind=generate を積む。`variant` があれば recipe 既定にその 1 パラメータだけを
  * 足して描く。content key なので、同じ描画内容への連打は何も作らず既存行を返す (created: false)。pin が無い pose は skip される。
  * variant の語がカタログの `angles` / `framings` に無ければ 400。

@@ -5,18 +5,11 @@ import { z } from 'zod';
 import { MODEL_FILTER_VALUES } from '../lib/model-family';
 import { PHASES } from '../lib/phases';
 import { creatableRequestKindSchema, requestKindFilterSchema, requestStatusSchema } from './requests';
-import {
-  redrawOptionsSchema,
-  deliverOptionsSchema,
-  stageOptionsSchema,
-  saturationOptionsSchema,
-  deliverProfileRefSchema,
-} from './request-payloads';
 import { presetKindSchema } from './presets';
 import { publicationUrlSchema } from './publications';
 import { addIssues } from './issues';
 import { requestPayloadIssues } from '../lib/request-payload';
-import { RECIPE_REF_RE, deriveRequestIssues, stageOptionsIssues } from '../lib/request-rules';
+import { RECIPE_REF_RE, deriveRequestIssues } from '../lib/request-rules';
 
 const jsonObject = z.record(z.string(), z.unknown());
 
@@ -53,43 +46,6 @@ export const createRequestInputSchema = z
     idempotency_key: z.string().min(1),
   })
   .superRefine((value, ctx) => addIssues(ctx, requestPayloadIssues(value.kind, value.payload)));
-
-/** `redraw_generation` の入力。options は redrawPayloadSchema と同じ語彙 (schemas/request-payloads.ts) をそのまま流用する。 */
-export const redrawGenerationInputSchema = z.object({
-  generation_id: z.string().min(1),
-  options: redrawOptionsSchema,
-  idempotency_key: z.string().min(1),
-});
-
-/** `deliver_generation` の入力。options / profile は deliverPayloadSchema と同じ語彙 (schemas/request-payloads.ts) をそのまま流用する。 */
-export const deliverGenerationInputSchema = z.object({
-  generation_id: z.string().min(1),
-  options: deliverOptionsSchema.optional(),
-  profile: deliverProfileRefSchema.optional(),
-  idempotency_key: z.string().min(1),
-});
-
-/** `stage_generation` の入力。options は stagePayloadSchema と同じ語彙 (schemas/request-payloads.ts) を平らに受ける。 */
-export const stageGenerationInputSchema = z
-  .object({
-    generation_id: z.string().min(1),
-    photo: stageOptionsSchema.shape.photo,
-    place: stageOptionsSchema.shape.place,
-    height: stageOptionsSchema.shape.height,
-    backdrop: stageOptionsSchema.shape.backdrop,
-    shadow_from: stageOptionsSchema.shape.shadow_from,
-    frame: stageOptionsSchema.shape.frame,
-    light: stageOptionsSchema.shape.light,
-    idempotency_key: z.string().min(1),
-  })
-  .superRefine((input, ctx) => addIssues(ctx, stageOptionsIssues(input)));
-
-/** `saturation_generation` の入力。 */
-export const saturationGenerationInputSchema = z.object({
-  generation_id: z.string().min(1),
-  strength: saturationOptionsSchema.shape.strength,
-  idempotency_key: z.string().min(1),
-});
 
 /** `derive_request` の入力。count と seeds の対応は request.json v1 (docs/generation-request.md) の request.seeds が Job 数と一致する必要があるための整合チェック。 */
 export const deriveRequestInputSchema = z
@@ -131,8 +87,8 @@ export const listGenerationsInputSchema = z.object({
   offset: z.number().int().min(0).optional(),
 });
 
-/** `record_publication` の入力。generation_id は short_id / UUID どちらでも受ける。 */
-export const recordPublicationInputSchema = z.object({
+/** `create_publication` の入力。generation_id は short_id / UUID どちらでも受ける。 */
+export const createPublicationInputSchema = z.object({
   generation_id: z.string().min(1),
   url: publicationUrlSchema.nullable().optional(),
   published_at: z.string().min(1).optional(),
@@ -141,7 +97,7 @@ export const recordPublicationInputSchema = z.object({
 
 export const listCatalogInputSchema = z.object({ recipe_ref: z.string().regex(RECIPE_REF_RE).default('production') });
 
-export const getCatalogPoseInputSchema = z.object({
+export const getPoseInputSchema = z.object({
   recipe: z.string().min(1),
   pose: z.string().min(1),
   recipe_ref: z.string().regex(RECIPE_REF_RE).default('production'),
@@ -160,17 +116,9 @@ export const getPresetInputSchema = z.object({
   version: z.number().int().positive().optional(),
 });
 
-export const setPoseReferenceInputSchema = z.object({
+export const setPosePinInputSchema = z.object({
   recipe: z.string().min(1),
   pose: z.string().min(1),
   generation_id: z.string().min(1),
   idempotency_key: z.string().min(1),
-});
-
-export const plainRenderInputSchema = z.object({
-  recipe: z.string().min(1),
-  pose: z.string().min(1),
-  seed: z.number().int().optional(),
-  idempotency_key: z.string().min(1).optional(),
-  recipe_ref: z.string().regex(RECIPE_REF_RE).optional(),
 });

@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createGeneration, createRequest, getJson, mcpToolCall, postJson, req, clearRequests } from './helpers';
+import { createGeneration, createRequest, getJson, mcpQueue, mcpToolCall, postJson, req, clearRequests } from './helpers';
 import { listDeliverProfiles } from '../src/lib/presets';
 import {
   getCatalog,
@@ -242,10 +242,10 @@ describe('deliver options', () => {
     }
   });
 
-  it('MCP deliver_generation rejects the removed options', async () => {
+  it('MCP create_request deliver rejects the removed options', async () => {
     const { generation } = await createGeneration();
     for (const options of [{ recolor: true }, { skin: true }, { keep_legwear: 0.5 }, { deliver_size: 1536 }, { repin: true }]) {
-      const tool = await mcpToolCall('deliver_generation', { generation_id: generation.id, options, idempotency_key: crypto.randomUUID() });
+      const tool = await mcpQueue('deliver', generation.id, options);
       expect(tool.isError).toBe(true);
     }
   });
@@ -493,7 +493,7 @@ describe('promote_to_profile', () => {
   });
 });
 
-describe('deliver_generation MCP tool profile field', () => {
+describe('create_request deliver profile field over MCP', () => {
   it('passes profile through and resolves it server-side, same as REST', async () => {
     const recipe = uniqueRecipe();
     const { generation } = await createGeneration({ requestOverrides: { recipe } });
@@ -501,14 +501,10 @@ describe('deliver_generation MCP tool profile field', () => {
     await setRatingGood(delivered.id);
     await postJson('/api/v1/presets/promote-profile', { generation_id: delivered.id, name: 'daily', idempotency_key: crypto.randomUUID() });
 
-    const tool = await mcpToolCall<{ request: { payload: Record<string, unknown> } }>('deliver_generation', {
-      generation_id: generation.id,
-      profile: { name: 'daily' },
-      idempotency_key: crypto.randomUUID(),
-    });
+    const tool = await mcpQueue<{ request: { payload: Record<string, unknown> } }>('deliver', generation.id, undefined, { profile: { name: 'daily' } });
     expect(tool.isError).toBe(false);
     expect(tool.data?.request.payload).toEqual({
-      generation_id: generation.short_id,
+      generation_id: generation.id,
       profile: { name: 'daily', version: 1 },
       options: { backdrop: 'dots' },
     });

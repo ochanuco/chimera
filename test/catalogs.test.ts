@@ -170,7 +170,7 @@ describe('Recipe Catalog REST', () => {
   });
 });
 
-describe('MCP list_catalog / get_catalog_pose', () => {
+describe('MCP list_catalog / get_pose', () => {
   it('list_catalog returns the same summary shape as the PUT/GET REST routes', async () => {
     const recipeRef = uniqueRecipeRef();
     await postJson(`/api/v1/catalogs/${recipeRef}`, sampleCatalog(), 'PUT');
@@ -225,11 +225,11 @@ describe('MCP list_catalog / get_catalog_pose', () => {
     expect(tool.isError).toBe(true);
   });
 
-  it('get_catalog_pose returns the full pose record', async () => {
+  it('get_pose returns the full pose record', async () => {
     const recipeRef = uniqueRecipeRef();
     await postJson(`/api/v1/catalogs/${recipeRef}`, sampleCatalog(), 'PUT');
 
-    const tool = await mcpToolCall<{ name: string; prompt: string }>('get_catalog_pose', {
+    const tool = await mcpToolCall<{ name: string; prompt: string }>('get_pose', {
       recipe: 'yukari',
       pose: 'seated',
       recipe_ref: recipeRef,
@@ -238,12 +238,12 @@ describe('MCP list_catalog / get_catalog_pose', () => {
     expect(tool.data).toEqual({ name: 'seated', prompt: 'seated, hands on knees', reference: null });
   });
 
-  it('get_catalog_pose returns a pose\'s parts array verbatim', async () => {
+  it('get_pose returns a pose\'s parts array verbatim', async () => {
     const recipeRef = uniqueRecipeRef();
     await postJson(`/api/v1/catalogs/${recipeRef}`, catalogWithParts(), 'PUT');
 
     const tool = await mcpToolCall<{ name: string; prompt: string; parts: { name: string; text: string }[] }>(
-      'get_catalog_pose',
+      'get_pose',
       { recipe: 'yukari', pose: 'seated', recipe_ref: recipeRef },
     );
     expect(tool.isError).toBe(false);
@@ -253,19 +253,19 @@ describe('MCP list_catalog / get_catalog_pose', () => {
     ]);
   });
 
-  it('get_catalog_pose 404s as a tool error for an unknown recipe', async () => {
+  it('get_pose 404s as a tool error for an unknown recipe', async () => {
     const recipeRef = uniqueRecipeRef();
     await postJson(`/api/v1/catalogs/${recipeRef}`, sampleCatalog(), 'PUT');
 
-    const tool = await mcpToolCall('get_catalog_pose', { recipe: 'nonexistent', pose: 'lounge', recipe_ref: recipeRef });
+    const tool = await mcpToolCall('get_pose', { recipe: 'nonexistent', pose: 'lounge', recipe_ref: recipeRef });
     expect(tool.isError).toBe(true);
   });
 
-  it('get_catalog_pose 404s as a tool error for an unknown pose', async () => {
+  it('get_pose 404s as a tool error for an unknown pose', async () => {
     const recipeRef = uniqueRecipeRef();
     await postJson(`/api/v1/catalogs/${recipeRef}`, sampleCatalog(), 'PUT');
 
-    const tool = await mcpToolCall('get_catalog_pose', { recipe: 'yukari', pose: 'nonexistent', recipe_ref: recipeRef });
+    const tool = await mcpToolCall('get_pose', { recipe: 'yukari', pose: 'nonexistent', recipe_ref: recipeRef });
     expect(tool.isError).toBe(true);
   });
 });
@@ -297,11 +297,11 @@ describe('Recipe Catalog base_pose', () => {
     expect(yukari.poses).toEqual(['lounge', 'seated']);
   });
 
-  it('get_catalog_pose returns the base_pose record by its name', async () => {
+  it('get_pose returns the base_pose record by its name', async () => {
     const recipeRef = uniqueRecipeRef();
     await postJson(`/api/v1/catalogs/${recipeRef}`, catalogWithBasePose(), 'PUT');
 
-    const tool = await mcpToolCall<{ name: string; canvas: number[] }>('get_catalog_pose', {
+    const tool = await mcpToolCall<{ name: string; canvas: number[] }>('get_pose', {
       recipe: 'yukari',
       pose: 'yukari_persona',
       recipe_ref: recipeRef,

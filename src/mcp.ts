@@ -20,7 +20,6 @@ import { getGenerationLineage } from './lib/lineage';
 import { getCatalog, summarizeCatalog, findCatalogPose } from './lib/catalogs';
 import { getPresetRow, listPresets, recipeHasPresets, resolvePreset, serializeResolvedPreset } from './lib/presets';
 import { attachReferences, getCurrentReference, referenceView, setPoseReference } from './lib/preset-references';
-import { buildPlainRenderRequest } from './lib/plain-render';
 import { withDraftCanvas } from './lib/draft-canvas';
 import { createPublication, serializePublication } from './lib/publications';
 import { getReferenceSafety, isReadableReference, referenceImageKey, referenceVerdict } from './lib/reference-images';
@@ -32,27 +31,22 @@ import { canonicalGenerationUrl, serializeRequest } from './lib/serialize';
 import { mcpOutputs } from './schemas/mcp-output';
 import {
   createRequestInputSchema,
-  deliverGenerationInputSchema,
   deriveRequestInputSchema,
   emptyInputSchema,
   generationLineageInputSchema,
-  getCatalogPoseInputSchema,
+  getPoseInputSchema,
   getGenerationImageInputSchema,
   getReferenceImageInputSchema,
   getGenerationInputSchema,
   getPresetInputSchema,
   getRequestInputSchema,
   idInputSchema,
-  saturationGenerationInputSchema,
   listCatalogInputSchema,
   listGenerationsInputSchema,
   listPresetsInputSchema,
   listRequestsInputSchema,
-  plainRenderInputSchema,
-  recordPublicationInputSchema,
-  redrawGenerationInputSchema,
-  setPoseReferenceInputSchema,
-  stageGenerationInputSchema,
+  createPublicationInputSchema,
+  setPosePinInputSchema,
 } from './schemas/mcp-input';
 import { parseJsonObjectOrNull } from './lib/overrides';
 import type { StandardSchemaV1 } from './lib/standard-schema';
@@ -137,24 +131,23 @@ function toBase64(bytes: Uint8Array): string {
 // 新しい絵の大きさは chagama の AGENTS.md（draft）と同じ規定。instructions と create_request / derive_request で同じ文を出す。
 const DRAFT_CANVAS_GUIDANCE =
   'A new picture is a draft: patch render.width / render.height to about 1.3 megapixels at the aspect ratio of the ' +
-  "pose's default canvas (get_catalog_pose `canvas`), each side a multiple of 8 — 896x1440 for a 1024x1640 or " +
+  "pose's default canvas (get_pose `canvas`), each side a multiple of 8 — 896x1440 for a 1024x1640 or " +
   '1280x2048 canvas, ' +
   '1024x1280 for a 1024x1280 one. The aspect carries the look, so never take it from the pose\'s kind. A request ' +
   "that sets parameters.framing renders at that framing's canvas instead (close is 1152x1152, already a draft; a " +
   'framing without one takes the recipe default). Every pose and framing drafts this way, bust included. ' +
-  'Only a picture the user picks goes up with redraw_generation ' +
-  'method hires (2048). create_request (generate) and derive_request enforce this: a request that would render above ' +
+  'Only a picture the user picks goes up with a redraw request, method hires (2048). create_request (generate) and derive_request enforce this: a request that would render above ' +
   'about 1.4 MP only because of the default canvas or a size carried from the parent gets the draft patches appended, ' +
   'and a larger size patched in the request itself is rejected — unless canvas_override (derive_request) or ' +
   'generation.canvas_override (create_request) gives the reason, which is recorded in semantic.attributes.canvas_override. ' +
-  'plain_render is not checked: it reproduces a pin at the default canvas. ';
+  'A pin reproduction (instructions step 2) is the one case that renders at the default canvas. ';
 
 // prompt.positive の丸ごと replace は identity 指定を消す事故のもと。create_request と derive_request で同じ案内を出す。
 function promptPartGuidance(identityOverrideField: string): string {
   return (
     'Prompt edits: to change only expression, background, pose or another single aspect, patch that part alone with ' +
     'target "prompt.positive.<part>" (op append/prepend/replace/remove, as for any patch); part names are the pose\'s ' +
-    '`parts` from get_catalog_pose (list_catalog lists each recipe\'s parts; a recipe with no parts has no part targets). ' +
+    '`parts` from get_pose (list_catalog lists each recipe\'s parts; a recipe with no parts has no part targets). ' +
     'Avoid replacing the whole "prompt.positive": it easily drops the recipe\'s identity_tags (hair and eye color, ' +
     'sidelocks, hair ornament, cardigan/hood — listed by list_catalog), and the worker fails any request whose patches or ' +
     `prompt override remove them. Only when changing identity on purpose, give the reason in ${identityOverrideField}; ` +
@@ -164,15 +157,16 @@ function promptPartGuidance(identityOverrideField: string): string {
 }
 
 // 絵を描いて渡すときの規定の流れ。WebUI ワークベンチのフェーズ順（描き直し › 彩度 › フチ › 背景）と同じ。
-// instructions と redraw / saturation / deliver / stage の tool 説明で同じ文を出し、どの client も同じ所まで仕上げる。
 const STANDARD_FINISH_GUIDANCE =
   'Standard flow for a picture someone asked for (the WebUI workbench order 描き直し › 彩度 › フチ › 背景; follow it unless ' +
-  'the user asks for something else): (a) draw drafts (create_request generate / derive_request / plain_render at the draft ' +
-  'canvas) and show them; (b) on the one the user picks, redraw_generation method hires 2048; (c) saturation_generation on ' +
-  'that output; (d) deliver_generation on the saturation output with backdrop null (transparent) — the outlines; (e) ' +
-  'stage_generation on the delivery with frame "default" and a backdrop (a pattern name or "random") — the framed backdrop. ' +
-  'The stage output is the finished picture; a deliver output alone has outlines but no framed backdrop. trail / lighting / dof / ' +
-  'lens / photo (create_request) are extras only when asked. ';
+  'the user asks for something else), each step a create_request on the previous output (payload {generation_id, options}): ' +
+  '(a) draw drafts (generate / derive_request, at the draft canvas) and show them; (b) on the one the user picks, kind redraw ' +
+  'options {method: "hires", hires: 2048}; (c) kind saturation; (d) kind deliver with options {backdrop: null} (transparent, ' +
+  'with outlines); (e) kind stage with options {frame: "default", backdrop: <pattern name or "random">}. ' +
+  'The stage output is the finished picture; a deliver output alone has outlines but no framed backdrop. ' +
+  'trail / lighting / dof / lens / photo are extras only when asked (blur first: dof refuses a lens picture). ' +
+  'Without the saturation step, deliver compresses the figure itself (option saturation, default 1); after it, deliver ' +
+  'draws the outlines at that strength and compresses nothing again. ';
 
 /**
  * Server-level guidance in the initialize response: tool descriptions alone leave the client to guess the order
@@ -185,30 +179,25 @@ const MCP_INSTRUCTIONS =
   "from the recipe's `base_pose` (yukari_persona: identity, costume and tights, no pose or expression): create_request " +
   'generate with parameters.pose set to its name and the free prompt as append patches on its `blank_parts` ' +
   '(framing_tags, action, mood, gesture, ...), at the draft canvas of step 3.\n' +
-  '2. A named look is reproduced with plain_render(recipe, pose): it renders the recipe defaults at the seed of the ' +
-  "pose's pinned basis render (set_pose_reference), at the pose's default canvas. Seed exploration for a new picture " +
-  'goes through derive_request from the pin with replace_patches: true and the draft canvas patches of step 3.\n' +
+  "2. A named look is reproduced with derive_request from the pose's pin (get_pose `reference`): replace_patches: true, " +
+  'no patches, seeds [reference.seed], canvas_override giving the reason (pin reproduction at the default canvas). ' +
+  'Seed exploration for a new picture is the same call without canvas_override, with the draft canvas patches of step 3.\n' +
   '3. ' + DRAFT_CANVAS_GUIDANCE + '\n' +
-  "4. To derive from a look, start from the Generation in get_catalog_pose's `reference` (the current pin) and call " +
+  "4. To derive from a look, start from the Generation in get_pose's `reference` (the current pin) and call " +
   'derive_request from it. A rating=good Generation found via list_generations may predate the pin — prefer the pin. ' +
   'get_generation reports which pose a Generation drew and that pose\'s current pin as request.drawn_pose.\n' +
   '5. Set the camera with generation.parameters.angle (and .framing) from list_catalog\'s `angles` / `framings`, not with ' +
   'camera words in a prompt patch: the recipe also adjusts what the camera sees. A back view is angle "from_behind" — ' +
   'it swaps garments that differ from behind (the standard costume\'s halter is only a bow at the nape there).\n' +
-  '6. Change prompts per part: patch target "prompt.positive.<part>" (part names from get_catalog_pose `parts`). ' +
+  '6. Change prompts per part: patch target "prompt.positive.<part>" (part names from get_pose `parts`). ' +
   'Replacing prompt.positive wholesale drops identity tags and trips the identity guard.\n' +
   '7. A redrawn / delivered (or older repaired / masked_redraw) Generation exposes the Generation it was made from as ' +
-  '`refines_generation` ({id, short_id, rating}) in get_generation; it is null for a raw Generation. Change a picture ' +
-  'with redraw_generation (one operation per request), then finish it with deliver_generation (cut-out, the figure\'s ' +
-  'saturation compressed, then backdrop and a list of outlines in exactly their given colours). The extras after a delivery ' +
-  '(dof depth of field, lens fisheye, photo, trail, lighting) are queued with create_request (kind + payload, listed in its description); ' +
-  'blur first: dof refuses a lens picture. For a picture shot like an acrylic stand on location: photo, or step by step deliver transparent, ' +
-  'stage_generation (a backdrop pattern or a photo), trail (optional), lighting, then dof. The saturation can be its own step before the outlines, as the WebUI workbench does it ' +
-  '(描き直し › 彩度 › フチ): saturation_generation on the raw or redrawn picture cuts the figure out with no outline and ' +
-  'compresses it, and deliver_generation on that output draws the outlines at that strength, compressing nothing again. ' +
-  'Without that step deliver compresses the figure itself (option saturation, default 1).\n' +
+  '`refines_generation` ({id, short_id, rating}) in get_generation; it is null for a raw Generation. A processing step ' +
+  '(redraw, saturation, deliver, stage, trail, lighting, dof, lens, photo) is a request kind: queue it with create_request ' +
+  '(options per kind in its description). A picture shot like an acrylic stand on location: photo, or deliver transparent › stage with a photo › ' +
+  'trail (optional) › lighting › dof.\n' +
   '8. ' + STANDARD_FINISH_GUIDANCE + '\n' +
-  '9. The tools that queue one request (create_request, derive_request, plain_render and the *_generation tools) wait up to 30 s ' +
+  '9. create_request and derive_request wait up to 30 s ' +
   'and return `settled.outcome`: failed (read request.error, fix the input and queue again under a new idempotency_key), ' +
   'submitted (ComfyUI accepted the graph), done, cancelled, or pending (the worker has not reacted yet; follow it with get_request).';
 
@@ -406,20 +395,26 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
       description:
         "Non-destructive: only appends one new queued draft row to the requests table. Never deletes, overwrites, publishes or sends anything. Idempotent by idempotency_key. " +
         'Enqueue a requests row for the worker (docs/worker-protocol.md). kind is "generate" (a request.json v1 payload, ' +
-        'schema_version/request/generation required), "redraw" (payload {generation_id, options}; options is ' +
-        '{method: "hires", hires, denoise?, cut?}; hires (long side in px, >= 64) is required), "deliver" (payload {generation_id, options?, profile?}), "dof" ' +
-        '(payload {generation_id, options: {focus, f_number?, scope?, viewfinder?, stand_at?, nearer?, tilt?, bokeh?, focal_length?}}; takes a deliver output with layers; a lens output cannot be blurred), ' +
-        '"lens" (payload {generation_id, options?: {center?, strength?, shape?, radius?}}; strength -1..1, default 0.7; radius only with shape "sphere"; takes a delivered or dof picture), ' +
-        '"photo" (payload {generation_id, options: {photo, place?, height?, stand_at?, nearer?, focus?, f_number?, tilt?, bokeh?, focal_length?}}; photo is a photo Generation; takes a deliver output with layers), ' +
-        '"stage" (payload {generation_id, options?: {photo?, place?, height?, backdrop?, shadow_from?, frame?, light?}}), ' +
-        '"trail" (payload {generation_id, options?: {template?, points?, front?, path?, rule?, width?, color?, head?, head_at_end?, in_frame?, seed?}}; takes a stage output only), ' +
-        '"lighting" (payload {generation_id, options?: {direction?, strength?, scene?}}; takes a stage, trail or delivery with backdrop), ' +
-        '"saturation" (payload {generation_id, options?: {strength?}}), ' +
-        '"reference" (payload {recipe, seed?}; its image is only uploaded by POST /api/v1/references, so a reference row made here has no image and fails), ' +
-        '"train" (payload {lora, name, mode, parent, generation_ids, epochs?}; POST /api/v1/trains builds it from the current lora:train tags). ' +
-        'generation_id accepts a short_id; list_catalog\'s dof / lens / photo / trail sections publish ranges and defaults; dof, lens, photo, trail and lighting each output a delivered picture that refines the source. ' +
-        '"finalize", "repair" and "masked_redraw" can no longer be created. redraw_generation / deliver_generation / stage_generation / saturation_generation are the same requests with a typed input. created_by is ' +
-        'forced to "mcp". ' +
+        'schema_version/request/generation required) or a processing step on an existing picture, payload {generation_id, options}: ' +
+        'generation_id accepts a short_id (404 when unknown); the output refines that picture; follow status with get_request. ' +
+        'Steps and their options (list_catalog\'s deliver / dof / lens / photo / trail / saturation sections publish defaults and ranges): ' +
+        '"redraw" options {method: "hires", hires, denoise?, cut?} — hires = long side px, >= 64, required (2048 / 2560 / 3072 in the workbench), ' +
+        'denoise 0..1 default 0.45, cut true also attaches a transparent cutout; takes an Anima generate output, not a delivered, already hires-ed or LayerDiffuse-derived one; ' +
+        '"saturation" options? {strength?: 0..1, default 1} — on a raw or redrawn picture it cuts the figure out transparent, no outline, and compresses it; a later deliver draws the outlines at that strength; ' +
+        'on a deliver output made with saturation 0 it compresses figure and outline layers; refused on a delivery that already compressed and on stage / trail / lighting / dof / lens / photo / saturation outputs; ' +
+        '"deliver" payload also takes profile {name, version?} (a deliver Preset, list_presets; options override it), options? {backdrop (pattern name, #RRGGBB, "random", or null = transparent), ' +
+        'transparent?, outlines? (up to 6 {color: "#rrggbb", width: % of long side, 0 < width <= 5}, innermost first; [] = none), outline_style? ("extruded" default without outlines, "flat" with), ' +
+        'stroke_light? (n..nw or "even"), saturation? (0..1), see_through? (1..5), keep_scene?, light? {scene: "sunset" | "moon", from?}}; omitted fields take the catalog deliver defaults; takes a raw, redrawn or saturation output, not a delivered one; a LayerDiffuse-derived picture is refused; ' +
+        '"stage" options? {photo? (a photo Generation) with place? [x, y] (bottom-middle of the figure, default [0.5, 0.95]) and height? (0.05-1.5, default 0.7), or backdrop? (pattern, #RRGGBB or "random") with shadow_from? (n..nw or null) and light?; ' +
+        'frame? ("default" = box [0.05, 0.05, 0.95, 0.95], all sides out; or {box: [x0, y0, x1, y1] fractions of the canvas, sides? {top, right, bottom, left: "cut" | "out" | "behind"}, line?, rim?, paper?, canvas?, expand?, strokes? (brush erase / restore of the figure)}, backdrop set only)} — photo and backdrop sets do not mix; takes a deliver output with layers, usually transparent; ' +
+        '"trail" options? {template?, points?, front?, path?, rule?, width?, color?, head?, head_at_end?, in_frame?, seed?} (a stage output only); ' +
+        '"lighting" options? {direction?, strength?, scene?} (a stage, trail or backdrop delivery); ' +
+        '"dof" options {focus, f_number?, scope?, viewfinder?, stand_at?, nearer?, tilt?, bokeh?, focal_length?} (a deliver output with layers; a lens output is refused); ' +
+        '"lens" options? {center?, strength? -1..1 default 0.7, shape?, radius? (shape "sphere" only)} (a delivered or dof picture); ' +
+        '"photo" options {photo, place?, height?, stand_at?, nearer?, focus?, f_number?, tilt?, bokeh?, focal_length?} (a deliver output with layers); ' +
+        '"reference" {recipe, seed?} (its image is only uploaded by POST /api/v1/references, so a row made here has no image and fails); ' +
+        '"train" {lora, name, mode, parent, generation_ids, epochs?} (POST /api/v1/trains builds it from the current lora:train tags). ' +
+        '"finalize", "repair" and "masked_redraw" can no longer be created. created_by is forced to "mcp". ' +
         promptPartGuidance('generation.identity_override (a non-empty string) of the generate payload') +
         DRAFT_CANVAS_GUIDANCE +
         'Pass a stable idempotency_key: the same key with the same kind/payload replays the original ' +
@@ -435,173 +430,6 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
         { defaultRecipeRef: defaultRecipeRef(env), checkPatches: generatePayloadPatches(kind, payload) },
       );
       return jsonResult(mcpOutputs.create_request, await enqueued(row, created));
-    },
-  );
-
-  server.registerTool(
-    'redraw_generation',
-    {
-      outputSchema: mcpOutputs.redraw_generation,
-      description:
-        "Non-destructive: only appends one new queued draft row to the requests table for the worker to pick up. Never deletes, overwrites, publishes or sends anything. Idempotent by idempotency_key. " +
-        'Step (b) of the standard flow (server instructions step 8: drafts › hires › saturation › deliver transparent › stage with frame "default"). ' +
-        'Enqueue a redraw request (docs/worker-protocol.md "redraw"): the worker redraws the source picture at a larger ' +
-        'size. Its output Generations record ' +
-        'the source Generation as the one they refine (refines_generation). generation_id accepts a short_id. ' +
-        'Only method "hires" exists: it re-renders the stored ComfyUI graph at the same seed at a larger size. ' +
-        'hires is required (integer >= 64, the long side in px; the Workbench offers 2048 / 2560 / 3072, 2048 by default; ' +
-        'the pixel area is that of the standard 1024x1640 canvas at that long side, with the source\'s own aspect ratio); ' +
-        'denoise is optional (above 0 up to 1, default 0.45; 0.35 keeps the composition). ' +
-        'cut (boolean, default false): true also cuts the figure out and attaches a transparent "cutout" asset (plus alpha / depth / cut) to the output, so a later deliver reuses the cut. ' +
-        'Source: an Anima generate output (not an import without a graph, not an older repair / masked_redraw / ' +
-        'redraw output, not already hires-ed, not an already delivered or LayerDiffuse-derived picture); a picture ' +
-        'from a non-Anima recipe cannot be redrawn. Follow status with get_request.',
-      annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
-      inputSchema: redrawGenerationInputSchema,
-    },
-    async ({ generation_id, options, idempotency_key }) => {
-      const generation = await resolveGenerationOr404(db, generation_id);
-      const { row, created } = await createRequest(
-        db,
-        { kind: 'redraw', payload: { generation_id: generation.short_id, options }, idempotency_key, created_by: 'mcp' },
-        { defaultRecipeRef: defaultRecipeRef(env) },
-      );
-      return jsonResult(mcpOutputs.redraw_generation, await enqueued(row, created));
-    },
-  );
-
-  server.registerTool(
-    'deliver_generation',
-    {
-      outputSchema: mcpOutputs.deliver_generation,
-      description:
-        "Non-destructive: only appends one new queued draft row to the requests table for the worker to pick up. Never deletes, overwrites, publishes or sends anything. Idempotent by idempotency_key. " +
-        'Step (d) of the standard flow (server instructions step 8: drafts › hires › saturation › deliver transparent › stage with frame "default"); a delivery is not finished until it is staged. ' +
-        'Enqueue a deliver request (docs/worker-protocol.md "deliver"): cuts the figure out of the source picture and ' +
-        'finishes it — backdrop, outlines and relight — without redrawing it. Its output ' +
-        'Generations record the source Generation as the one they refine (refines_generation). generation_id accepts a ' +
-        'short_id and takes a raw or redrawn picture, not an already delivered one; a LayerDiffuse-derived picture cannot be ' +
-        'delivered. The cut assets (alpha, depth, cut) are made by the first deliver of a picture and reused by later ' +
-        'delivers of it, so re-delivering with another backdrop or outlines is cheap. The delivered Generation carries ' +
-        'layer assets (figure, outline, backdrop) that a dof request blurs. ' +
-        'options is optional; an omitted field resolves to the recipe\'s published deliver default — ' +
-        'list_catalog\'s recipes[].deliver.defaults is where these are published, the same values the WebUI form presets ' +
-        'from, so look them up per-recipe rather than hardcoding (stroke_light "n", outline_style "extruded", backdrop "dots", saturation and outlines across ' +
-        'recipes). An explicit null keeps its own meaning rather than falling back to a default. Fields: ' +
-        'keep_scene (keep background/scene), ' +
-        'backdrop (a pattern name — list_catalog\'s top-level backdrops lists what\'s published, e.g. "stripes" — ' +
-        'or a #RRGGBB color, or "random": chimera picks one of the picture\'s recipe patterns, night ones (night: true) excepted, when it creates the request, ' +
-        'from the idempotency_key so a resend picks the same, and the request keeps the picked name; ' +
-        'null delivers transparent unless transparent is false), ' +
-        'transparent (true is the explicit form of an alpha-cut delivery with no backdrop; false keeps a backdrop even ' +
-        'when backdrop is null), ' +
-        'outline_style ("extruded", the default when outlines is omitted: a thin white band all round and the outer colour pushed away ' +
-        'from the stroke_light direction, with inked edges and its own fading shadow, so stage adds none; "flat", the default when outlines ' +
-        'is given: the outlines rows as given), ' +
-        'outlines (array of up to 6 {color: "#rrggbb", width: percent of the long side, 0 < width <= 5}, innermost first; ' +
-        'extruded takes only the colours of the first and last of two rows; flat draws every row the same width all round; ' +
-        'omitted or null = the catalog default, [] = no outline and no shadow), ' +
-        'stroke_light (the light direction n/ne/e/se/s/sw/w/nw the outline is drawn from; "even" (null is accepted as the same) draws the ' +
-        'recipe\'s bands flat and uniform), ' +
-        'see_through (1-5, default 1: scales how much of the backdrop shows through see-through clothing drawn over ' +
-        'the green key — 1 is the cut as solved, 3 lets three times as much through; the stored alpha cut is unchanged), ' +
-        'saturation (0-1, the catalog default is 1: compresses the cut figure\'s saturation before the outlines are drawn, ' +
-        'so the outlines keep exactly their given colours; 0 leaves the figure as drawn; never applied with keep_scene; ' +
-        'ignored when generation_id is a saturation_generation output of a raw or redrawn picture, which is delivered from that ' +
-        'picture at the saturation\'s strength), ' +
-        'light ({scene: "sunset" | "moon", from?: "n"|"ne"|"e"|"se"|"s"|"sw"|"w"|"nw"}: the scene and light direction ' +
-        'the delivery follows; from is the direction the light comes from, default "nw"). When light is omitted it is inherited from the ' +
-        'nearest redraw with method "light" among the source\'s ancestors, and stroke_light follows that direction; a ' +
-        'stroke_light direction different from the light\'s from fails, "even" or null combine with it. ' +
-        'profile {name, version?} resolves a deliver Preset (list_presets kind="deliver") for the source ' +
-        "Generation's recipe (latest active version when version is omitted) and uses its options as the base — " +
-        'any key also given in options overrides it, explicit null included. Follow status with get_request.',
-      annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
-      inputSchema: deliverGenerationInputSchema,
-    },
-    async ({ generation_id, options, profile, idempotency_key }) => {
-      const generation = await resolveGenerationOr404(db, generation_id);
-      const payload: Record<string, unknown> = { generation_id: generation.short_id };
-      if (options) payload.options = options;
-      if (profile) payload.profile = profile;
-      const { row, created } = await createRequest(
-        db,
-        { kind: 'deliver', payload, idempotency_key, created_by: 'mcp' },
-        { defaultRecipeRef: defaultRecipeRef(env) },
-      );
-      return jsonResult(mcpOutputs.deliver_generation, await enqueued(row, created));
-    },
-  );
-
-  server.registerTool(
-    'stage_generation',
-    {
-      outputSchema: mcpOutputs.stage_generation,
-      description:
-        "Non-destructive: only appends one new queued draft row to the requests table for the worker to pick up. Never deletes, overwrites, publishes or sends anything. Idempotent by idempotency_key. " +
-        'Step (e), the last one, of the standard flow (server instructions step 8: drafts › hires › saturation › deliver transparent › stage with frame "default"). ' +
-        'Enqueue a stage request (docs/worker-protocol.md "stage"): set a delivered picture\'s figure and outline layers on a ' +
-        'backdrop of their own, unblurred, keeping the layers for trail, lighting and dof requests after. generation_id ' +
-        'accepts a short_id and takes a deliver output with layer assets, usually a transparent one. With photo (a Generation ' +
-        "id or short_id, usually uploaded on /photos) the card goes into the photo: place is [x, y] where the middle of its " +
-        'bottom edge goes (default [0.5, 0.95], y up to 1.5 crops the feet) and height its share of the photo height ' +
-        '(0.05-1.5, default 0.7); the output has the photo\'s size. Without photo it stays at its canvas on backdrop (a ' +
-        "list_catalog backdrops pattern name or #RRGGBB, or \"random\" for one of the picture's recipe patterns that is not a night one (night: true; those are named explicitly) picked from the idempotency_key when the request is created, so a resend picks the same; default the deliver default) with a drop shadow thrown away from " +
-        'shadow_from (n/ne/e/se/s/sw/w/nw; null for none; omitted takes the delivery\'s own light, else the scene\'s), tinted to ' +
-        'light ({scene: "sunset" | "moon", from?}; omitted inherits the nearest light redraw in the lineage, null for none) as a ' +
-        'delivery in that scene. frame ({box: [x0, y0, x1, y1] as fractions of the picture\'s canvas, sides?: {top, right, bottom, left: "cut" | "out" | "behind"}, line?: {color?, width?} | null, rim?: {color?, width?} | null (a dark edge on both sides of the line, on by default), paper?, canvas? ([x0, y0, x1, y1], each a fraction or null; a null edge is automatic), expand? (boolean or {top?, right?, bottom?, left?: boolean}; a false side keeps the automatic canvas within the delivered picture on that side), strokes?}) puts the figure in a box of the backdrop: a "cut" side crops the figure at the box edge an "out" side lets it pop out over the frame, and a "behind" side lets it pass under the frame band (default top out, others cut); strokes erase or restore the figure with a brush. frame "default" is the WebUI workbench\'s framed default (box [0.05, 0.05, 0.95, 0.95], all four sides out, line / rim / paper from the catalog); backdrop "random" with frame "default" and shadow_from omitted is a random pattern, framed, with a shadow. frame belongs to the backdrop set and is not for photo. ' +
-        'The two sets do not mix. ' +
-        'The output is a delivered picture that refines the source. Follow status with get_request.',
-      annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
-      inputSchema: stageGenerationInputSchema,
-    },
-    async ({ generation_id, photo, place, height, backdrop, shadow_from, frame, light, idempotency_key }) => {
-      const generation = await resolveGenerationOr404(db, generation_id);
-      const options: Record<string, unknown> = {};
-      if (photo !== undefined) options.photo = (await resolveGenerationOr404(db, photo)).short_id;
-      if (place !== undefined) options.place = place;
-      if (height !== undefined) options.height = height;
-      if (backdrop !== undefined) options.backdrop = backdrop;
-      if (shadow_from !== undefined) options.shadow_from = shadow_from;
-      if (frame !== undefined) options.frame = frame;
-      if (light !== undefined) options.light = light;
-      const { row, created } = await createRequest(
-        db,
-        { kind: 'stage', payload: { generation_id: generation.short_id, options }, idempotency_key, created_by: 'mcp' },
-        { defaultRecipeRef: defaultRecipeRef(env) },
-      );
-      return jsonResult(mcpOutputs.stage_generation, await enqueued(row, created));
-    },
-  );
-
-  server.registerTool(
-    'saturation_generation',
-    {
-      outputSchema: mcpOutputs.saturation_generation,
-      description:
-        "Non-destructive: only appends one new queued draft row to the requests table for the worker to pick up. Never deletes, overwrites, publishes or sends anything. Idempotent by idempotency_key. " +
-        'Step (c) of the standard flow (server instructions step 8: drafts › hires › saturation › deliver transparent › stage with frame "default"). ' +
-        'Enqueue a saturation request (docs/worker-protocol.md "saturation"). strength is 0-1 (default 1, the ' +
-        'catalog\'s saturation.strength): how far the original saturation is blended toward the compressed one. generation_id ' +
-        'accepts a short_id. On a raw or redrawn picture (the WebUI workbench\'s 2 彩度, before 3 フチ) it cuts the figure out ' +
-        'transparent with no outline and compresses it exactly as deliver would; deliver_generation on the output then draws the ' +
-        'outlines at that strength without compressing again (stage_generation or a dof request may also take it as it is). ' +
-        'On a deliver output with layer assets made with saturation 0 it compresses the figure and outline layers (outline colours ' +
-        'included; the backdrop passes through). A delivery whose deliver already compressed its figure and stage / trail / lighting / dof / ' +
-        'lens / photo / saturation outputs are refused. The output refines the source. Follow status with get_request.',
-      annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
-      inputSchema: saturationGenerationInputSchema,
-    },
-    async ({ generation_id, strength, idempotency_key }) => {
-      const generation = await resolveGenerationOr404(db, generation_id);
-      const options: Record<string, unknown> = {};
-      if (strength !== undefined) options.strength = strength;
-      const { row, created } = await createRequest(
-        db,
-        { kind: 'saturation', payload: { generation_id: generation.short_id, options }, idempotency_key, created_by: 'mcp' },
-        { defaultRecipeRef: defaultRecipeRef(env) },
-      );
-      return jsonResult(mcpOutputs.saturation_generation, await enqueued(row, created));
     },
   );
 
@@ -652,12 +480,12 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
       outputSchema: mcpOutputs.list_generations,
       description:
         'Find a Generation to start from when you do not already have a short_id — every other Generation tool ' +
-        '(get_generation, get_generation_lineage, get_generation_image, redraw_generation, deliver_generation, ' +
+        '(get_generation, get_generation_lineage, get_generation_image, create_request on a Generation, ' +
         "derive_request) assumes you already have one. Filters mirror the gallery's own " +
         'filters (tag, rating, bookmark, model family, phase, created_at range) and combine freely; ' +
         'model (anima / il / moss / unknown) and phase (generate, import, redraw, deliver, saturation, stage, trail, lighting, dof, lens, photo) each take a list and match any of it; published=true is the ' +
         "delivered-look index — every look that was posted, each still carrying its look:<pose> tag; reference=true " +
-        "is the pose basis-render index — every Generation currently pinned via set_pose_reference. rating is " +
+        "is the pose basis-render index — every Generation currently pinned via set_pose_pin. rating is " +
         "written by the human only, never by an agent — read it as the human's verdict on the image, not something " +
         'to set. Results are newest-first (created_at desc), paginated via limit/offset (limit caps at 200, ' +
         'defaults to 50). Pick a short_id from the results and follow up with get_generation / ' +
@@ -715,7 +543,7 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
         "come from the request's first job. siblings lists the other Generations of the same request " +
         '({id, short_id, image_width, image_height, comfy_output_index}). ' +
         "request.drawn_pose is {recipe, pose, reference}: the pose this Generation drew and that pose's current basis-render pin " +
-        '(same shape as get_catalog_pose reference, null if unpinned); null when the request names no pose. pose_reference, by ' +
+        '(same shape as get_pose reference, null if unpinned); null when the request names no pose. pose_reference, by ' +
         'contrast, says whether this Generation is itself a pin. ' +
         'comfy_job.prompt_not_reusable is non-null for repair and masked_redraw outputs (and older repair-carrying finalize outputs): their ' +
         'render_facts prompts were cut for a masked region (face, hair and hood tags dropped), so never pass them as a ' +
@@ -853,11 +681,11 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
         'and `identity_tags` (the tags a request must not drop without generation.identity_override) where the recipe ' +
         'has them, per-recipe parameters, `angles` / `framings` (the words generation.parameters.angle / .framing ' +
         'accept, with Japanese `angle_labels` / `framing_labels`), the patches vocabulary, `dials` (word -> number maps for deliver ' +
-        'dial-able options, keyed by the option name — the word vocabulary deliver_generation accepts ' +
-        'in place of a number), `deliver` (defaults, outline_style, outlines, stroke_light, backdrop_color: what deliver_generation resolves ' +
+        'dial-able options, keyed by the option name — the word vocabulary a deliver request accepts ' +
+        'in place of a number), `deliver` (defaults, outline_style, outlines, stroke_light, backdrop_color: what a deliver request resolves ' +
         'omitted options to), the top-level `dof` section (F-number range, scope and viewfinder defaults), the top-level `lens` section (strength range and default, center default, shape choices, sphere radius range), the top-level `photo` section (placement, height, stand, nearer, focus, F-number and focal_length defaults) and `redraw` (the hires default denoise), the top-level `backdrops` ' +
-        'name/label list (deliver_generation\'s backdrop pattern ' +
-        'choices; omitted when the catalog has none), and git info. No prompt bodies — use get_catalog_pose for a ' +
+        'name/label list (a deliver / stage request\'s backdrop pattern ' +
+        'choices; omitted when the catalog has none), and git info. No prompt bodies — use get_pose for a ' +
         'single pose\'s full record.',
       inputSchema: listCatalogInputSchema,
       annotations: { readOnlyHint: true },
@@ -899,16 +727,16 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
   );
 
   server.registerTool(
-    'get_catalog_pose',
+    'get_pose',
     {
-      outputSchema: mcpOutputs.get_catalog_pose,
+      outputSchema: mcpOutputs.get_pose,
       description:
         'Get a single pose record (full body, prompts included) from the published catalog for recipe_ref (default "production"); ' +
         'a recipe\'s base_pose name returns that base. ' +
         'Where the recipe splits its prompt into parts, `parts` is [{name, text}] in order (the texts concatenate to the ' +
         'positive prompt); patch one of them with target "prompt.positive.<name>" instead of replacing the whole prompt. ' +
-        'reference is the pose\'s current basis-render pin (set_pose_reference), or null if none has been set.',
-      inputSchema: getCatalogPoseInputSchema,
+        'reference is the pose\'s current basis-render pin (set_pose_pin), or null if none has been set.',
+      inputSchema: getPoseInputSchema,
       annotations: { readOnlyHint: true },
     },
     async ({ recipe, pose, recipe_ref }) => {
@@ -919,7 +747,7 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
       const reference = await referenceView(db, await getCurrentReference(db, recipe, 'pose', pose));
       // catalog は本文を持たない pose を裸の名前文字列で書ける。structuredContent は object 必須なのでここで {name} に揃える。
       const recordObject = typeof record === 'string' ? { name: record } : (record as Record<string, unknown>);
-      return jsonResult(mcpOutputs.get_catalog_pose, { ...recordObject, reference });
+      return jsonResult(mcpOutputs.get_pose, { ...recordObject, reference });
     },
   );
 
@@ -929,7 +757,7 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
       outputSchema: mcpOutputs.list_presets,
       description:
         'List Presets (pose/costume/expression/deliver), one row per name at its latest version — no record body. ' +
-        "Unlike list_catalog/get_catalog_pose, which read the chagama catalog snapshot, Presets are " +
+        "Unlike list_catalog/get_pose, which read the chagama catalog snapshot, Presets are " +
         "chimera's own versioned source of truth for prompt bodies (docs/domain-model.md#preset). Defaults to " +
         'status=active only; include_deprecated also surfaces names whose latest version has been deprecated.',
       inputSchema: listPresetsInputSchema,
@@ -952,8 +780,8 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
         'Get a Preset resolved to its full body: record plus, for a promoted version, the patches accumulated ' +
         "from its base chain (oldest first). version defaults to the name's latest active version; an explicit " +
         'version can still be read once deprecated. Presets are chimera\'s own versioned source of truth for ' +
-        'prompt bodies (docs/domain-model.md#preset) — unlike get_catalog_pose, which reads a chagama snapshot. ' +
-        'kind "deliver" is a different shape: record is {options} (a deliver_generation options object, words ' +
+        'prompt bodies (docs/domain-model.md#preset) — unlike get_pose, which reads a chagama snapshot. ' +
+        'kind "deliver" is a different shape: record is {options} (a deliver request options object, words ' +
         'preserved) and patches is always [] — it has no base chain.',
       inputSchema: getPresetInputSchema,
       annotations: { readOnlyHint: true },
@@ -968,12 +796,12 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
   );
 
   server.registerTool(
-    'set_pose_reference',
+    'set_pose_pin',
     {
-      outputSchema: mcpOutputs.set_pose_reference,
+      outputSchema: mcpOutputs.set_pose_pin,
       description:
         'Non-destructive: only appends one new preset_references row. Never deletes, overwrites, publishes or sends anything. Idempotent by idempotency_key. ' +
-        'Pins generation_id as the basis render for recipe/pose — the render plain_render reproduces (at its seed) as the ' +
+        'Pins generation_id as the basis render for recipe/pose — the render a derive_request from the pin reproduces (at its seed) as the ' +
         "pose's recipe-default look. The pin belongs to the (recipe, pose) name, not a version: a Preset version carries " +
         'patches, the pin says which render is the baseline the pose should look like. ' +
         'generation_id must carry rating=good. If it is a redrawn/delivered/repaired Generation, it is resolved back to the raw ' +
@@ -987,60 +815,25 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
         'same recipe/pose/generation_id returns the existing pin (created: false, superseded: null); reused with ' +
         'different arguments, 409s.',
       annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
-      inputSchema: setPoseReferenceInputSchema,
+      inputSchema: setPosePinInputSchema,
     },
     async ({ recipe, pose, generation_id, idempotency_key }) => {
       const result = await setPoseReference(db, { recipe, pose, generation_id, idempotency_key, created_by: 'mcp' });
-      return jsonResult(mcpOutputs.set_pose_reference, result);
+      return jsonResult(mcpOutputs.set_pose_pin, result);
     },
   );
 
   server.registerTool(
-    'plain_render',
+    'create_publication',
     {
-      outputSchema: mcpOutputs.plain_render,
-      description:
-        'Non-destructive: only appends one new queued draft row to the requests table for the worker to pick up. Never ' +
-        'deletes, overwrites, publishes or sends anything. Idempotent by idempotency_key. ' +
-        'Enqueues one kind=generate request that renders recipe/pose at the recipe\'s defaults — no patches — at the seed ' +
-        "set_pose_reference last pinned for that pose, or at seed when given (also how a pose that has no pin yet gets " +
-        'bootstrapped). Works for promoted poses too — the pose must exist as a Preset (list_presets), not in the ' +
-        'catalog. 404s when recipe/pose has no Preset, or when the recipe_ref catalog (default "production") is not ' +
-        'published. 409s when neither a pin nor seed is available. ' +
-        'Default idempotency_key is `plain:<recipe>:<pose>:<seed>:<catalog git_commit>`, so repeated calls at the same ' +
-        'catalog commit replay (created: false) instead of duplicating; pass an explicit one to force a fresh request at ' +
-        'the same seed and catalog.',
-      annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
-      inputSchema: plainRenderInputSchema,
-    },
-    async ({ recipe, pose, seed, idempotency_key, recipe_ref }) => {
-      const resolvedRecipeRef = recipe_ref ?? defaultRecipeRef(env);
-      const built = await buildPlainRenderRequest(db, { recipe, pose, seed, idempotency_key, recipe_ref: resolvedRecipeRef });
-      const { row, created } = await createRequest(
-        db,
-        { kind: 'generate', payload: built.payload, recipe_ref: resolvedRecipeRef, idempotency_key: built.idempotency_key, created_by: 'mcp' },
-        { defaultRecipeRef: defaultRecipeRef(env) },
-      );
-      return jsonResult(mcpOutputs.plain_render, {
-        ...(await enqueued(row, created)),
-        payload: built.payload,
-        seed: built.seed,
-        reference: built.reference,
-      });
-    },
-  );
-
-  server.registerTool(
-    'record_publication',
-    {
-      outputSchema: mcpOutputs.record_publication,
+      outputSchema: mcpOutputs.create_publication,
       description:
         'Non-destructive: only records that a Generation was posted (docs/domain-model.md#publication). Never deletes, ' +
         'overwrites, or sends anything — it does not post to X itself, it just records that a posting happened. The response carries `warning` (non-null when the Generation content-rating verdict is block or sensitive; the posting is still recorded, never rejected). url is ' +
         'optional and can be filled in later (PATCH /api/v1/publications/{id} or the Generation Detail page). Pass a ' +
         'fresh idempotency_key per posting you intend to record; resending the same key returns the row it already made.',
       annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
-      inputSchema: recordPublicationInputSchema,
+      inputSchema: createPublicationInputSchema,
     },
     async ({ generation_id, url, published_at, idempotency_key }) => {
       const generation = await resolveGenerationOr404(db, generation_id);
@@ -1051,7 +844,7 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
         idempotencyKey: idempotency_key,
       });
       const warning = await publishWarningFor(db, generation.id);
-      return jsonResult(mcpOutputs.record_publication, { ...serializePublication(row), warning });
+      return jsonResult(mcpOutputs.create_publication, { ...serializePublication(row), warning });
     },
   );
 

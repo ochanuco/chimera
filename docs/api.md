@@ -82,7 +82,7 @@ Generation ingest はGeneration ID / R2
 keyを決定的に扱い、R2成功・D1失敗等から再実行可能にします。
 
 Publication create（`POST /api/v1/generations/{id}/publications`、MCP
-`record_publication`）の `idempotency_key` は任意です。Agent がレスポンスを失って
+`create_publication`）の `idempotency_key` は任意です。Agent がレスポンスを失って
 作成の成否が分からなくなった場合の再送手段として使います。人間がGUIから作る場合や
 一回限りのcurlなど、再送保護を必要としない経路もキーなしで使えるようにするため、
 他の必須の経路と異なりキーを必須にはしません。

@@ -28,7 +28,7 @@ POST /api/v1/presets/promote-profile                    rating good の deliver 
 
 `reference` は `(recipe, kind, name)` の現行の基準 render の pin
 （[domain-model-preset.md](domain-model-preset.md#基準-render-の-pin)）で、一覧・全版・単体のどの読み出しにも
-付きます。pin が無ければ `null` です。書き込みは MCP `set_pose_reference`、または
+付きます。pin が無ければ `null` です。書き込みは MCP `set_pose_pin`、または
 [Pose Reference Pin](api-labels.md#pose-reference-pin)（`POST /api/v1/generations/{id}/pose-reference`、
 GUI 用に `recipe`/`pose` を Generation から推測する薄いラッパー）が行います。
 
@@ -159,10 +159,10 @@ MCP `list_catalog` は pose / costume / expression の名前、recipe が持つ�
 情報だけを返し、prompt 本文は含めません（パーツ単位の patch は
 [worker-protocol-payload.md](worker-protocol-payload.md)「prompt のパーツ単位 patch」）。特定の pose の
 中身（prompt 込み）が要るときは `GET /api/v1/catalogs/{recipe_ref}` で全体を取るか、
-MCP `get_catalog_pose` で1件だけ引きます。`get_catalog_pose` のレスポンスにも Preset と
+MCP `get_pose` で1件だけ引きます。`get_pose` のレスポンスにも Preset と
 同じ形の `reference`（pin が無ければ `null`）が付きます。Agent はまず `list_catalog` で
-pose 名を確かめ、名前のある look は `plain_render` が pin の seed で再現し、派生はこの
-`reference` の Generation から `derive_request` を起こします。既存の Generation がどの pose を
+pose 名を確かめ、名前のある look の再現も派生も、この
+`reference` の Generation から `derive_request` を起こします（再現は pin の seed を `seeds` に渡す）。既存の Generation がどの pose を
 描いたかとその pin は `get_generation` の `request.drawn_pose`
 （[Generation Context](api-generation.md#generation-context)）で分かります。
 

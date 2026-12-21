@@ -159,7 +159,7 @@ describe('readers work from Request and Generation columns', () => {
     expect(profiled.body.payload.profile).toEqual({ name: 'daily', version: 1 });
   });
 
-  it('set_pose_reference checks recipe, pose and patches on the Request', async () => {
+  it('set_pose_pin checks recipe, pose and patches on the Request', async () => {
     const recipe = uniqueRecipe();
     await importCatalog(recipe);
     const plain = await createGeneration({ requestOverrides: { recipe, parameters: { pose: 'lounge' } } });
@@ -174,7 +174,7 @@ describe('readers work from Request and Generation columns', () => {
     await rateGood(plain.generation.id);
     await rateGood(patched.generation.id);
 
-    const rejected = await mcpToolCall('set_pose_reference', {
+    const rejected = await mcpToolCall('set_pose_pin', {
       recipe,
       pose: 'lounge',
       generation_id: patched.generation.id,
@@ -183,7 +183,7 @@ describe('readers work from Request and Generation columns', () => {
     expect(rejected.isError).toBe(true);
     expect(rejected.text).toContain('request carries 1 patches');
 
-    const pinned = await mcpToolCall<{ reference: { generation_id: string } }>('set_pose_reference', {
+    const pinned = await mcpToolCall<{ reference: { generation_id: string } }>('set_pose_pin', {
       recipe,
       pose: 'lounge',
       generation_id: plain.generation.id,
