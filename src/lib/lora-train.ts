@@ -13,6 +13,8 @@ export interface LoraTrainTarget {
   id: string;
   /** 元絵に `lora:train` が付いているか。 */
   on: boolean;
+  /** 連鎖が good か（元絵か子孫が good）。false のときは、クライアントが先に rating を good にしてからタグを付ける。 */
+  good: boolean;
 }
 
 /**
@@ -52,7 +54,7 @@ export async function loraTrainWriteTarget(db: D1Database, generation: Generatio
   return root;
 }
 
-/** 一覧の各 Generation について、元絵の id と学習候補の状態を 2 クエリでまとめて引く。学習候補にできない連鎖（元絵が render でない、good の印が無い、original が消えている）は、タグが付いていなければ結果に含まれない。 */
+/** 一覧の各 Generation について、元絵の id と学習候補の状態を 1 クエリでまとめて引く。元絵が render でない連鎖と、original が消えた連鎖は、タグが付いていなければ結果に含まれない。good でない連鎖は good=false で含める。 */
 export async function loraTrainTargets(db: D1Database, generationIds: string[]): Promise<Map<string, LoraTrainTarget>> {
   const result = new Map<string, LoraTrainTarget>();
   if (generationIds.length === 0) return result;
@@ -66,15 +68,16 @@ export async function loraTrainTargets(db: D1Database, generationIds: string[]):
          SELECT up.origin, p.id, p.refines_generation_id FROM up JOIN generations p ON p.id = up.parent
        )
        SELECT up.origin AS origin, up.id AS root_id,
-         EXISTS (SELECT 1 FROM generation_tags gt JOIN tags t ON t.id = gt.tag_id WHERE gt.generation_id = up.id AND t.name = ?3) AS on_flag
+         EXISTS (SELECT 1 FROM generation_tags gt JOIN tags t ON t.id = gt.tag_id WHERE gt.generation_id = up.id AND t.name = ?3) AS on_flag,
+         up.id IN (SELECT id FROM good_line) AS good_flag
        FROM up
        JOIN generations rg ON rg.id = up.id
        JOIN requests r ON r.id = rg.request_id
        WHERE up.parent IS NULL AND r.kind IN (SELECT value FROM json_each(?2))
-         AND (on_flag OR (rg.original_purged_at IS NULL AND up.id IN (SELECT id FROM good_line)))`,
+         AND (on_flag OR rg.original_purged_at IS NULL)`,
     )
     .bind(JSON.stringify(generationIds), kinds, LORA_TRAIN_TAG)
-    .all<{ origin: string; root_id: string; on_flag: number }>();
-  for (const row of results ?? []) result.set(row.origin, { id: row.root_id, on: row.on_flag === 1 });
+    .all<{ origin: string; root_id: string; on_flag: number; good_flag: number }>();
+  for (const row of results ?? []) result.set(row.origin, { id: row.root_id, on: row.on_flag === 1, good: row.good_flag === 1 });
   return result;
 }

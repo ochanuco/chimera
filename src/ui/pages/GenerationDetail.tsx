@@ -193,7 +193,7 @@ export function GenerationDetailPage({
   /** 表示中の Generation の comfy_output_index (同じ指示の帯の title 用)。 */
   outputIndex?: number | null;
   /** 学習候補のタグを付け外しする元絵。元絵が render でない連鎖（import など）は null でボタンを出さない。 */
-  loraTrain: { id: string; on: boolean } | null;
+  loraTrain: { id: string; on: boolean; good: boolean } | null;
   /** タグ `lora:train` が付いた Generation の総数。 */
   loraTrainTotal: number;
 }) {

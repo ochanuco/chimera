@@ -12,7 +12,7 @@ export function RatingBookmark({
   id: string;
   rating: 'bad' | 'neutral' | 'good' | null;
   bookmark: boolean;
-  loraTrain: { id: string; on: boolean } | null;
+  loraTrain: { id: string; on: boolean; good: boolean } | null;
   loraTrainTotal: number;
 }) {
   return (
@@ -32,6 +32,8 @@ export function RatingBookmark({
             data-id={loraTrain.id}
             data-pressed={loraTrain.on ? 'true' : 'false'}
             aria-pressed={loraTrain.on ? 'true' : 'false'}
+            data-good={loraTrain.good ? 'true' : 'false'}
+            data-generation-id={id}
           >
             学習候補
           </button>

@@ -34,7 +34,7 @@ export interface GenerationCardData {
   /** このGenerationが pose の基準 render として pin されているか (docs/ui-gallery.md「Gallery」基準ピル)。無い/未対応の一覧はundefined。 */
   reference?: { recipe: string; pose: string } | null;
   /** 学習候補のタグを付け外しする元絵 (docs/ui-gallery.md「GenerationCard」)。無い/未対応の一覧と元絵が render でない連鎖は null/undefined でボタンを出さない。 */
-  lora_train?: { id: string; on: boolean } | null;
+  lora_train?: { id: string; on: boolean; good: boolean } | null;
 }
 
 /** カードを出すのに要る最小限。ほかの項目は、渡されたぶんだけバッジとして出す。 */
@@ -188,6 +188,8 @@ export function GenerationCard({
             data-id={g.lora_train.id}
             data-pressed={g.lora_train.on ? 'true' : 'false'}
             aria-pressed={g.lora_train.on ? 'true' : 'false'}
+            data-good={g.lora_train.good ? 'true' : 'false'}
+            data-generation-id={g.id}
             title="学習候補"
             aria-label="学習候補"
           >
