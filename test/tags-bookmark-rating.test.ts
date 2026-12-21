@@ -1,3 +1,4 @@
+import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { createRequest, createGeneration, getJson, postJson, req, del } from './helpers';
 
@@ -148,17 +149,39 @@ describe('lora:train tag', () => {
   const refinedFrom = async (sourceId: string) =>
     (await createGeneration({ requestOverrides: { kind: 'deliver' }, jobOverrides: { source_generation_id: sourceId } })).generation;
 
+  const rate = (id: string, rating: string | null) => postJson(`/api/v1/generations/${id}/rating`, { rating }, 'PUT');
+
   it('puts the tag on a raw generate render as is', async () => {
     const { generation } = await createGeneration();
+    await rate(generation.id, 'good');
     const res = await postJson<{ generation_id: string }>(`/api/v1/generations/${generation.id}/tags`, { name });
     expect(res.body.generation_id).toBe(generation.id);
     expect(await tagsOf(generation.id)).toContain(name);
+  });
+
+  it('rejects an unrated chain, and accepts one whose refined picture is good', async () => {
+    const { generation: raw } = await createGeneration();
+    const tip = await refinedFrom(raw.id);
+    expect((await postJson(`/api/v1/generations/${raw.id}/tags`, { name })).status).toBe(400);
+    expect((await postJson(`/api/v1/generations/${tip.id}/tags`, { name })).status).toBe(400);
+    await rate(tip.id, 'good');
+    const res = await postJson<{ generation_id: string }>(`/api/v1/generations/${raw.id}/tags`, { name });
+    expect(res.status).toBe(201);
+    expect(await tagsOf(raw.id)).toContain(name);
+  });
+
+  it('rejects a good chain whose original was purged', async () => {
+    const { generation: raw } = await createGeneration();
+    await rate(raw.id, 'good');
+    await env.DB.prepare('UPDATE generations SET original_purged_at = ? WHERE id = ?').bind('2026-01-01T00:00:00.000Z', raw.id).run();
+    expect((await postJson(`/api/v1/generations/${raw.id}/tags`, { name })).status).toBe(400);
   });
 
   it('resolves a refined generation to the root of its chain', async () => {
     const { generation: raw } = await createGeneration();
     const mid = await refinedFrom(raw.id);
     const tip = await refinedFrom(mid.id);
+    await rate(tip.id, 'good');
 
     const res = await postJson<{ generation_id: string }>(`/api/v1/generations/${tip.id}/tags`, { name, created_by: 'human' });
     expect(res.body.generation_id).toBe(raw.id);
@@ -184,6 +207,7 @@ describe('lora:train tag', () => {
     const { generation: photo } = await createGeneration({
       requestOverrides: { kind: 'import', status: 'done', parameters: { kind: 'photo' }, idempotency_key: crypto.randomUUID() },
     });
+    await rate(raw.id, 'good');
     await postJson(`/api/v1/generations/${raw.id}/tags`, { name });
 
     const list = await getJson<{ items: { id: string; lora_train: { id: string; on: boolean } | null }[] }>('/api/v1/generations?limit=200');
@@ -193,9 +217,25 @@ describe('lora:train tag', () => {
     expect(byId.get(photo.id)).toBeNull();
   });
 
+  it('offers the button only for a good chain, or when the tag is already on', async () => {
+    const { generation: raw } = await createGeneration();
+    const tip = await refinedFrom(raw.id);
+    const listed = async () =>
+      (await getJson<{ items: { id: string; lora_train: { id: string; on: boolean } | null }[] }>('/api/v1/generations?limit=200')).body.items.find((i) => i.id === tip.id)!.lora_train;
+    expect(await listed()).toBeNull();
+    expect(await (await req(`/g/${tip.short_id}`)).text()).not.toContain('lora-train-btn');
+
+    await rate(raw.id, 'good');
+    await postJson(`/api/v1/generations/${raw.id}/tags`, { name });
+    await rate(raw.id, null);
+    expect(await listed()).toEqual({ id: raw.id, on: true });
+    expect(await (await req(`/g/${tip.short_id}`)).text()).toContain(`lora-train-btn" data-id="${raw.id}" data-pressed="true"`);
+  });
+
   it('renders the button on gallery cards and detail pages with the root id', async () => {
     const { generation: raw } = await createGeneration();
     const tip = await refinedFrom(raw.id);
+    await rate(raw.id, 'good');
     const gallery = await (await req('/gallery?limit=200')).text();
     expect(gallery).toContain(`class="lora-train-btn card-train-btn" data-id="${raw.id}"`);
     const detail = await (await req(`/g/${tip.short_id}`)).text();

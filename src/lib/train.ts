@@ -1,7 +1,7 @@
 // 画風 LoRA の学習 (kind train) を、積む時点のタグから組む (docs/adr/0002-train-request-for-style-lora.md)。
 import { nowIso } from './db';
 import { badRequest, conflict } from './errors';
-import { LORA_TRAIN_TAG, RAW_KINDS } from './lora-train';
+import { GOOD_LINE_CTE, LORA_TRAIN_TAG, RAW_KINDS } from './lora-train';
 import { createRequest } from './requests';
 import { TRAIN_DEFAULT_EPOCHS, type TrainPayload } from '../schemas/request-payloads';
 import type { RequestRow } from '../types';
@@ -37,16 +37,18 @@ export interface TrainPlan {
   default_epochs: { incremental: number; scratch: number };
 }
 
-/** 今 `lora:train` が付いている元絵（連鎖の根で、generate が産んだもの）の id。 */
+/** 今 `lora:train` が付いている元絵（連鎖の根で、generate が産んだもの）のうち、自分か子孫が good で original が残っているものの id。 */
 export async function loraTrainSnapshot(db: D1Database): Promise<string[]> {
   const { results } = await db
     .prepare(
-      `SELECT DISTINCT g.id AS id
+      `WITH RECURSIVE ${GOOD_LINE_CTE}
+       SELECT DISTINCT g.id AS id
        FROM generations g
        JOIN generation_tags gt ON gt.generation_id = g.id
        JOIN tags t ON t.id = gt.tag_id
        JOIN requests r ON r.id = g.request_id
        WHERE t.name = ?1 AND g.refines_generation_id IS NULL AND r.kind IN (SELECT value FROM json_each(?2))
+         AND g.original_purged_at IS NULL AND g.id IN (SELECT id FROM good_line)
        ORDER BY g.id`,
     )
     .bind(LORA_TRAIN_TAG, JSON.stringify(RAW_KINDS))

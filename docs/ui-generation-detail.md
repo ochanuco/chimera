@@ -64,7 +64,7 @@ recipe / poseはサーバーがGenerationの属するRequestから推測し、ra
 
 `学習候補`は画風 LoRA の学習セットに入れる印で、付け外しの対象は表示中の Generation ではなく、その仕上げ連鎖の元絵（generate が産んだ raw render）です。
 redraw・deliver・stage などのどの Generation で押しても、`data-id`が指す元絵に付き、押下の状態も元絵のタグから決まります。
-元絵が generate でない連鎖（import など）にはボタンを出しません。
+元絵が generate でない連鎖（import など）と、元絵かその子孫に good が無い連鎖、元絵の original が消えた連鎖にはボタンを出しません。ただし`lora:train`がすでに付いているときは、外せるようにボタンを出します。
 押すと元絵に`lora:train`を付け（`POST /api/v1/generations/{id}/tags`、`created_by: human`）、付いているときに押すと外します
 （`DELETE /api/v1/generations/{id}/tags/by-name/lora%3Atrain`、[api-labels.md](api-labels.md#tags)）。
 成功したあとに、同じ元絵を指すボタンすべての押下の状態と総数を書き換えます（ブックマークと同じく楽観更新はしません）。下のタグの行の表示は、ページを開き直すまで変わりません。

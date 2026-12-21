@@ -265,7 +265,7 @@ push の有無に関わらず同じままです。
 |---|---|
 | `lora` / `name` | 系列名（`yukari-style`）と、今積んだときの版の名前 |
 | `pending` | 同じ系列で queued か running の train の`{request_id, name, status}`。無ければ null |
-| `total` | 学習セットの枚数（`lora:train`が付いた raw） |
+| `total` | 学習セットの枚数（`lora:train`が付いた raw のうち、自分か子孫が good で original が残っているもの） |
 | `parent` | 最後に終わった train の`{request_id, name}`。無ければ null |
 | `added` / `removed` | 親の`generation_ids`と比べて増えた枚数と外れた枚数 |
 | `default_mode` | 親があり`removed`が 0 なら`incremental`、それ以外は`scratch` |
