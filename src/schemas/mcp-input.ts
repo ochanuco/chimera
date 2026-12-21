@@ -9,12 +9,7 @@ import { creatableRequestKindSchema, requestKindFilterSchema, requestStatusSchem
 import {
   redrawOptionsSchema,
   deliverOptionsSchema,
-  dofOptionsSchema,
-  lensOptionsSchema,
-  photoOptionsSchema,
   stageOptionsSchema,
-  lightingOptionsSchema,
-  trailOptionsSchema,
   saturationOptionsSchema,
   deliverProfileRefSchema,
 } from './request-payloads';
@@ -24,7 +19,7 @@ import { publicationUrlSchema } from './publications';
 import { addIssues } from './issues';
 import { createExperimentInputIssues } from '../lib/experiment-rules';
 import { requestPayloadIssues } from '../lib/request-payload';
-import { RECIPE_REF_RE, deriveRequestIssues, lensOptionsIssues, stageOptionsIssues } from '../lib/request-rules';
+import { RECIPE_REF_RE, deriveRequestIssues, stageOptionsIssues } from '../lib/request-rules';
 
 export const listExperimentsInputSchema = z.object({ status: experimentStatusSchema.optional() });
 
@@ -115,47 +110,6 @@ export const deliverGenerationInputSchema = z.object({
   idempotency_key: z.string().min(1),
 });
 
-/** `dof_generation` の入力。options は dofPayloadSchema と同じ語彙 (schemas/request-payloads.ts) を平らに受ける。 */
-export const dofGenerationInputSchema = z.object({
-  generation_id: z.string().min(1),
-  focus: dofOptionsSchema.shape.focus,
-  f_number: dofOptionsSchema.shape.f_number,
-  scope: dofOptionsSchema.shape.scope,
-  viewfinder: dofOptionsSchema.shape.viewfinder,
-  stand_at: dofOptionsSchema.shape.stand_at,
-  nearer: dofOptionsSchema.shape.nearer,
-  tilt: dofOptionsSchema.shape.tilt,
-  bokeh: dofOptionsSchema.shape.bokeh,
-  focal_length: dofOptionsSchema.shape.focal_length,
-  idempotency_key: z.string().min(1),
-});
-
-/** `lens_generation` の入力。options は lensPayloadSchema と同じ語彙 (schemas/request-payloads.ts) を平らに受ける。 */
-export const lensGenerationInputSchema = z.object({
-  generation_id: z.string().min(1),
-  center: lensOptionsSchema.shape.center,
-  strength: lensOptionsSchema.shape.strength,
-  shape: lensOptionsSchema.shape.shape,
-  radius: lensOptionsSchema.shape.radius,
-  idempotency_key: z.string().min(1),
-}).superRefine((input, ctx) => addIssues(ctx, lensOptionsIssues(input)));
-
-/** `photo_generation` の入力。options は photoPayloadSchema と同じ語彙 (schemas/request-payloads.ts) を平らに受ける。 */
-export const photoGenerationInputSchema = z.object({
-  generation_id: z.string().min(1),
-  photo: photoOptionsSchema.shape.photo,
-  place: photoOptionsSchema.shape.place,
-  height: photoOptionsSchema.shape.height,
-  stand_at: photoOptionsSchema.shape.stand_at,
-  nearer: photoOptionsSchema.shape.nearer,
-  focus: photoOptionsSchema.shape.focus,
-  f_number: photoOptionsSchema.shape.f_number,
-  tilt: photoOptionsSchema.shape.tilt,
-  bokeh: photoOptionsSchema.shape.bokeh,
-  focal_length: photoOptionsSchema.shape.focal_length,
-  idempotency_key: z.string().min(1),
-});
-
 /** `stage_generation` の入力。options は stagePayloadSchema と同じ語彙 (schemas/request-payloads.ts) を平らに受ける。 */
 export const stageGenerationInputSchema = z
   .object({
@@ -170,32 +124,6 @@ export const stageGenerationInputSchema = z
     idempotency_key: z.string().min(1),
   })
   .superRefine((input, ctx) => addIssues(ctx, stageOptionsIssues(input)));
-
-/** `lighting_generation` の入力。 */
-export const lightingGenerationInputSchema = z.object({
-  generation_id: z.string().min(1),
-  direction: lightingOptionsSchema.shape.direction,
-  strength: lightingOptionsSchema.shape.strength,
-  scene: lightingOptionsSchema.shape.scene,
-  idempotency_key: z.string().min(1),
-});
-
-/** `trail_generation` の入力。 */
-export const trailGenerationInputSchema = z.object({
-  generation_id: z.string().min(1),
-  template: trailOptionsSchema.shape.template,
-  points: trailOptionsSchema.shape.points,
-  front: trailOptionsSchema.shape.front,
-  path: trailOptionsSchema.shape.path,
-  rule: trailOptionsSchema.shape.rule,
-  width: trailOptionsSchema.shape.width,
-  color: trailOptionsSchema.shape.color,
-  head: trailOptionsSchema.shape.head,
-  head_at_end: trailOptionsSchema.shape.head_at_end,
-  in_frame: trailOptionsSchema.shape.in_frame,
-  seed: trailOptionsSchema.shape.seed,
-  idempotency_key: z.string().min(1),
-});
 
 /** `saturation_generation` の入力。 */
 export const saturationGenerationInputSchema = z.object({

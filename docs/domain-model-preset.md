@@ -191,6 +191,6 @@ pin できる Generation には条件があります。
 `plain_render` は pin された seed（または明示した `seed`）で、その pose の既定
 （`parameters: { pose }` のみ、costume は recipe が pose 既定を当てる、patches なし）を1件だけ描かせる generate request を
 起票します。pose は Preset として存在すればよく、catalog に載っている必要はありません。
-`promote_to_pose` で作った pose も、pin された版を worker が解決して同じように描けます。
+昇格（`POST /api/v1/presets/promote`）で作った pose も、pin された版を worker が解決して同じように描けます。
 pin がまだ無い pose には `seed` を明示して呼ぶことで、最初の基準 render を
 起こせます。

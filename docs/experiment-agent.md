@@ -120,19 +120,14 @@ status が active / stabilized の Experiment を横断して、requests 行（s
 | `attach_generation` | `run_id, generation_id` | 追記 | Run の代表 Generation を記録する |
 | `set_evaluation` | `run_id, evaluation` | 追記 | Run の evaluation を書く（`null` でクリア） |
 | `set_decision` | `run_id, decision` | 追記 | Run の decision を書く（`null` でクリア） |
-| `create_request` | `kind, payload, recipe_ref?, idempotency_key` | 追記 | requests 行を手組みの payload で積む（`kind` は generate / redraw / deliver など。finalize / repair / masked_redraw は作れない） |
+| `create_request` | `kind, payload, recipe_ref?, idempotency_key` | 追記 | requests 行を手組みの payload で積む（`kind` は generate / redraw / deliver / stage / dof / lens / photo / trail / lighting / saturation など。dof / lens / photo / trail / lighting は専用 tool を持たず、ここで積む。finalize / repair / masked_redraw は作れない） |
 | `get_request` | `id, include_prompts?` | 読み取り | requests 行1件（payload、done / failed 後は result / error） |
 | `list_requests` | `status?, kind?, run_id?, include_prompts?` | 読み取り | requests 行の一覧（`kind` は `import` も指定できる）。claim はしない |
 | `derive_request` | `from_generation_id, instruction, count?, seeds?, parameters?, patches?, replace_patches?, semantic, reference?, identity_override?, idempotency_key, recipe_ref?` | 追記 | 既存 Generation を起点にした generate request を積む |
 | `redraw_generation` | `generation_id, options, idempotency_key` | 追記 | redraw request を積む。`options` は `{method: "hires", hires, denoise?, cut?}` で、`hires`（長辺 px、64 以上）が必須 |
 | `deliver_generation` | `generation_id, options?, profile?, idempotency_key` | 追記 | deliver request を積む。切り抜いて背景・フチのリスト（`outlines`）などを付ける（絵は変えない） |
-| `dof_generation` | `generation_id, focus, f_number?, scope?, viewfinder?, idempotency_key` | 追記 | dof request を積む。納品の絵の層をぼかす |
-| `photo_generation` | `generation_id, photo, place?, height?, stand_at?, nearer?, tilt?, focus?, f_number?, bokeh?, idempotency_key` | 追記 | photo request を積む。納品の絵を写真にアクスタとして立て、奥行きでぼかす |
 | `stage_generation` | `generation_id, photo?, place?, height?, backdrop?, shadow_from?, idempotency_key` | 追記 | stage request を積む。納品の層をぼかさずに写真の中か背景の柄の上へ置く |
 | `saturation_generation` | `generation_id, strength?, idempotency_key` | 追記 | saturation request を積む。描いた絵ならフチの前にキャラを切り抜いて彩度を圧縮し、deliver の出力ならキャラとフチ（フチの色も）を圧縮する |
-| `trail_generation` | `generation_id, template?, points?, front?, path?, rule?, width?, color?, head?, head_at_end?, in_frame?, seed?, idempotency_key` | 追記 | trail request を積む。stage の絵に光の軌跡を描き、前の区間はキャラの上、裏の区間は背景に塗る |
-| `lighting_generation` | `generation_id, direction?, strength?, idempotency_key` | 追記 | lighting request を積む。stage の絵のキャラとフチを背景の光（露出・色味・向き）に合わせる |
-| `lens_generation` | `generation_id, center?, strength?, shape?, radius?, idempotency_key` | 追記 | lens request を積む。納品の絵を魚眼 / 逆魚眼で歪めるか、球面フィルターで円の内側を膨らませる |
 | `list_generations` | `q?, tag?, published?, reference?, rating?, bookmark?, from?, to?, limit?, offset?` | 読み取り | `GET /api/v1/generations` と同じフィルタで Generation を探す |
 | `get_generation` | `generation_id, include_prompts?` | 読み取り | `GET /api/v1/generations/{id}` と同じ形（request / siblings / publications / judgments / pose_reference / refines_generation / assets 込み） |
 | `get_generation_lineage` | `generation_id, depth?` | 読み取り | Request 単位の祖先と子孫。depth 既定 5、上限 10 |
@@ -145,8 +140,6 @@ status が active / stabilized の Experiment を横断して、requests 行（s
 | `get_preset` | `recipe, kind, name, version?` | 読み取り | 解決済みの本文。既定は最新の active 版 |
 | `set_pose_reference` | `recipe, pose, generation_id, idempotency_key` | 追記 | 基準 render を `(recipe, pose)` に pin する |
 | `plain_render` | `recipe, pose, seed?, idempotency_key?, recipe_ref?` | 追記 | pin（または明示 seed）で recipe 既定の generate request を積む |
-| `promote_to_pose` | `generation_id, name, kind?, base_version?, note?, idempotency_key` | 追記 | rating good の Generation を Preset の新しい版にする |
-| `promote_to_profile` | `generation_id, name, note?, idempotency_key` | 追記 | rating good の deliver 出力を kind `deliver` の Preset の新しい版にする |
 | `list_observations` | `character?, pose?, component?, parameter?, outcome?, q?, limit?` | 読み取り | Observation の一覧。`q` は parameter / value / reason の部分一致 |
 | `get_observation` | `id` | 読み取り | Observation 1件 |
 | `record_observation` | Observation の欄（`observed_at` を除く） | 追記 | Observation を1件記録する |

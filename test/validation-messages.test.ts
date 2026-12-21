@@ -90,20 +90,14 @@ const MCP_CASES: [label: string, tool: string, args: Record<string, unknown>][] 
   ['derive_request: seeds length', 'derive_request', { from_generation_id: 'g', instruction: 'i', count: 2, seeds: [1], semantic: { summary: 's' }, idempotency_key: 'k' }],
   ['derive_request: empty patches reason', 'derive_request', { from_generation_id: 'g', instruction: 'i', semantic: { summary: 's' }, patches: [{ target: 't', op: 'o', reason: '' }], idempotency_key: 'k' }],
   ['redraw_generation: hires without method fields', 'redraw_generation', { generation_id: 'g', options: { method: 'hires', hires: 10 }, idempotency_key: 'k' }],
-  ['dof_generation: scope with no layer', 'dof_generation', { generation_id: 'g', focus: [0.5, 0.5], scope: { figure: false, outline: false, backdrop: false }, idempotency_key: 'k' }],
-  ['lens_generation: radius without sphere', 'lens_generation', { generation_id: 'g', radius: 0.5, idempotency_key: 'k' }],
-  ['lens_generation: strength 0', 'lens_generation', { generation_id: 'g', strength: 0, idempotency_key: 'k' }],
   ['stage_generation: place without photo', 'stage_generation', { generation_id: 'g', place: [0.5, 0.5], idempotency_key: 'k' }],
   ['stage_generation: photo with backdrop', 'stage_generation', { generation_id: 'g', photo: 'p', backdrop: 'dots', idempotency_key: 'k' }],
-  ['photo_generation: missing photo', 'photo_generation', { generation_id: 'g', idempotency_key: 'k' }],
-  ['lighting_generation: bad direction', 'lighting_generation', { generation_id: 'g', direction: 'up', idempotency_key: 'k' }],
   ['deliver_generation: profile without name', 'deliver_generation', { generation_id: 'g', profile: { version: 0 }, idempotency_key: 'k' }],
   ['list_requests: bad status', 'list_requests', { status: 'nope' }],
   ['list_generations: bad limit', 'list_generations', { limit: 0 }],
   ['get_generation_lineage: depth over 10', 'get_generation_lineage', { generation_id: 'g', depth: 11 }],
   ['list_catalog: bad recipe_ref', 'list_catalog', { recipe_ref: '-bad' }],
   ['list_presets: bad kind', 'list_presets', { kind: 'nope' }],
-  ['promote_to_pose: bad kind', 'promote_to_pose', { generation_id: 'g', name: 'n', kind: 'nope', idempotency_key: 'k' }],
   ['record_observation: neither pose nor component', 'record_observation', { character: 'c', parameter: 'p', value: 'v', outcome: 'accepted', reason: 'r', idempotency_key: 'k' }],
   ['record_observation: bad outcome', 'record_observation', { character: 'c', parameter: 'p', value: 'v', outcome: 'maybe', reason: 'r', idempotency_key: 'k' }],
   ['record_publication: http url', 'record_publication', { generation_id: 'g', url: 'http://example.com' }],
@@ -279,20 +273,10 @@ const MCP_EXPECTED: Record<string, string> = {
     'Input validation error: Invalid arguments for tool derive_request: patches.0.reason: Too small: expected string to have >=1 characters',
   'redraw_generation: hires without method fields':
     'Input validation error: Invalid arguments for tool redraw_generation: options.hires: Too small: expected number to be >=64',
-  'dof_generation: scope with no layer':
-    'Input validation error: Invalid arguments for tool dof_generation: scope: scope must keep at least one layer',
-  'lens_generation: radius without sphere':
-    'Input validation error: Invalid arguments for tool lens_generation: radius: radius is only for shape "sphere"',
-  'lens_generation: strength 0':
-    'Input validation error: Invalid arguments for tool lens_generation: strength: strength must not be 0',
   'stage_generation: place without photo':
     'Input validation error: Invalid arguments for tool stage_generation: place: place / height are only for a photo',
   'stage_generation: photo with backdrop':
     'Input validation error: Invalid arguments for tool stage_generation: backdrop: backdrop / shadow_from / light are not for a photo',
-  'photo_generation: missing photo':
-    'Input validation error: Invalid arguments for tool photo_generation: photo: Invalid input: expected string, received undefined',
-  'lighting_generation: bad direction':
-    'Input validation error: Invalid arguments for tool lighting_generation: direction: Invalid option: expected one of "n"|"ne"|"e"|"se"|"s"|"sw"|"w"|"nw"',
   'deliver_generation: profile without name':
     'Input validation error: Invalid arguments for tool deliver_generation: profile.name: Invalid input: expected string, received undefined, profile.version: Too small: expected number to be >0',
   'list_requests: bad status':
@@ -305,8 +289,6 @@ const MCP_EXPECTED: Record<string, string> = {
     'Input validation error: Invalid arguments for tool list_catalog: recipe_ref: Invalid string: must match pattern /^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/',
   'list_presets: bad kind':
     'Input validation error: Invalid arguments for tool list_presets: kind: Invalid option: expected one of "pose"|"costume"|"expression"|"deliver"',
-  'promote_to_pose: bad kind':
-    'Input validation error: Invalid arguments for tool promote_to_pose: kind: Invalid option: expected one of "pose"|"costume"|"expression"|"deliver"',
   'record_observation: neither pose nor component':
     'Input validation error: Invalid arguments for tool record_observation: pose: pose か component の少なくとも一方が必要です',
   'record_observation: bad outcome':

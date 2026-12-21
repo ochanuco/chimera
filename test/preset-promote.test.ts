@@ -772,33 +772,3 @@ describe('POST /api/v1/presets/promote', () => {
     expect(res.body.patches).toEqual(requestPatches);
   });
 });
-
-describe('MCP promote_to_pose', () => {
-  beforeEach(async () => {
-    await clearRequests();
-  });
-
-  it('creates the same version REST would, verified through GET /api/v1/presets/{recipe}/{kind}/{name}/{version}', async () => {
-    const recipe = uniqueRecipe();
-    await publishAndImport(recipe);
-    const patches = [{ target: 'pose', op: 'append', reason: 'mcp promote', value: 'holding a drink' }];
-    const { generation } = await setupGeneration(recipe, { patches });
-    await setRatingGood(generation.id);
-
-    const tool = await mcpToolCall<PresetView>('promote_to_pose', {
-      generation_id: generation.id,
-      name: 'lounge',
-      kind: 'pose',
-      idempotency_key: crypto.randomUUID(),
-    });
-    expect(tool.isError).toBe(false);
-    expect(tool.data?.version).toBe(2);
-    expect(tool.data?.source).toBe('promote');
-
-    const rest = await getJson<PresetView>(`/api/v1/presets/${recipe}/pose/lounge/2`);
-    expect(rest.status).toBe(200);
-    expect(tool.data?.record).toEqual(rest.body.record);
-    expect(tool.data?.patches).toEqual(rest.body.patches);
-    expect(tool.data?.source_generation_id).toBe(rest.body.source_generation_id);
-  });
-});

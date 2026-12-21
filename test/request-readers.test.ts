@@ -121,7 +121,7 @@ describe('readers work from Request and Generation columns', () => {
     expect(res.body.patches).toEqual(patches);
   });
 
-  it('promote_to_profile and the deliver profile expansion read the Request kind and recipe', async () => {
+  it('the promote-profile route and the deliver profile expansion read the Request kind and recipe', async () => {
     const recipe = uniqueRecipe();
     const source = await createGeneration({ requestOverrides: { recipe } });
     const deliver = await postJson<{ id: string }>('/api/v1/requests', {

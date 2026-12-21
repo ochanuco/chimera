@@ -79,7 +79,7 @@ async function setRatingGood(generationId: string): Promise<void> {
 
 /**
  * A raw (source) Generation plus a deliver request claimed and marked done against a second
- * (delivered) Generation — the shape promote_to_profile / applyDeliverProfile expect.
+ * (delivered) Generation — the shape the promote-profile route / applyDeliverProfile expect.
  */
 async function createDeliverResult(recipe: string, options: Record<string, unknown> = {}) {
   const { generation: source } = await createGeneration({ requestOverrides: { recipe } });
@@ -490,20 +490,6 @@ describe('promote_to_profile', () => {
       idempotency_key: crypto.randomUUID(),
     });
     expect(res.status).toBe(409);
-  });
-
-  it('MCP promote_to_profile matches the REST result', async () => {
-    const recipe = uniqueRecipe();
-    const { delivered } = await createDeliverResult(recipe, { backdrop: 'plaid' });
-    await setRatingGood(delivered.id);
-    const tool = await mcpToolCall<{ version: number; record: { options: Record<string, unknown> } }>('promote_to_profile', {
-      generation_id: delivered.id,
-      name: 'daily',
-      idempotency_key: crypto.randomUUID(),
-    });
-    expect(tool.isError).toBe(false);
-    expect(tool.data?.version).toBe(1);
-    expect(tool.data?.record).toEqual({ options: { backdrop: 'plaid' } });
   });
 });
 
