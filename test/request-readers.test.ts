@@ -192,49 +192,6 @@ describe('readers work from Request and Generation columns', () => {
     expect(pinned.isError).toBe(false);
     expect(pinned.data?.reference.generation_id).toBe(plain.generation.id);
   });
-
-  it('A/B judgments resolve a Run through requests.run_id', async () => {
-    const experiment = await postJson<{ id: string }>('/api/v1/experiments', { name: `ab-${crypto.randomUUID().slice(0, 8)}` });
-    const baselineRun = await postJson<{ id: string; run_index: number }>(`/api/v1/experiments/${experiment.body.id}/runs`, {});
-    const armRun = await postJson<{ id: string; run_index: number }>(`/api/v1/experiments/${experiment.body.id}/runs`, {});
-
-    const makeSide = async (runId: string) => {
-      const request = await createRequest();
-      const job = await createJob(request.body.id, { seed: 11 });
-      const generation = await ingestGeneration(job.body.id, { seed: 11, original_filename: `${runId}.png`, comfy_output_index: 0 });
-      await env.DB.prepare('UPDATE requests SET run_id = ? WHERE id = ?').bind(runId, request.body.id).run();
-      return { requestId: request.body.id, generation: generation.body };
-    };
-    const baseline = await makeSide(baselineRun.body.id);
-    const arm = await makeSide(armRun.body.id);
-
-    const judged = await postJson<{ winner: string }>(`/api/v1/experiments/${experiment.body.id}/judgments`, {
-      baseline_run_id: baselineRun.body.id,
-      arm_run_id: armRun.body.id,
-      seed: 11,
-      left_generation_id: baseline.generation.id,
-      right_generation_id: arm.generation.id,
-      verdict: 'right',
-    });
-    expect(judged.status).toBe(201);
-    expect(judged.body.winner).toBe('arm');
-
-    const summary = await getJson<{
-      pairs: { win: number; total: number }[];
-      runs: { run_id: string; request_id: string | null; generation_count: number }[];
-    }>(`/api/v1/experiments/${experiment.body.id}/judgments/summary`);
-    expect(summary.body.pairs[0]).toMatchObject({ win: 1, total: 1 });
-    expect(summary.body.runs.find((r) => r.run_id === armRun.body.id)).toMatchObject({
-      request_id: arm.requestId,
-      generation_count: 1,
-    });
-
-    const run = await mcpToolCall<{ request: { id: string } | null; generations: { id: string }[] }>('get_run', {
-      run_id: armRun.body.id,
-    });
-    expect(run.data?.request?.id).toBe(arm.requestId);
-    expect(run.data?.generations.map((g) => g.id)).toEqual([arm.generation.id]);
-  });
 });
 
 describe('requests', () => {
@@ -250,28 +207,5 @@ describe('requests', () => {
     const viaMcp = await mcpToolCall<{ items: { id: string }[] }>('list_requests', { kind: 'import' });
     expect(viaMcp.isError).toBe(false);
     expect(viaMcp.data?.items.map((i) => i.id)).toContain(request.id);
-  });
-
-  it('accepts done for a Run-linked generate request without result.batch_id', async () => {
-    const experiment = await postJson<{ id: string }>('/api/v1/experiments', {
-      name: `done-${crypto.randomUUID().slice(0, 8)}`,
-      base_recipe: 'yukari',
-      base_parameters: { pose: 'lounge' },
-    });
-    const run = await postJson<{ id: string }>(`/api/v1/experiments/${experiment.body.id}/runs`, {});
-    const queued = await getJson<{ items: { id: string; run_id: string | null }[] }>(`/api/v1/requests?run_id=${run.body.id}`);
-    const requestId = queued.body.items[0]!.id;
-    await env.DB.prepare("UPDATE requests SET status = 'cancelled' WHERE status = 'queued' AND id != ?").bind(requestId).run();
-    const claimed = await postJson<{ id: string; worker_id: string }>('/api/v1/requests/claim', { worker_id: 'worker-nobatch' });
-    expect(claimed.body.id).toBe(requestId);
-
-    const generation = await createGeneration();
-    const done = await postJson<{ status: string }>(
-      `/api/v1/requests/${requestId}`,
-      { status: 'done', worker_id: 'worker-nobatch', result: { generation_ids: [generation.generation.id] } },
-      'PATCH',
-    );
-    expect(done.status).toBe(200);
-    expect(done.body.status).toBe('done');
   });
 });

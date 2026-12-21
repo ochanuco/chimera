@@ -91,14 +91,10 @@ describe('Tags', () => {
 });
 
 describe('Bookmark', () => {
-  it('toggles bookmark on generations and experiments', async () => {
+  it('toggles bookmark on a generation', async () => {
     const { generation } = await createGeneration();
-    const experiment = await postJson<{ id: string }>('/api/v1/experiments', { name: 'bookmark experiment' });
 
-    for (const path of [
-      `/api/v1/generations/${generation.id}/bookmark`,
-      `/api/v1/experiments/${experiment.body.id}/bookmark`,
-    ]) {
+    for (const path of [`/api/v1/generations/${generation.id}/bookmark`]) {
       const put = await req(path, { method: 'PUT' });
       expect(put.status).toBe(200);
       expect(await put.json()).toEqual({ bookmark: true });

@@ -28,7 +28,7 @@ describe('MCP record_publication', () => {
       generation_id: generation.short_id,
       url: 'https://x.com/example/status/10',
     });
-    // 別の idempotency_key 無し呼び出しは別レコードとして記録される (record_observation と同じ「キー無しは新規」規約)。
+    // 別の idempotency_key 無し呼び出しは別レコードとして記録される。
     expect(replay.isError).toBe(false);
     expect(replay.data?.id).not.toBe(call.data?.id);
   });

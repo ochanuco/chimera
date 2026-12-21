@@ -1,4 +1,4 @@
-// requests.ts (canonicalPayloadHash) と observations.ts (observationId) が共有する canonical JSON 化。
+// requests.ts (canonicalPayloadHash) などが使う canonical JSON 化。
 // ハッシュの入力を作るためだけに使うので、キー順序に依存しない出力にすることだけが要件。
 
 /** ハッシュがキー順序に依存しないよう、キーを再帰的にソートする。 */

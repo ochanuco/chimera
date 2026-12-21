@@ -1,30 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createRequest, createGeneration, getJson, postJson, req } from './helpers';
-
-describe('Experiments', () => {
-  it('supports create/list/get/patch', async () => {
-    const created = await postJson<{ id: string; name: string }>('/api/v1/experiments', {
-      name: `exp-1-${crypto.randomUUID().slice(0, 8)}`,
-      note: 'initial',
-    });
-    expect(created.status).toBe(201);
-
-    const got = await getJson<{ id: string; note: string; tags: string[] }>(`/api/v1/experiments/${created.body.id}`);
-    expect(got.body.note).toBe('initial');
-    expect(got.body.tags).toEqual([]);
-
-    const patched = await postJson<{ note: string }>(
-      `/api/v1/experiments/${created.body.id}`,
-      { note: 'updated' },
-      'PATCH',
-    );
-    expect(patched.status).toBe(200);
-    expect(patched.body.note).toBe('updated');
-
-    const list = await getJson<{ items: { id: string }[] }>('/api/v1/experiments?limit=200');
-    expect(list.body.items.some((e) => e.id === created.body.id)).toBe(true);
-  });
-});
+import { createGeneration, req } from './helpers';
 
 describe('Canonical /g/{short_id} page', () => {
   it('renders the HTML Generation Detail page by default', async () => {

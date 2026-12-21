@@ -212,7 +212,6 @@ describe('tag "publish"', () => {
 describe('migrations/0021 backfill (exercised directly: migrations run once per test DB, before any publish tag exists)', () => {
   // これらの3文は migrations/0021_generation_publications.sql の `-- BACKFILL:` 以下と同一内容を保つこと
   // (マイグレーションは1テストDBにつき一度しか流れないため、ここでは移行前の行を組み立てて同じ SQL を再実行する)。
-  // tags.name は UNIQUE かつテスト間で D1 がリセットされないため、両シナリオを1 test 内で順に走らせる。
   async function runBackfill(): Promise<void> {
     await env.DB.prepare(
       `INSERT INTO generation_publications (id, generation_id, url, published_at, created_by, created_at, updated_at)
@@ -225,13 +224,11 @@ describe('migrations/0021 backfill (exercised directly: migrations run once per 
     await env.DB.prepare("DELETE FROM generation_tags WHERE tag_id IN (SELECT id FROM tags WHERE name = 'publish')").run();
     await env.DB.prepare(
       `DELETE FROM tags WHERE name = 'publish'
-         AND id NOT IN (SELECT tag_id FROM generation_tags)
-         AND id NOT IN (SELECT tag_id FROM experiment_tags)`,
+         AND id NOT IN (SELECT tag_id FROM generation_tags)`,
     ).run();
   }
 
-  it('converts a publish-tagged generation into a Publication, removes the tag when unreferenced, but keeps it when another table still references it', async () => {
-    // Phase 1: only generation_tags references the 'publish' tag -> the tag row itself is deleted too.
+  it('converts a publish-tagged generation into a Publication and removes the tag', async () => {
     const { generation: g1 } = await createGeneration();
     const tag1Id = crypto.randomUUID();
     const linkCreatedAt = '2025-01-02T03:04:05.000Z';
@@ -256,30 +253,5 @@ describe('migrations/0021 backfill (exercised directly: migrations run once per 
 
     expect(await env.DB.prepare('SELECT 1 FROM tags WHERE id = ?').bind(tag1Id).first()).toBeNull();
     expect(await env.DB.prepare('SELECT 1 FROM generation_tags WHERE tag_id = ?').bind(tag1Id).first()).toBeNull();
-
-    // Phase 2: a fresh 'publish' tag (the name is free again after phase 1's delete), this time
-    // also referenced by experiment_tags -> the generation_tags link is still removed, but the tag row survives.
-    const { generation: g2 } = await createGeneration();
-    const tag2Id = crypto.randomUUID();
-    const now = new Date().toISOString();
-    await env.DB.prepare("INSERT INTO tags (id, name, created_at, updated_at) VALUES (?, 'publish', ?, ?)")
-      .bind(tag2Id, now, now)
-      .run();
-    await env.DB.prepare(
-      "INSERT INTO generation_tags (id, generation_id, tag_id, created_by, created_at) VALUES (?, ?, ?, 'claude', ?)",
-    )
-      .bind(crypto.randomUUID(), g2.id, tag2Id, now)
-      .run();
-    const experiment = await postJson<{ id: string }>('/api/v1/experiments', { name: `publish-tag-${crypto.randomUUID().slice(0, 8)}` });
-    await env.DB.prepare("INSERT INTO experiment_tags (id, experiment_id, tag_id, created_by, created_at) VALUES (?, ?, ?, 'claude', ?)")
-      .bind(crypto.randomUUID(), experiment.body.id, tag2Id, now)
-      .run();
-
-    await runBackfill();
-
-    const publications2 = await getJson<{ items: Publication[] }>(`/api/v1/generations/${g2.id}/publications`);
-    expect(publications2.body.items).toHaveLength(1);
-    expect(await env.DB.prepare('SELECT 1 FROM tags WHERE id = ?').bind(tag2Id).first()).not.toBeNull();
-    expect(await env.DB.prepare('SELECT 1 FROM generation_tags WHERE tag_id = ?').bind(tag2Id).first()).toBeNull();
   });
 });

@@ -60,8 +60,6 @@ export const createRequestSchema = z
     created_by: requestCreatedBySchema,
     /** import だけが done で作られる。他の kind は queued 固定で、指定できない。 */
     status: z.literal('done').optional(),
-    /** import だけが受ける。worker を通さずに描いた Run の結果を、この Request として Run に紐付ける。 */
-    run_id: z.string().min(1).optional(),
     /** train だけが status done で作れ、その結果をここに添える（最初の版の記録）。 */
     result: trainResultSchema.optional(),
     ...resolutionBaseShape,

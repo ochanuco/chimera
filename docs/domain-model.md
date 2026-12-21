@@ -4,7 +4,6 @@
 
 Domain Model の詳細は次の文書に分けています。
 
-- [domain-model-experiment.md](domain-model-experiment.md): Experiment のサイクルと、その記録のモデルです。
 - [domain-model-preset.md](domain-model-preset.md): Preset のモデルです。
 - [domain-model-request.md](domain-model-request.md): Request と ComfyJob のモデルです。
 - [domain-model-generation.md](domain-model-generation.md): Generation と、それに付くものや他の Generation との関係のモデルです。
@@ -14,12 +13,11 @@ Domain Model の詳細は次の文書に分けています。
 中心となる生成階層は以下です。
 
 ``` text
-Experiment → ExperimentRun → Request → ComfyJob → Generation
+Request → ComfyJob → Generation
 ```
 
 Request は worker への生成要求 1 件で、generate / redraw / deliver / dof / lens / photo / stage / trail / lighting / saturation / import の
-どれも（古い行は repair / masked_redraw / finalize もある）、Generation は必ず Request に属します。Run の結果は `requests.run_id` が Run を指す
-Request で、Run が Request を包含するのではなく、Request が Run を参照します。
+どれも（古い行は repair / masked_redraw / finalize もある）、Generation は必ず Request に属します。
 
 ただし、本システムの重要部分は階層そのものではなく、生成探索に存在する複数種類の
 関係を意味ごとに分離することです。以下の2種類を統合してはいけません。

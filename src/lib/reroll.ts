@@ -62,8 +62,8 @@ function recipeOf(request: Pick<RequestRow, 'kind' | 'payload_json'>): string | 
 }
 
 /**
- * 元の payload から seeds を外し、件数を 4 にする。ExperimentRun への紐付け (`experiment`) は引き継がないが、
- * その arm の patches は `generation.patches` に移す。worker も experiment の patches を同じ場所へ読み替えて描く。
+ * 元の payload から seeds を外し、件数を 4 にする。payload の `experiment` ブロックは引き継がないが、
+ * その overrides.patches は `generation.patches` に移す。worker も experiment の patches を同じ場所へ読み替えて描く。
  */
 export function rerollPayload(source: JsonObject): JsonObject {
   const { experiment, ...rest } = source;

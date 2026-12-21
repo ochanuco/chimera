@@ -1,26 +1,12 @@
-// chimera ドメインへの MCP インターフェース。docs/experiment-agent.md 参照。
+// chimera ドメインへの MCP インターフェース。docs/mcp.md 参照。
 // tool ハンドラは REST routes と同じ src/lib/*.ts の関数を呼び、guardrails (404/409) を二重に持たない。
 // ApiError は握りつぶさず投げる: McpServer の tools/call ハンドラが catch してそのまま tool error のメッセージにする。
 
 // 読み取り tool には readOnlyHint を付ける（annotation が無いと副作用ありとみなし、承認待ちで結果を返さない client がある）。
 import { McpServer } from '@modelcontextprotocol/server';
 import { badRequest, notFound } from './lib/errors';
+import { resolveGenerationOr404 } from './lib/db';
 import { generatePayloadPatches } from './lib/patch-grammar';
-import {
-  createExperimentRun,
-  createExperimentWithArms,
-  createPoseSweep,
-  getExperimentDetail,
-  getExperimentOr404,
-  getRunOr404,
-  getRunWithExperimentContext,
-  latestRunByExperiment,
-  listGenerationsLightForRun,
-  queryExperiments,
-  resolveGenerationOr404,
-  updateExperimentRun,
-  evaluationOverall,
-} from './lib/experiments';
 import {
   createRequest,
   getRequestOr404,
@@ -36,22 +22,16 @@ import { getPresetRow, listPresets, recipeHasPresets, resolvePreset, serializeRe
 import { attachReferences, getCurrentReference, referenceView, setPoseReference } from './lib/preset-references';
 import { buildPlainRenderRequest } from './lib/plain-render';
 import { withDraftCanvas } from './lib/draft-canvas';
-import { createObservation, getObservation, listObservations } from './lib/observations';
-import { TEMPORARY_RECORD_RETENTION_DAYS } from './lib/temporary-records';
 import { createPublication, serializePublication } from './lib/publications';
 import { getReferenceSafety, isReadableReference, referenceImageKey, referenceVerdict } from './lib/reference-images';
 import { getReferenceByIdOrShortId } from './lib/reference-renders';
 import { computeSafetyVerdict, getSafetyForGeneration, publishWarningFor, type SafetyRating } from './lib/safety';
 import { getGpuStatus } from './lib/gpu-wake';
 import { notifyHub, type Waitable } from './lib/hub-notify';
-import { canonicalExperimentUrl, canonicalGenerationUrl, serializeExperimentRun, serializeRequest } from './lib/serialize';
+import { canonicalGenerationUrl, serializeRequest } from './lib/serialize';
 import { mcpOutputs } from './schemas/mcp-output';
 import {
-  attachGenerationInputSchema,
-  createExperimentInputSchema,
-  sweepPatchInputSchema,
   createRequestInputSchema,
-  createRunInputSchema,
   deliverGenerationInputSchema,
   deriveRequestInputSchema,
   emptyInputSchema,
@@ -62,26 +42,19 @@ import {
   getGenerationInputSchema,
   getPresetInputSchema,
   getRequestInputSchema,
-  getRunInputSchema,
   idInputSchema,
   saturationGenerationInputSchema,
   listCatalogInputSchema,
-  listExperimentsInputSchema,
   listGenerationsInputSchema,
-  listObservationsInputSchema,
   listPresetsInputSchema,
   listRequestsInputSchema,
   plainRenderInputSchema,
-  recordObservationInputSchema,
   recordPublicationInputSchema,
   redrawGenerationInputSchema,
-  setDecisionInputSchema,
-  setEvaluationInputSchema,
   setPoseReferenceInputSchema,
   stageGenerationInputSchema,
 } from './schemas/mcp-input';
 import { parseJsonObjectOrNull } from './lib/overrides';
-import { mergedBaseParameters } from './lib/experiment-rules';
 import type { StandardSchemaV1 } from './lib/standard-schema';
 import { foldGenerationDetailPrompts, foldRequestPayloadPrompts } from './lib/prompt-fold';
 import { MAX_TRANSFORM_INPUT_BYTES, generationPreviewR2Key } from './lib/generation-preview';
@@ -205,11 +178,6 @@ const STANDARD_FINISH_GUIDANCE =
  * Server-level guidance in the initialize response: tool descriptions alone leave the client to guess the order
  * of operations, so a client seeing only a rating=good Generation re-invents a pose that already exists in the catalog.
  */
-const TEMPORARY_RECORDS_NOTE =
-  `Experiments (with their Runs) and Observations are temporary: a round's working memory, deleted ${TEMPORARY_RECORD_RETENTION_DAYS} days ` +
-  'after they were last touched. The durable evidence of a trial is the Generation itself: its semantic (write the aim, the diff from ' +
-  'the base and what the render tests there) and the human rating. Blind A/B judgments are kept too.';
-
 const MCP_INSTRUCTIONS =
   'chimera manages ComfyUI generations for chagama. Order of operations:\n' +
   '1. Start from list_catalog: it names every pose (and costume / expression) each recipe already has. Check it before ' +
@@ -240,12 +208,7 @@ const MCP_INSTRUCTIONS =
   'compresses it, and deliver_generation on that output draws the outlines at that strength, compressing nothing again. ' +
   'Without that step deliver compresses the figure itself (option saturation, default 1).\n' +
   '8. ' + STANDARD_FINISH_GUIDANCE + '\n' +
-  '9. To compare variants, call create_experiment once per instruction: one arm per variant plus the control as an arm ' +
-  'without patches, all sharing the same seeds. The experiment page shows every generation as a matrix: arms as rows, seeds as columns. ' +
-  TEMPORARY_RECORDS_NOTE + '\n' +
-  '10. To try one patch set on every pinned pose, call sweep_patch: one Run per pose at that pose\'s pin seed, no control (the pin is the baseline). ' +
-  'Open the returned check_url to see each result next to its pin.\n' +
-  '11. The tools that queue one request (create_request, derive_request, plain_render and the *_generation tools) wait up to 30 s ' +
+  '9. The tools that queue one request (create_request, derive_request, plain_render and the *_generation tools) wait up to 30 s ' +
   'and return `settled.outcome`: failed (read request.error, fix the input and queue again under a new idempotency_key), ' +
   'submitted (ComfyUI accepted the graph), done, cancelled, or pending (the worker has not reacted yet; follow it with get_request).';
 
@@ -283,224 +246,6 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
     const { row: latest, settled } = await settleRequest(db, row, enqueueWait);
     return { created, request: serializeRequest(latest), settled };
   }
-
-  server.registerTool(
-    'list_experiments',
-    {
-      outputSchema: mcpOutputs.list_experiments,
-      description:
-        'List Experiments, optionally filtered by status. Each item carries its base_recipe/base_parameters and latest Run. ' +
-        'An Experiment ends by expiring, not by its status: nothing needs to move it to stabilized / promoted / abandoned. ' +
-        TEMPORARY_RECORDS_NOTE,
-      inputSchema: listExperimentsInputSchema,
-      annotations: { readOnlyHint: true },
-    },
-    async ({ status }) => {
-      const rows = await queryExperiments(db, { status }, 200, 0);
-      const latestRuns = await latestRunByExperiment(db, rows.map((r) => r.id));
-      const items = rows.map((r) => {
-        const latest = latestRuns.get(r.id);
-        return {
-          id: r.id,
-          short_id: r.short_id,
-          name: r.name,
-          status: r.status,
-          base_recipe: r.base_recipe,
-          base_parameters: parseJsonObjectOrNull(r.base_parameters_json),
-          base_generation_id: r.base_generation_id,
-          run_count: r.run_count,
-          latest_run: latest
-            ? {
-                id: latest.id,
-                run_index: latest.run_index,
-                created_at: latest.created_at,
-                evaluation_overall: evaluationOverall(latest),
-              }
-            : null,
-        };
-      });
-      return jsonResult(mcpOutputs.list_experiments, { items });
-    },
-  );
-
-  server.registerTool(
-    'get_experiment',
-    {
-      outputSchema: mcpOutputs.get_experiment,
-      description: 'Get an Experiment (by id or short_id) with its runs, promotions and tags — same shape as GET /api/v1/experiments/{id}.',
-      inputSchema: idInputSchema,
-      annotations: { readOnlyHint: true },
-    },
-    async ({ id }) => {
-      const experiment = await getExperimentOr404(db, id);
-      return jsonResult(mcpOutputs.get_experiment, await getExperimentDetail(db, experiment, origin));
-    },
-  );
-
-  server.registerTool(
-    'create_experiment',
-    {
-      outputSchema: mcpOutputs.create_experiment,
-      description:
-        'Non-destructive: only adds a new Experiment and its Runs. Never deletes or overwrites existing data. Idempotent by idempotency_key. ' +
-        'This is the way to compare variants: one instruction = one Experiment. Each arm becomes one Run with its own generate request, ' +
-        'and the experiment page (url) shows every generation as a matrix, arms as rows and seeds as columns. ' +
-        'recipe and parameters (pose, costume, ... and optionally count) are shared by every arm; pass seeds so all arms render the same seeds ' +
-        'and the columns are comparable (seeds sets the request count, so omit count when giving seeds). ' +
-        'arms: 1-9 entries {label, instruction?, patches?}; label must be unique within the call and is the row header of the arm. ' +
-        'Include the control as an arm without patches. patches is a diff against the recipe, each {target, op, reason, value/old by op}; ' +
-        'change one aspect per arm with per-part targets "prompt.positive.<part>" (part names from get_catalog_pose `parts`) instead of replacing the whole prompt. ' +
-        'instruction is the arm\'s instruction text (defaults to the label). ' +
-        'Retrying with the same idempotency_key returns the original Experiment and Runs with created=false; the same key with different arms is a 409. ' +
-        'Returns the Experiment (id, short_id, url, compare_url) and per arm the Run id, request_id and request_short_id. ' +
-        TEMPORARY_RECORDS_NOTE,
-      annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
-      inputSchema: createExperimentInputSchema,
-    },
-    async (input) => {
-      const { experiment, runs, created } = await createExperimentWithArms(
-        db,
-        {
-          experiment: {
-            name: input.name,
-            description: input.description,
-            base_recipe: input.recipe,
-            base_parameters: mergedBaseParameters(input),
-            base_generation_id: input.base_generation_id,
-          },
-          arms: input.arms,
-          idempotency_key: input.idempotency_key,
-        },
-        { recipeRef: defaultRecipeRef(env) },
-      );
-      const outRuns = [];
-      for (const run of runs) {
-        let requestShortId: string | null = null;
-        if (run.request_id) {
-          const requestRow = await getRequestOr404(db, run.request_id);
-          requestShortId = requestRow.short_id;
-          if (run.created) notifyHubInBackground(env, 'queued', requestRow);
-        }
-        outRuns.push({ id: run.row.id, arm: run.arm, request_id: run.request_id, request_short_id: requestShortId });
-      }
-      const url = canonicalExperimentUrl(origin, experiment.short_id);
-      return jsonResult(mcpOutputs.create_experiment, {
-        experiment: { id: experiment.id, short_id: experiment.short_id, url, compare_url: `${url}#experiment-compare` },
-        runs: outRuns,
-        created,
-      });
-    },
-  );
-
-  server.registerTool(
-    'sweep_patch',
-    {
-      outputSchema: mcpOutputs.sweep_patch,
-      description:
-        'Non-destructive: only adds a new Experiment and its Runs. Never deletes or overwrites existing data. Idempotent by idempotency_key. ' +
-        'Applies ONE patch set to every pinned pose of a recipe, each pose drawn at its own pin seed (set_pose_reference), so each result is comparable to its pin. ' +
-        'One Experiment, one Run per pose; no control arm — the baseline is the pin itself. ' +
-        'poses defaults to every pose of the recipe that has a current pin and a pose Preset; pinned poses without a Preset are left out and reported in skipped [{pose, reason}]. ' +
-        'An explicit list is rejected if any of its poses has no pin or no pose Preset (the error lists them). ' +
-        'All checks run before anything is written, so a rejected call leaves no Experiment, Run or Request behind. ' +
-        'patches: same vocabulary and checks as create_experiment arm patches, each {target, op, reason, value/old by op}; ' +
-        'use per-part targets "prompt.positive.<part>" (part names from get_catalog_pose `parts`). ' +
-        'The results sit next to the pins in the /check compare viewer (check_url), and the experiment page shows them as a row with poses as columns. ' +
-        'Retrying with the same idempotency_key returns the original Experiment and Runs with created=false; the same key with different poses is a 409. ' +
-        'Returns the Experiment (id, short_id, url, compare_url, check_url) and per pose the Run id, seed, request_id and request_short_id, and skipped.',
-      annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
-      inputSchema: sweepPatchInputSchema,
-    },
-    async (input) => {
-      const { experiment, runs, created, skipped } = await createPoseSweep(db, input, { recipeRef: defaultRecipeRef(env) });
-      const outRuns = [];
-      for (const run of runs) {
-        let requestShortId: string | null = null;
-        if (run.request_id) {
-          const requestRow = await getRequestOr404(db, run.request_id);
-          requestShortId = requestRow.short_id;
-          if (run.created) notifyHubInBackground(env, 'queued', requestRow);
-        }
-        outRuns.push({ id: run.row.id, pose: run.pose, seed: run.seed, request_id: run.request_id, request_short_id: requestShortId });
-      }
-      const url = canonicalExperimentUrl(origin, experiment.short_id);
-      return jsonResult(mcpOutputs.sweep_patch, {
-        experiment: {
-          id: experiment.id,
-          short_id: experiment.short_id,
-          url,
-          compare_url: `${url}#experiment-compare`,
-          check_url: `${origin}/check?sweep=${experiment.short_id}`,
-        },
-        runs: outRuns,
-        created,
-        skipped,
-      });
-    },
-  );
-
-  server.registerTool(
-    'create_run',
-    {
-      outputSchema: mcpOutputs.create_run,
-      description:
-        "Non-destructive: only adds a new Run record under an Experiment. Never deletes or overwrites existing data. Idempotent by idempotency_key. " +
-        'Create a new Run under an Experiment with the given overrides. The Run starts unexecuted (no request result yet). ' +
-        'overrides is a diff against the Experiment\'s base recipe, shaped {"patches": [...]}. Each patch is ' +
-        '{target, op, reason, plus value and/or old depending on op} — reason is required on every patch. ' +
-        "chimera does not define the target/op vocabulary; it's the recipe's, on the chagama side — read " +
-        'existing Runs\' overrides (list_experiments / get_experiment / get_run) to learn what is in use. ' +
-        'Generation parameters such as pose or costume are NOT overrides — they live in the Experiment\'s ' +
-        'base_parameters and are fixed for the whole Experiment. ' +
-        'Pass a stable idempotency_key (e.g. one generated per intended Run) so that if the response is lost, retrying ' +
-        'with the same key returns the original Run instead of creating a duplicate — Runs cannot be deleted, so a duplicate is permanent. ' +
-        'variables: optional flat map of factor names to values that the graph cannot express, e.g. {"prompt_variant": "socks-v2"}; ' +
-        'shown as extra columns in the Experiment facts table.',
-      annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
-      inputSchema: createRunInputSchema,
-    },
-    async ({ experiment_id, overrides, objective, parent_run_id, idempotency_key, variables }) => {
-      const experiment = await getExperimentOr404(db, experiment_id);
-      const { row, created, request_id } = await createExperimentRun(
-        db,
-        experiment,
-        { overrides, objective, parent_run_id, idempotency_key, variables },
-        { recipeRef: defaultRecipeRef(env) },
-      );
-      if (created && request_id) {
-        const requestRow = await getRequestOr404(db, request_id);
-        notifyHubInBackground(env, 'queued', requestRow);
-      }
-      return jsonResult(mcpOutputs.create_run, { created, run: { ...serializeExperimentRun(row), request_id } });
-    },
-  );
-
-  server.registerTool(
-    'get_run',
-    {
-      outputSchema: mcpOutputs.get_run,
-      description: "Get a Run, its result request, and that request's generations (short_id, rating, image dimensions).",
-      inputSchema: getRunInputSchema,
-      annotations: { readOnlyHint: true },
-    },
-    async ({ run_id }) => {
-      const run = await getRunOr404(db, run_id);
-      const { decorated, experiment } = await getRunWithExperimentContext(db, run, origin);
-      const generations = await listGenerationsLightForRun(db, run.id, origin);
-      return jsonResult(mcpOutputs.get_run, {
-        ...decorated,
-        experiment: {
-          id: experiment.id,
-          short_id: experiment.short_id,
-          name: experiment.name,
-          status: experiment.status,
-          base_recipe: experiment.base_recipe,
-          base_generation_id: experiment.base_generation_id,
-        },
-        generations,
-      });
-    },
-  );
 
   server.registerTool(
     'get_generation_image',
@@ -651,55 +396,6 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
         content: [{ type: 'image' as const, data: toBase64(bytes), mimeType }],
         structuredContent: { ...base, inlined: true, mime_type: mimeType, reason: null } satisfies ReferenceImageResult,
       };
-    },
-  );
-
-  server.registerTool(
-    'attach_generation',
-    {
-      outputSchema: mcpOutputs.attach_generation,
-      description:
-        "Non-destructive: records which Generation represents a Run; it does not modify or delete the Generation or the Run's request. " +
-        'Attach a Generation (the representative result) to a Run. The Run must already have a result request, and the Generation must belong to that request. 409s if the Run already has a different Generation attached, if the Run has no result request yet, or if the Generation belongs to a different request.',
-      annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
-      inputSchema: attachGenerationInputSchema,
-    },
-    async ({ run_id, generation_id }) => {
-      const run = await getRunOr404(db, run_id);
-      const updated = await updateExperimentRun(db, run, { generation_id });
-      return jsonResult(mcpOutputs.attach_generation, serializeExperimentRun(updated));
-    },
-  );
-
-  server.registerTool(
-    'set_evaluation',
-    {
-      outputSchema: mcpOutputs.set_evaluation,
-      description:
-        "Non-destructive: writes a note-like evaluation object on a Run; nothing is deleted, published or sent. " + 'Set (or clear with null) a Run’s evaluation. Arbitrary JSON object; chimera does not validate its shape.',
-      annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
-      inputSchema: setEvaluationInputSchema,
-    },
-    async ({ run_id, evaluation }) => {
-      const run = await getRunOr404(db, run_id);
-      const updated = await updateExperimentRun(db, run, { evaluation });
-      return jsonResult(mcpOutputs.set_evaluation, serializeExperimentRun(updated));
-    },
-  );
-
-  server.registerTool(
-    'set_decision',
-    {
-      outputSchema: mcpOutputs.set_decision,
-      description:
-        "Non-destructive: writes a note-like decision object on a Run; nothing is deleted, published or sent. " + 'Set (or clear with null) a Run’s decision. Arbitrary JSON object; chimera does not validate its shape.',
-      annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
-      inputSchema: setDecisionInputSchema,
-    },
-    async ({ run_id, decision }) => {
-      const run = await getRunOr404(db, run_id);
-      const updated = await updateExperimentRun(db, run, { decision });
-      return jsonResult(mcpOutputs.set_decision, serializeExperimentRun(updated));
     },
   );
 
@@ -933,14 +629,14 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
     {
       outputSchema: mcpOutputs.list_requests,
       description:
-        'List requests rows, optionally filtered by status, kind, or run_id. Read-only; does not claim. ' +
+        'List requests rows, optionally filtered by status or kind. Read-only; does not claim. ' +
         'Prompt bodies (prompt overrides, prompt patches) in each payload are folded to a length marker by default; ' +
         'pass include_prompts: true only when you actually need the text.',
       inputSchema: listRequestsInputSchema,
       annotations: { readOnlyHint: true },
     },
-    async ({ status, kind, run_id, include_prompts }) => {
-      const rows = await listRequests(db, { status, kind, run_id }, 200, 0);
+    async ({ status, kind, include_prompts }) => {
+      const rows = await listRequests(db, { status, kind }, 200, 0);
       const items = rows.map((row) => {
         const serialized = serializeRequest(row);
         const payload = include_prompts ? serialized.payload : foldRequestPayloadPrompts(serialized.payload);
@@ -1331,69 +1027,6 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
         seed: built.seed,
         reference: built.reference,
       });
-    },
-  );
-
-  server.registerTool(
-    'list_observations',
-    {
-      outputSchema: mcpOutputs.list_observations,
-      description:
-        'List Observations: notes of what was tried for one parameter and what happened (docs/domain-model.md#observation). ' +
-        TEMPORARY_RECORDS_NOTE + ' Observation is history, not the current rule; ' +
-        "the current rule lives in the pose recipe's own comments. Every reason is scoped to the pose/seed/tag block/canvas " +
-        "it was observed under, not a general claim about the tag — treat a hit as one past data point, not a rule. " +
-        'q matches parameter/value/reason by substring.',
-      inputSchema: listObservationsInputSchema,
-      annotations: { readOnlyHint: true },
-    },
-    async ({ character, pose, component, parameter, outcome, q, limit }) => {
-      const { items, total } = await listObservations(
-        db,
-        { character, pose, component, parameter, outcome, q },
-        { limit: limit ?? 50, offset: 0 },
-      );
-      return jsonResult(mcpOutputs.list_observations, { items, total });
-    },
-  );
-
-  server.registerTool(
-    'get_observation',
-    {
-      outputSchema: mcpOutputs.get_observation,
-      description:
-        'Get one Observation by id (docs/domain-model.md#observation). 404s (as a tool error) when not found, ' +
-        `which includes an Observation that expired ${TEMPORARY_RECORD_RETENTION_DAYS} days after it was recorded.`,
-      inputSchema: idInputSchema,
-      annotations: { readOnlyHint: true },
-    },
-    async ({ id }) => {
-      const row = await getObservation(db, id);
-      if (!row) throw notFound('observation');
-      return jsonResult(mcpOutputs.get_observation, row);
-    },
-  );
-
-  server.registerTool(
-    'record_observation',
-    {
-      outputSchema: mcpOutputs.record_observation,
-      description:
-        'Non-destructive: only appends one new Observation. Never deletes, overwrites, publishes or sends anything. ' +
-        'Records what was tried for one parameter and what happened (docs/domain-model.md#observation). ' +
-        TEMPORARY_RECORDS_NOTE + ' Requires pose and/or ' +
-        "component (at least one). This is history, not the current rule — it does not change the pose recipe. The reason " +
-        "you give is scoped to this pose/seed/tag block/canvas, not a general claim about the tag: don't write it as if it " +
-        'settles the tag everywhere else in the project. Pass a fresh idempotency_key per observation you intend to record; ' +
-        'resending the same key returns the row it already made. Measuring the same thing again and getting the same result ' +
-        'is a separate observation, so give it its own key rather than reusing the first one. supersedes_id records that ' +
-        'this Observation overturns an earlier one — the earlier row is never edited; when it expires, supersedes_id becomes null.',
-      annotations: { destructiveHint: false, idempotentHint: true, openWorldHint: false },
-      inputSchema: recordObservationInputSchema,
-    },
-    async (input) => {
-      const row = await createObservation(db, input, 'mcp');
-      return jsonResult(mcpOutputs.record_observation, row);
     },
   );
 

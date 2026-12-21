@@ -19,7 +19,7 @@ const IN_FLIGHT = `r.status IN ('queued', 'running')`;
  * - その祖先（refines_generation_id を辿った全部。dof や saturation への deliver は worker が下の絵を読む）
  * - import（写真ページとワークベンチの背景が選ぶ写真）
  * - 木のどれかが最近作られた、木のワークベンチが最近触られた、木のどれかを進行中の Request が読む（作業中の木）
- * - pin・preset・Experiment・判定から参照されている
+ * - pin・preset から参照されている
  */
 const CANDIDATES_SQL = `
 WITH RECURSIVE
@@ -58,12 +58,6 @@ WHERE g.original_purged_at IS NULL
   AND t.root_id NOT IN (SELECT root_id FROM active_root)
   AND NOT EXISTS (SELECT 1 FROM preset_references pr WHERE pr.generation_id = g.id OR pr.source_generation_id = g.id)
   AND NOT EXISTS (SELECT 1 FROM presets p WHERE p.source_generation_id = g.id)
-  AND NOT EXISTS (SELECT 1 FROM experiments e WHERE e.base_generation_id = g.id)
-  AND NOT EXISTS (SELECT 1 FROM experiment_runs er WHERE er.generation_id = g.id)
-  AND NOT EXISTS (
-    SELECT 1 FROM pairwise_judgments pj
-    WHERE g.id IN (pj.left_generation_id, pj.right_generation_id, pj.baseline_generation_id)
-  )
 ORDER BY g.created_at ASC, g.id ASC
 LIMIT ?2`;
 

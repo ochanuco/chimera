@@ -3,11 +3,30 @@
 // 値の制約 (constraints / values / dial word)、part の実在、old が本文に含まれるかは worker が決める。
 
 import { getCatalog } from './catalogs';
-import { patchesShapeIssues } from './experiment-rules';
 import { ValidationError, validate, type ValidationIssue } from './validate';
 import { patchGrammarBlockSchema } from '../schemas/catalogs';
 
 type IssuePath = (string | number)[];
+
+export function patchesShapeIssues(patches: unknown, basePath: IssuePath): ValidationIssue[] {
+  if (!Array.isArray(patches)) {
+    return [{ message: 'must be an array of patch objects, e.g. [{ target, op, reason, value? }]', path: basePath }];
+  }
+  const issues: ValidationIssue[] = [];
+  patches.forEach((patch, i) => {
+    if (typeof patch !== 'object' || patch === null || Array.isArray(patch)) {
+      issues.push({ message: 'each patch must be an object with target, op and reason', path: [...basePath, i] });
+      return;
+    }
+    for (const field of ['target', 'op', 'reason'] as const) {
+      const fieldValue = (patch as Record<string, unknown>)[field];
+      if (typeof fieldValue !== 'string' || fieldValue.length === 0) {
+        issues.push({ message: 'must be a non-empty string', path: [...basePath, i, field] });
+      }
+    }
+  });
+  return issues;
+}
 
 const TEXT_VALUE_KEYS = ['value', 'old'] as const;
 /** `patches` の直下にあっても set 型の class ではないキー。 */

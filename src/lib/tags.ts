@@ -2,11 +2,10 @@ import { uuidv7 } from './uuidv7';
 import { nowIso } from './db';
 import type { CreatedBy, TagRow } from '../types';
 
-export type TaggableTable = 'generation_tags' | 'experiment_tags';
+export type TaggableTable = 'generation_tags';
 
 const FK_COLUMN: Record<TaggableTable, string> = {
   generation_tags: 'generation_id',
-  experiment_tags: 'experiment_id',
 };
 
 async function findOrCreateTag(db: D1Database, name: string): Promise<TagRow> {

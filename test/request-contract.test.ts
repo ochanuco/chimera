@@ -65,7 +65,7 @@ describe('createRequestSchema: loose envelopes keep unknown keys', () => {
     const payload = generatePayload(
       {
         semantic: { summary: 'contract', anything: [1, 2] },
-        experiment: { note: 'free form' },
+        extra_block: { note: 'free form' },
         future_block: { nested: { deep: true } },
       },
       { future_request_key: 'r', seeds: [1] },
@@ -76,7 +76,7 @@ describe('createRequestSchema: loose envelopes keep unknown keys', () => {
     expect(res.status).toBe(201);
     expect(res.body.payload).toMatchObject({
       semantic: { summary: 'contract', anything: [1, 2] },
-      experiment: { note: 'free form' },
+      extra_block: { note: 'free form' },
       future_block: { nested: { deep: true } },
       request: { future_request_key: 'r', seeds: [1] },
       generation: { future_generation_key: { a: 1 } },

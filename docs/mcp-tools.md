@@ -1,4 +1,4 @@
-# Experiment Agent: tool の振る舞い
+# MCP: tool の振る舞い
 
 MCP の各 tool の振る舞いです。
 
@@ -76,8 +76,7 @@ raw Generation では `null` なので、仕上げ済みの ID だけ渡され�
 
 ### derive_request
 
-Experiment を経由しない単発の派生（「この Generation のポーズを少し変えて3枚」）は `derive_request` で積みます。
-Experiment のサイクルに乗せるなら `create_experiment` / `create_run` を使います。
+単発の派生（「この Generation のポーズを少し変えて3枚」）は `derive_request` で積みます。
 
 `derive_request` は既存の Generation を起点に `kind: "generate"` の requests 行を積みます。
 `from_generation_id` が redraw / deliver / repair / masked_redraw 済みの Generation なら、`refines_generation_id` を generate の Request に着くまで辿って raw の Generation まで遡ってから起点にします。
@@ -139,109 +138,18 @@ lens（kind `lens`）は納品の絵（deliver・dof・lens の出力、ビュ�
 展開は `create_request` の deliver payload と同じ処理を通ります（[deliver profile](worker-protocol-payload.md#deliver-profile)）。
 options に同じキーがあればそちらが勝ち、明示の `null` も上書きとして扱います。
 
-### create_experiment
-
-バリアントを比べたいときの入口です。
-指示1つにつき Experiment を1つ作り、比べたい案を arm として並べます。
-
-``` json
-{
-  "name": "表情の比較",
-  "recipe": "yukari",
-  "parameters": { "pose": "lounge" },
-  "seeds": [11, 22, 33],
-  "arms": [
-    { "label": "control" },
-    { "label": "smile", "instruction": "少し笑う", "patches": [ { "target": "prompt.positive.expression", "op": "replace", "value": "smile", "reason": "笑顔に寄せる" } ] }
-  ],
-  "idempotency_key": "..."
-}
-```
-
-`recipe` は `base_recipe`、`parameters`（`count` を含められる）と `seeds` は `base_parameters` になります。
-`seeds` を渡すと全 arm が同じ seed で描画されるので、列が比べられます。このとき `count` は省略します。
-arm は 1〜9 個で、`label` は呼び出しの中で一意にします。
-`patches` は Run の `overrides.patches` と同じ形で、1つの arm では1つの側面だけを変え、prompt は `prompt.positive.<part>` の部品単位の target で書きます。
-patches を持たない arm が control（基準）なので、control も arm として含めます。
-patches は作成時に、既定の `recipe_ref` のカタログの文法で検査し、どれかの arm が違反していれば `arms.N.patches.M.field: message` の tool error にして、Experiment も Run も作りません。
-
-arm は並び順に Run になります。
-Run の `idempotency_key` は `{idempotency_key}:arm:{index}`、`objective` は `instruction`（省略時は `label`）、`variables` は `{ "arm": label }`、`overrides` は `{ "patches": patches ?? [] }` です。
-作った Run の request ごとに WorkerHub へ `queued` を通知します。
-
-同じ `idempotency_key` の再送は、何も作らず既存の Experiment と Run を返し、`created: false` になります。
-同じキーを別の arms（件数かラベルが違う）で呼ぶと 409 です。
-再送時に arm の Run が一部だけ欠けていれば、欠けた分だけを作ります。
-文法検査は再送の判定の後に、これから作る arm にだけ行うので、受理済みの呼び出しの再送は、その後にカタログが変わっても既存の Experiment を返します。
-
-結果の `experiment.url` は `/experiments/{short_id}` で、そのページの Compare セクションが arm を列に、seed を行の切り替えにして並べます（[ui-experiment.md](ui-experiment.md#experiment-view)）。
-`compare_url` はそのセクションへのアンカー付きの URL です。
-
-### sweep_patch
-
-1つの patch 集合を、pin 済みの全 pose に一度に当てて pin と見比べたいときの入口です。
-
-``` json
-{
-  "recipe": "yukari",
-  "name": "表情を少し笑わせる",
-  "patches": [ { "target": "prompt.positive.expression", "op": "replace", "value": "smile", "reason": "笑顔に寄せる" } ],
-  "idempotency_key": "..."
-}
-```
-
-`poses` を省くと、recipe の現在の pin（`preset_references`）と pose Preset の両方を持つ pose すべてが対象です。
-pin があっても pose Preset が無い pose は対象から外し、結果の `skipped`（`[{ pose, reason }]`）に載せます。
-`poses` を渡すときに pin か pose Preset の無い pose が含まれていれば、その pose を列挙した tool error にして何も作りません。
-対象の pose が1つも残らない recipe も tool error です。
-
-pose・pin・Preset・patches の検査はすべて何かを書く前に済ませるので、検査で落ちた呼び出しは Experiment も Run も request も残しません。
-
-Experiment を1件作り、pose ごとに Run を1件ずつ作ります。control の Run は作りません。基準は pin 自身です。
-Run の `overrides` は `{ "patches": patches, "parameters": { "pose": pose }, "seeds": [pin の seed] }`、`objective` は pose 名、
-`variables` は `{ "arm": pose, "pose": pose }`、`idempotency_key` は `{idempotency_key}:pose:{index}` です。
-Experiment の `base_recipe` は `recipe`、`base_parameters` は空です。
-`patches` は `create_experiment` の arm の patches と同じ語彙と同じ作成時の文法検査を通ります。`identity_override` は受けません。
-
-同じ `idempotency_key` の再送は何も作らず既存の Experiment と Run を返し、`created: false` になります。
-同じキーを別の pose の構成で呼ぶと 409 です。再送時に Run が一部だけ欠けていれば、欠けた pose だけを作ります。
-
-結果の `experiment.check_url` は `/check?sweep={short_id}` で、絵柄チェックの比較ビューアが右側に各 pose の sweep の結果を出します（[ui-workbench.md](ui-workbench.md#絵柄チェック)）。
-`experiment.url` のページでは、Compare セクションが pose を列にした1行で並べます（[ui-experiment.md](ui-experiment.md#experiment-view)）。
-
-### Experiment サイクルの tool
-
-Run の代表 Generation を選んだあと、その Generation を見て次の一手を決める段になったら `get_generation` / `get_generation_lineage` を使います。
-
-`create_run` の `overrides` は `{}` か `{"patches": [...]}` 形の diff だけを受け付けます。
-各 patch は `{target, op, reason, ...}` で、`reason` は必須です。
-target / op の語彙は recipe のもので、chimera は定義しません。
-作成時には、既定の `recipe_ref` のカタログが公開する `patches` の文法（op の種類、op ごとの `value` / `old`、許可キー）で `overrides.patches` を検査し、違反は `overrides.patches.N.field: message` の tool error です（[generation-request.md](generation-request.md#作成時の文法検査)）。
-値の制約や part の実在は worker が決めます。
-`{"pose": "...", "costume": "...", "count": 1}` のような base_parameters 形のオブジェクトは 400（tool error）で拒否します。
-生成パラメータは Experiment の `base_parameters` に属し、Run ごとには変わりません。
-`variables` は、graph では表せない要因を平らな map で持つ任意の欄で（例 `{"prompt_variant": "socks-v2"}`）、Experiment の facts table に列として出ます。
-
-Agent は `create_run` を呼ぶたびに、意図した Run 1件につき1つの `idempotency_key` を生成して渡します。
-Run は削除できないため、レスポンスを失ってからキーなしで再試行すると重複 Run が恒久的に残ります。
-
-`create_run` の結果は `run.request_id` を含みます。
-Experiment に `base_recipe` があり status が active / stabilized なら、Run 作成と同じトランザクションで requests 行が自動起票され（[worker-protocol-resume.md「ExperimentRun 由来の generate」](worker-protocol-resume.md#experimentrun-由来の-generate)）、その id が入ります。
-条件を満たさなければ `null` で、Agent は `create_request(kind: "generate", ...)` で明示的に積みます。
-
 ### requests キューに積む tool
 
 requests 行を積む tool と、その行の `created_by` は次の通りです。
 
 | tool | kind | created_by |
 | --- | --- | --- |
-| `create_experiment` / `create_run`（自動起票） | `generate`（`run_id` 付き、`idempotency_key` は `run:{run_id}`） | `system` |
 | `create_request` | 指定した kind | `mcp` |
 | `derive_request` / `plain_render` | `generate` | `mcp` |
 | `redraw_generation` / `deliver_generation` / `stage_generation` / `saturation_generation` | `redraw` / `deliver` / `stage` / `saturation` | `mcp` |
 
-`create_experiment` / `create_run` 以外は `POST /api/v1/requests` と同じ `src/lib/requests.ts` の `createRequest` を通り、preset の pin と deliver profile の展開もそこで hash の計算より前に行います。
-Run 作成の自動起票も同じ規則で pin してから hash を取るので、同じ内容の request はどの経路でも同じ hash になります。
+どれも `POST /api/v1/requests` と同じ `src/lib/requests.ts` の `createRequest` を通り、preset の pin と deliver profile の展開もそこで hash の計算より前に行います。
+同じ内容の request はどの経路でも同じ hash になります。
 worker から見える requests 行の形と claim / 状態遷移は、REST で積んだ行と変わりません。
 新しく積んだ行は WorkerHub に `queued` として通知します（[worker-protocol-hub.md](worker-protocol-hub.md#段階-3-workerhub)）。
 スリープ中の GPU 機もこのとき起こすので、積んだ直後に `get_gpu_status` が `sleeping` / `waking` でも、行は起床後に claim されます（[worker-protocol-hub.md](worker-protocol-hub.md#gpu-機の起床)）。
@@ -252,18 +160,7 @@ generate の `generation.patches` は、`recipe_ref`（省略時は既定）の�
 この再送の規則は requests 行を積むすべての tool に共通です。
 `get_request` / `list_requests` は読み取りだけで、claim はしません。
 
-### Observation と Publication
-
-`list_observations` / `get_observation` / `record_observation` は Observation（[domain-model-experiment.md](domain-model-experiment.md#observation)、[api-preset.md](api-preset.md#observation)）の窓口です。
-Observation は Experiment / Run と同じ一時記録で、作られてから 14 日で消えます（[domain-model-experiment.md「一時記録の期限」](domain-model-experiment.md#一時記録の期限)）。
-試行の結果として残すものは Generation の semantic に書き、評価は人間の rating に任せます。記録は履歴であって現行の規則ではありません。
-各 reason は観測した pose / seed / タグブロック / canvas に限った話で、タグ一般についての主張ではありません。
-
-`record_observation` は pose と component の少なくとも一方を必須とし、`observed_at`（import 由来の記録日の欄）は受けません。
-記録しても pose recipe は変わりません。
-Observation は append-only で、先の Observation を覆すときは `supersedes_id` で指し、先の行は書き換えも削除もしません。
-`idempotency_key` は記録したい観測ごとに新しく渡します。
-同じキーの再送は既に作った行を返し、同じものを測り直して同じ結果が出たときも別の観測として別のキーを使います。
+### Publication
 
 `record_publication` は Publication（[domain-model-generation.md](domain-model-generation.md#publication)、[api-labels.md](api-labels.md#publication)）を1件追記するだけの tool で、X への投稿そのものはしません。
 `url` は省略でき、後から `PATCH /api/v1/publications/{id}` や Generation Detail 画面で埋められます。

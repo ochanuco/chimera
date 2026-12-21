@@ -416,7 +416,7 @@ describe('requests table rebuild', () => {
   it('accepts the new kinds and keeps the indexes', async () => {
     const indexes = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'requests'").all<{ name: string }>();
     const names = indexes.results.map((r) => r.name);
-    for (const name of ['idx_requests_status_created_at', 'idx_requests_run_id', 'idx_requests_worker_id', 'idx_requests_short_id']) {
+    for (const name of ['idx_requests_status_created_at', 'idx_requests_worker_id', 'idx_requests_short_id']) {
       expect(names).toContain(name);
     }
     for (const kind of ['redraw', 'deliver', 'dof', 'lens']) {

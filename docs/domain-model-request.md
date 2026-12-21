@@ -17,7 +17,6 @@ status            queued | running | done | failed | cancelled
 payload_json
 payload_hash
 recipe_ref
-run_id
 worker_id
 attempt
 max_attempts
@@ -46,7 +45,6 @@ reroll_of_generation_id   リロールの元絵（raw Generation）の id。リ�
 Job の `graph` / `render_facts` を正とします。素材参照は `request_references` に持ちます
 （[素材参照](domain-model-generation.md#素材参照)）。
 
-`run_id` は `kind = generate` で、ExperimentRun から自動起票された行にだけ付きます。
 `payload` は kind ごとの request.json v1 相当の内容（generate）または
 `{ generation_id, options }`（redraw / deliver / dof / lens / photo / stage / trail / lighting / saturation、古い repair / masked_redraw / finalize）です。契約全体（状態遷移、API、payload
 の形、idempotency の導出）は [worker-protocol.md](worker-protocol.md) が正本です。
@@ -54,12 +52,6 @@ Job の `graph` / `render_facts` を正とします。素材参照は `request_r
 不変条件:
 
 -   requests 行は物理削除しません。`cancelled` は `queued` からだけ入れる終端です。
--   Run の結果は `requests.run_id` が Run を指す done の generate Request です（1 Run に高々 1 件）。
--   ExperimentRun 作成時、Experiment に `base_recipe` があり status が
-    active / stabilized なら、Run の INSERT と同じトランザクションで
-    kind=generate の requests 行を自動起票します（1 Run につき1回で、`idempotency_key = run:{run_id}` を使います）。Experiment に `base_generation_id`
-    もあれば、この自動起票 payload には `references: [{ generation_id,
-    purpose: "rebuild" }]` が付きます（未設定なら `references` キー自体を省きます）。
 
 ### Timings
 

@@ -15,7 +15,7 @@ Worker Protocol の詳細は次の文書に分けています。
 - [worker-protocol-payload-finish.md](worker-protocol-payload-finish.md): redraw や deliver の後に重ねる仕上げの payload です。
 - [worker-protocol-payload-reference.md](worker-protocol-payload-reference.md): 参考画像の payload と、読み取り専用の古い payload です。
 - [worker-protocol-payload-train.md](worker-protocol-payload-train.md): 画風 LoRA の学習（train）の payload・claim・結果です。
-- [worker-protocol-resume.md](worker-protocol-resume.md): idempotency による再実行の再開と、ExperimentRun 由来の generate です。
+- [worker-protocol-resume.md](worker-protocol-resume.md): idempotency による再実行の再開です。
 - [worker-protocol-hub.md](worker-protocol-hub.md): 段階 3 の WorkerHub と、GPU 機の起床です。
 
 ## 配置と責務
@@ -37,7 +37,7 @@ worker（Windows GPU 機、LAN）
 |---|---|---|
 | brain | 生成意図の解釈、request.json、rating / semantic の読み書き | ComfyUI への経路 |
 | chimera | requests 行と派生 preset の正本、claim / 状態遷移、GUI、MCP | 生成の判断、graph の解釈、prompt 本文の解釈 |
-| worker | recipe の checkout、preset の解決と lint、graph 構築、ComfyUI 実行、ingest | Experiment の意味論、evaluation |
+| worker | recipe の checkout、preset の解決と lint、graph 構築、ComfyUI 実行、ingest | 評価 |
 
 Mac から ComfyUI への経路は LAN でも持ちません。「直 POST 禁止」は構造で担保されます。
 
@@ -50,7 +50,6 @@ status            TEXT NOT NULL               queued | running | done | failed |
 payload_json      TEXT NOT NULL               kind ごとの payload（後述）
 payload_hash      TEXT NOT NULL               kind + 正規化 payload の SHA-256（idempotency 再送の一致判定）
 recipe_ref        TEXT NOT NULL DEFAULT 'production'
-run_id            TEXT REFERENCES experiment_runs(id)   ExperimentRun 由来の generate のみ
 worker_id         TEXT                        claim した worker
 worker_version    TEXT                        claim した worker のビルド（claim の worker_version）
 attempt           INTEGER NOT NULL DEFAULT 0  claim された回数
@@ -66,11 +65,7 @@ created_at        TEXT NOT NULL
 updated_at        TEXT NOT NULL
 ```
 
-backfill 行（「[ExperimentRun 由来の generate](worker-protocol-resume.md#experimentrun-由来の-generate)」の移行手順）の
-id だけは例外で `bf-{run_id}` を使います。一度きりの移行専用の値で、以後 chimera が発行する id
-はすべて UUIDv7 です。
-
-index: `(status, created_at)`（claim の走査）、`run_id`、`worker_id`。
+index: `(status, created_at)`（claim の走査）、`worker_id`。
 
 requests 行は物理削除しません。`cancelled` は queued からだけ入れる終端で、GUI
 の誤操作を取り消すためのものです。
@@ -138,11 +133,11 @@ Responsibilities を参照してください。Compare が比較表示のみで�
 
 ## MCP
 
-`/mcp` の tool のうち requests 行を積むもの（`create_run` の自動起票、`create_request`、`derive_request`、
+`/mcp` の tool のうち requests 行を積むもの（`create_request`、`derive_request`、
 `plain_render`、`redraw_generation` / `deliver_generation` / `stage_generation` / `saturation_generation`）は、REST と同じ
 規則で行を作ります。worker から見える行の形と claim / 状態遷移は REST 由来の行と変わりません。
 tool ごとの契約と `created_by` は
-[experiment-agent-tools.md「requests キューに積む tool」](experiment-agent-tools.md#requests-キューに積む-tool) が正本です。
+[mcp-tools.md「requests キューに積む tool」](mcp-tools.md#requests-キューに積む-tool) が正本です。
 
 ## 注意
 

@@ -106,16 +106,13 @@ sampler ごとの prompt・latent だけ）。
 `render_facts_json` は遅延抽出のキャッシュです。`NULL`、または保存されている
 `version` が現在の `RENDER_FACTS_VERSION` 未満（v1 キャッシュのように
 `version` フィールド自体が無い場合を含む）は「未抽出」を意味し、graph はある
-がfactsがまだ無い（または古い）行は最初の読み取り時（Generation detail /
-Experiment run のいずれか）に抽出してその場で書き戻します。
+がfactsがまだ無い（または古い）行は最初の読み取り時（Generation detail）に抽出してその場で書き戻します。
 
 過去に purge された Generation のように original が既に無くても、`comfy_job.graph` はそのまま読めます。
 
 `render_facts` は以下の箇所に現れます:
 
 -   `GET /api/v1/generations/{id}` の `comfy_job.render_facts`（同じレスポンスの`comfy_job.graph` は投稿された prompt グラフ全体、`request.negative_prompt`は所属 Request の先頭 Job の negative prompt — どちらも `/g/` の Workflow セクションが「グラフから再現できる形」を組み立てる材料です）
--   ExperimentRun（`GET /api/v1/experiments/{id}` の `runs[]` / `GET /api/v1/experiments/{id}/runs` / `GET /api/v1/experiment-runs/{id}` / MCP `get_experiment` / `get_run`）の `render_facts`。Run の結果 Request に
-    紐づく Job のうち、`job_index` が最小で graph を持つものから解決します。
 
 Job status:
 
@@ -136,8 +133,8 @@ worker（GPU 機）が claim / heartbeat / 状態遷移するジョブキュー�
 挙げます。
 
 ``` text
-POST   /api/v1/requests            kind/payload/recipe_ref?/idempotency_key/created_by を積む。201 / 200(再送) / 409(同じキーで別内容) / 409(original_purged)。kind は generate / redraw / deliver / dof / lens / photo / stage / trail / lighting / saturation / reference / import で、finalize・repair・masked_redraw・reference_render は 400（redraw か deliver を使う。repair / masked_redraw は部分描き直し機能の廃止で作れない）。kind=import は status: "done" と解決済みの値を平置きで渡す（payload は任意、Run の結果なら run_id）
-GET    /api/v1/requests            ?status=&kind=&run_id=&generation_id=&worker_id=&pending=true&limit=&offset=（kind は import も受ける）
+POST   /api/v1/requests            kind/payload/recipe_ref?/idempotency_key/created_by を積む。201 / 200(再送) / 409(同じキーで別内容) / 409(original_purged)。kind は generate / redraw / deliver / dof / lens / photo / stage / trail / lighting / saturation / reference / import で、finalize・repair・masked_redraw・reference_render は 400（redraw か deliver を使う。repair / masked_redraw は部分描き直し機能の廃止で作れない）。kind=import は status: "done" と解決済みの値を平置きで渡す（payload は任意）
+GET    /api/v1/requests            ?status=&kind=&generation_id=&worker_id=&pending=true&limit=&offset=（kind は import も受ける）
 GET    /api/v1/requests/summary    ナビの queue pill 用の集計。詳細は下記
 POST   /api/v1/requests/claim      { worker_id, kinds?, worker_version? } → 200 (claim した行) / 204 (queued が無い)
 GET    /api/v1/requests/{id}
@@ -158,7 +155,6 @@ kind=reference_render は `POST /api/v1/requests` では作れません（400）
 `GET` のクエリパラメータ:
 
 -   `status` / `kind`: 完全一致。`kind` には作れなくなった `finalize` / `repair` / `masked_redraw` と、`import`（worker を通らず登録側が `done` で作る Request）も指定できる
--   `run_id`: `kind = generate` の行のみ持つ
 -   `generation_id`: `kind = redraw` / `deliver` / `dof` / `lens` / `photo` / `stage` / `trail` / `lighting`（と古い `repair` / `masked_redraw` / `finalize`）の行を対象に、その
     `payload.generation_id` が渡した値（UUID / short_id どちらでも可）と一致するものを返す
 -   `worker_id`: claim した worker
@@ -215,8 +211,7 @@ v2 の行とは version が違うので上書きしません。
 ### Summary
 
 `GET /api/v1/requests/summary` は queued / running の全件と、直近24hに failed
-になった件のみを対象に、仕上げ元 Generation が属する Request（redraw/deliver/dof/lens/photo/stage/trail/lighting/saturation、古い repair/masked_redraw/finalize も）または
-Experiment（generate、`run_id` があるとき）単位にまとめて返します。仕上げ元が解決できない行と、`run_id` の無い
+になった件のみを対象に、仕上げ元 Generation が属する Request（redraw/deliver/dof/lens/photo/stage/trail/lighting/saturation、古い repair/masked_redraw/finalize も）単位にまとめて返します。仕上げ元が解決できない行と
 generate は request 単体のグループです。GUI ナビの queue pill 専用で、他のフィルタは
 持ちません。
 
@@ -229,7 +224,6 @@ generate は request 単体のグループです。GUI ナビの queue pill 専�
     {
       "key": "request:...",
       "request": { "id": "...", "short_id": "b_7k2m9q", "thumbnail_generation_short_id": "g_..." },
-      "experiment": null,
       "href": "/g/g_...",
       "kinds": { "deliver": 2 },
       "counts": { "queued": 1, "running": 1, "failed": 0 },
@@ -242,10 +236,8 @@ generate は request 単体のグループです。GUI ナビの queue pill 専�
 -   `workers` は [WorkerHub](#websocket) の `GET /state` をそのまま渡したもの。DO への
     fetch が失敗しても `workers: []` で 200 を返します
 -   `groups` は最大20件。running を含むグループを先頭に、次いで `latest_at`（グループ内の`claimed_at` / `finished_at` / `created_at` の最大値）の降順に並べます。
--   `request` / `experiment` / `href` は解決できないとき（generate で `run_id` が無い行など）null。`request` は仕上げ元の
+-   `request` / `href` は解決できないとき（generate など）null。`request` は仕上げ元の
     Request で、`thumbnail_generation_short_id` はその最初の Generation、`href` はその `/g/{short_id}`
--   generate かつ `run_id` があるグループは `experiment` に所属 Experiment の `id` / `short_id`
-    を持ち、`href` はその詳細ページ（`/experiments/{short_id}`）
 
 ## WebSocket
 

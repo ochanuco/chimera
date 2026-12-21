@@ -1,6 +1,5 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { getExperimentRunFamily } from '../src/lib/experiments';
 import { getGenerationFamily } from '../src/lib/generation-family';
 import { getGenerationByIdOrShortId } from '../src/lib/db';
 import { createRequest, createGeneration, getJson, postJson } from './helpers';
@@ -11,8 +10,7 @@ function uniqueName(prefix: string): string {
 
 async function familyOf(generationId: string) {
   const generation = (await getGenerationByIdOrShortId(env.DB, generationId))!;
-  const experimentRun = generation.request_id ? await getExperimentRunFamily(env.DB, generation.request_id) : null;
-  return { generation, family: await getGenerationFamily(env.DB, generation, experimentRun) };
+  return { generation, family: await getGenerationFamily(env.DB, generation) };
 }
 
 describe('Generation family: 素材参照 (request_references)', () => {
@@ -53,7 +51,7 @@ describe('Generation family: 素材参照 (request_references)', () => {
   it('is empty when nothing is related', async () => {
     const { generation } = await createGeneration();
     const { family } = await familyOf(generation.id);
-    expect(family).toEqual({ parents: [], children: [], siblings: [] });
+    expect(family).toEqual({ parents: [], children: [] });
   });
 });
 
@@ -71,42 +69,6 @@ describe('Generation family: 仕上げ元 (refines_generation_id)', () => {
     const child = await familyOf(raw.generation.id);
     expect(child.family.children).toHaveLength(1);
     expect(child.family.children[0]).toMatchObject({ kind: 'refinement', href: `/g/${refined.generation.short_id}` });
-  });
-});
-
-describe('Experiment run family (request based)', () => {
-  it('reports parent/children/siblings across 3 runs by their result Requests, and null outside any experiment', async () => {
-    const exp = await postJson<{ id: string }>('/api/v1/experiments', { name: uniqueName('exp') });
-    const run1 = await postJson<{ id: string; run_index: number }>(`/api/v1/experiments/${exp.body.id}/runs`, {});
-    const run2 = await postJson<{ id: string; run_index: number }>(`/api/v1/experiments/${exp.body.id}/runs`, {
-      parent_run_id: run1.body.id,
-    });
-    const run3 = await postJson<{ id: string; run_index: number }>(`/api/v1/experiments/${exp.body.id}/runs`, {});
-    const { request: request1 } = await createGeneration({ requestOverrides: { run_id: run1.body.id } });
-    const { request: request2 } = await createGeneration({ requestOverrides: { run_id: run2.body.id } });
-    const { request: request3 } = await createGeneration({ requestOverrides: { run_id: run3.body.id } });
-    const { request: unrelatedRequest } = await createGeneration();
-
-    const family1 = await getExperimentRunFamily(env.DB, request1.id);
-    expect(family1).toMatchObject({
-      run: { id: run1.body.id, run_index: 1 },
-      parent: null,
-      children: [{ run_id: run2.body.id, run_index: 2, request_id: request2.id }],
-      siblings: [{ run_id: run3.body.id, run_index: 3, request_id: request3.id }],
-    });
-
-    const family2 = await getExperimentRunFamily(env.DB, request2.id);
-    expect(family2).toMatchObject({
-      run: { id: run2.body.id, run_index: 2 },
-      parent: { run_id: run1.body.id, run_index: 1, request_id: request1.id },
-      children: [],
-      siblings: [{ run_id: run3.body.id, run_index: 3, request_id: request3.id }],
-    });
-
-    const family3 = await getExperimentRunFamily(env.DB, request3.id);
-    expect(family3!.siblings.map((s) => s.run_id).sort()).toEqual([run1.body.id, run2.body.id].sort());
-
-    expect(await getExperimentRunFamily(env.DB, unrelatedRequest.id)).toBeNull();
   });
 });
 

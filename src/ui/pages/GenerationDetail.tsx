@@ -47,15 +47,6 @@ export interface GenerationDetailData {
   } | null;
   siblings: { id: string; short_id: string; image_width: number | null; image_height: number | null; comfy_output_index: number | null }[];
   publications: PublicationData[];
-  judgments: {
-    id: string;
-    winner: 'this' | 'other' | 'tie';
-    other_generation: { id: string; short_id: string; rating: 'bad' | 'neutral' | 'good' | null };
-    this_was_baseline: boolean;
-    seed: number;
-    judged_at: string;
-    experiment: string | null;
-  }[];
   safety: SafetyDetailData | null;
   pose_reference: PoseReferenceData | null;
   refines_generation: { id: string; short_id: string; rating: 'bad' | 'neutral' | 'good' | null } | null;
@@ -168,7 +159,6 @@ function renderPassPromptField(
   return renderPromptField(label, text, prevText, variant);
 }
 
-const JUDGMENT_RESULT_LABELS = { this: '勝ち', other: '負け', tie: '引き分け' } as const;
 
 export function GenerationDetailPage({
   path,
@@ -188,7 +178,7 @@ export function GenerationDetailPage({
   path: string;
   data: GenerationDetailData;
   tags: { id: string; name: string }[];
-  /** 親 / 子 / 兄弟カード (素材参照・仕上げ元・Experiment Run)。 */
+  /** 親 / 子カード (素材参照・仕上げ元)。 */
   family: GenerationFamily;
   imageMeta: ImageMeta | null;
   /** 最新の request 一覧 (最大5件、新しい順)。GUI はここに積むだけで進捗もここで見る。 */
@@ -211,7 +201,6 @@ export function GenerationDetailPage({
   const rerollable = data.refines_generation !== null || (data.request?.kind === 'generate' && Boolean(data.request.recipe));
   const parentCards = family.parents;
   const childCards = family.children;
-  const siblingCards = family.siblings;
   const rootGeneration = data.root_generation && data.root_generation.id !== data.refines_generation?.id ? data.root_generation : null;
   const checkpoints = data.comfy_job?.render_facts?.checkpoints ?? [];
   const imageMetaText = formatImageMetaText(imageMeta);
@@ -340,32 +329,6 @@ export function GenerationDetailPage({
               </dd>
             </div>
           </dl>
-
-          {data.judgments.length > 0 ? (
-            <details class="section gd-fold gd-judgments" open>
-              <summary>判定 ({data.judgments.length})</summary>
-              <div class="section-body">
-                <table class="kv-table">
-                  {data.judgments.map((j) => (
-                    <tr>
-                      <td>{JUDGMENT_RESULT_LABELS[j.winner]}</td>
-                      <td>
-                        <a href={`/g/${j.other_generation.short_id}`}>{j.other_generation.short_id}</a>
-                        {j.other_generation.rating ? ` (${j.other_generation.rating})` : ''} · seed {j.seed}
-                        {j.this_was_baseline ? ' · 基準側' : ''} · {j.judged_at.slice(0, 10)}
-                        {j.experiment ? (
-                          <>
-                            {' · '}
-                            <a href={`/experiments/${j.experiment}`}>実験</a>
-                          </>
-                        ) : null}
-                      </td>
-                    </tr>
-                  ))}
-                </table>
-              </div>
-            </details>
-          ) : null}
 
           {sameRequest.length > 0 ? (
             <nav class="gd-same" aria-label={`同じ指示の ${sameRequest.length} 枚`}>
@@ -522,10 +485,6 @@ export function GenerationDetailPage({
                 <details class="section-sub" open>
                   <summary>子 ({childCards.length})</summary>
                   <FamilyStrip items={childCards} />
-                </details>
-                <details class="section-sub" open>
-                  <summary>兄弟 ({siblingCards.length})</summary>
-                  <FamilyStrip items={siblingCards} />
                 </details>
               </div>
             </details>

@@ -1,6 +1,6 @@
 // requests 行のライフサイクルを WorkerHub DO (src/worker-hub.ts) に知らせる。hub は通知路であって
 // 正本ではないので、失敗しても呼び出し元の HTTP レスポンスは落とさず try/catch で握りつぶす。
-// env を必要とするため routes / mcp からだけ呼ぶ（lib/requests.ts・lib/experiments.ts からは呼ばない）。
+// env を必要とするため routes / mcp からだけ呼ぶ（lib/requests.ts からは呼ばない）。
 
 import { getWorkerHubStub } from '../worker-hub';
 import type { Bindings, RequestKind, RequestStatus } from '../types';

@@ -17,7 +17,6 @@ describe('migrations/0061-0064 drop unused columns and characters', () => {
   it('leaves no unused column or characters table behind', async () => {
     expect(await columns('generations')).not.toContain('note');
     expect(await columns('generations')).not.toContain('character_id');
-    expect(await columns('experiments')).not.toContain('character_id');
     expect(await columns('tags')).not.toContain('description');
     expect(await columns('recipe_catalogs')).not.toContain('worker_id');
     const table = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'characters'").first();
@@ -55,18 +54,5 @@ describe('migrations/0061-0064 drop unused columns and characters', () => {
         'idx_generations_refines_generation_id',
       ]),
     );
-  });
-
-  it('rebuilding experiments keeps its rows and tags', async () => {
-    const experiment = await postJson<{ id: string }>('/api/v1/experiments', { name: `m62-${crypto.randomUUID()}` });
-    expect(experiment.status).toBe(201);
-    const tag = await postJson(`/api/v1/experiments/${experiment.body.id}/tags`, { name: `m62-${crypto.randomUUID()}` });
-    expect(tag.status).toBe(201);
-
-    await replay('0062_experiments_drop_character.sql');
-
-    expect(await env.DB.prepare('SELECT id FROM experiments WHERE id = ?').bind(experiment.body.id).first()).not.toBeNull();
-    const tags = await env.DB.prepare('SELECT COUNT(*) AS n FROM experiment_tags WHERE experiment_id = ?').bind(experiment.body.id).first<{ n: number }>();
-    expect(tags?.n).toBe(1);
   });
 });

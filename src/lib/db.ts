@@ -1,13 +1,9 @@
 import { isUuid } from './uuidv7';
-import type { ExperimentRow, GenerationRow } from '../types';
+import { notFound } from './errors';
+import type { GenerationRow } from '../types';
 
 export function nowIso(): string {
   return new Date().toISOString();
-}
-
-/** lib/experiments.ts と lib/requests.ts の両方が使うため、循環 import を避けてここに置く。 */
-export async function touchExperiment(db: D1Database, experimentId: string, at: string): Promise<void> {
-  await db.prepare('UPDATE experiments SET updated_at = ? WHERE id = ?').bind(at, experimentId).run();
 }
 
 /** D1 は 1 クエリあたり最大 100 個の bound parameter しか受け付けない。`IN (?, ?, ...)` を組み立てる
@@ -41,15 +37,10 @@ export async function getGenerationByIdOrShortId(
     .first<GenerationRow>();
 }
 
-export async function getExperimentByIdOrShortId(
-  db: D1Database,
-  idOrShortId: string,
-): Promise<ExperimentRow | null> {
-  const column = isUuid(idOrShortId) ? 'id' : 'short_id';
-  return db
-    .prepare(`SELECT * FROM experiments WHERE ${column} = ?`)
-    .bind(idOrShortId)
-    .first<ExperimentRow>();
+export async function resolveGenerationOr404(db: D1Database, idOrShortId: string): Promise<GenerationRow> {
+  const generation = await getGenerationByIdOrShortId(db, idOrShortId);
+  if (!generation) throw notFound(`generation '${idOrShortId}'`);
+  return generation;
 }
 
 export async function resolveGenerationShortIds(db: D1Database, ids: string[]): Promise<Map<string, string>> {
@@ -106,41 +97,6 @@ export async function resolveRequestThumbnails(db: D1Database, requestIds: strin
       .bind(...part)
       .all<{ request_id: string; short_id: string }>();
     for (const r of results ?? []) map.set(r.request_id, r.short_id);
-  }
-  return map;
-}
-
-/**
- * `experiment_runs <alias>` の結果 Request の id を返す副問い合わせ。Run の結果は done の generate/import
- * Request (1 Run に done の generate Request は高々 1 件)。
- */
-export function runRequestIdSql(alias: string): string {
-  return `(SELECT x.id FROM requests x WHERE x.run_id = ${alias}.id AND x.status = 'done' AND x.kind IN ('generate', 'import') ORDER BY x.created_at DESC, x.id DESC LIMIT 1)`;
-}
-
-export interface RunRequestRef {
-  id: string;
-  short_id: string | null;
-}
-
-/** Run id -> その結果 Request (runRequestIdSql と同じ規則)。結果の無い Run は含まれない。 */
-export async function resolveRunRequests(db: D1Database, runIds: string[]): Promise<Map<string, RunRequestRef>> {
-  const unique = Array.from(new Set(runIds));
-  const map = new Map<string, RunRequestRef>();
-  for (const part of chunk(unique, D1_MAX_BOUND_PARAMS)) {
-    const placeholders = part.map(() => '?').join(', ');
-    const { results } = await db
-      .prepare(
-        `SELECT run_id, id, short_id FROM (
-           SELECT x.run_id, x.id, x.short_id,
-             ROW_NUMBER() OVER (PARTITION BY x.run_id ORDER BY x.created_at DESC, x.id DESC) AS rn
-           FROM requests x
-           WHERE x.run_id IN (${placeholders}) AND x.status = 'done' AND x.kind IN ('generate', 'import')
-         ) WHERE rn = 1`,
-      )
-      .bind(...part)
-      .all<{ run_id: string; id: string; short_id: string | null }>();
-    for (const r of results ?? []) map.set(r.run_id, { id: r.id, short_id: r.short_id });
   }
   return map;
 }

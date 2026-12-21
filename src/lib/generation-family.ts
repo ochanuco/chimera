@@ -1,15 +1,13 @@
 // Generation Detail の親 / 子 / 兄弟カード (docs/ui-generation-detail.md「Generation Detail」)。素材参照 (request_references) と
-// 仕上げ元 (generations.refines_generation_id) は別の関係として扱い、混ぜない。Experiment Run 由来の関係は表示専用。
+// 仕上げ元 (generations.refines_generation_id) は別の関係として扱い、混ぜない。
 
 import { resolveGenerationShortIds, resolveRequestThumbnails } from './db';
-import type { ExperimentRunFamily } from './experiments';
 import type { FamilyCardData } from '../ui/components/FamilyCard';
 import type { GenerationRow } from '../types';
 
 export interface GenerationFamily {
   parents: FamilyCardData[];
   children: FamilyCardData[];
-  siblings: FamilyCardData[];
 }
 
 interface ReferenceRow {
@@ -34,11 +32,7 @@ async function listRefinedChildren(db: D1Database, generationId: string): Promis
   return (results ?? []).map((r) => r.short_id);
 }
 
-export async function getGenerationFamily(
-  db: D1Database,
-  generation: GenerationRow,
-  experimentRun: ExperimentRunFamily | null,
-): Promise<GenerationFamily> {
+export async function getGenerationFamily(db: D1Database, generation: GenerationRow): Promise<GenerationFamily> {
   const [parentRefs, childRefs, refinedChildShortIds] = await Promise.all([
     generation.request_id
       ? db
@@ -57,11 +51,6 @@ export async function getGenerationFamily(
     listRefinedChildren(db, generation.id),
   ]);
 
-  const experimentMembers = [
-    ...(experimentRun?.parent ? [experimentRun.parent] : []),
-    ...(experimentRun?.children ?? []),
-    ...(experimentRun?.siblings ?? []),
-  ];
   const parentRefRows = parentRefs.results ?? [];
   const childRefRows = (childRefs.results ?? []).filter((r) => r.other_id !== generation.request_id);
 
@@ -70,7 +59,7 @@ export async function getGenerationFamily(
       db,
       [...parentRefRows.map((r) => r.other_id), ...(generation.refines_generation_id ? [generation.refines_generation_id] : [])],
     ),
-    resolveRequestThumbnails(db, [...childRefRows.map((r) => r.other_id), ...experimentMembers.map((m) => m.request_id)]),
+    resolveRequestThumbnails(db, childRefRows.map((r) => r.other_id)),
   ]);
 
   const requestCard = (kind: FamilyCardData['kind'], requestId: string, detail: string): FamilyCardData[] => {
@@ -92,9 +81,6 @@ export async function getGenerationFamily(
           })(),
         ]
       : []),
-    ...(experimentRun?.parent
-      ? requestCard('experiment', experimentRun.parent.request_id, `run #${experimentRun.parent.run_index} → run #${experimentRun.run.run_index}`)
-      : []),
   ];
 
   const children: FamilyCardData[] = [
@@ -102,14 +88,7 @@ export async function getGenerationFamily(
     ...refinedChildShortIds.map(
       (shortId): FamilyCardData => ({ kind: 'refinement', href: `/g/${shortId}`, shortId, imageUrl: previewUrl(shortId), detail: '仕上げ先' }),
     ),
-    ...(experimentRun?.children ?? []).flatMap((ch) =>
-      requestCard('experiment', ch.request_id, `run #${experimentRun!.run.run_index} → run #${ch.run_index}`),
-    ),
   ];
 
-  const siblings: FamilyCardData[] = (experimentRun?.siblings ?? []).flatMap((s) =>
-    requestCard('experiment', s.request_id, `run #${s.run_index} of ${experimentRun!.experiment.short_id}`),
-  );
-
-  return { parents, children, siblings };
+  return { parents, children };
 }

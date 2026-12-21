@@ -1,12 +1,11 @@
 /** `reference` (素材参照) / `refinement` (仕上げ元) are the two stored relation kinds (see CLAUDE.md invariants — never merged).
- * `experiment` is a display-only axis derived from ExperimentRun.parent_run_id / run_index at read time; it writes no row of its own.
  * `request` marks the other Generations of the same Request. */
-export type RelKind = 'reference' | 'refinement' | 'experiment' | 'request';
+export type RelKind = 'reference' | 'refinement' | 'request';
 
 /** Small rounded label distinguishing which family-card kind (see RelKind) a card comes from. */
 export function RelBadge({ kind }: { kind: RelKind }) {
   const label =
-    kind === 'reference' ? 'Reference' : kind === 'refinement' ? 'Refinement' : kind === 'experiment' ? 'Experiment' : 'Request';
+    kind === 'reference' ? 'Reference' : kind === 'refinement' ? 'Refinement' : 'Request';
   return <span class={`rel-badge rel-${kind}`}>{label}</span>;
 }
 
@@ -22,7 +21,7 @@ export interface FamilyCardData {
   detail?: string | null;
 }
 
-/** Thumbnail card for a 親/子/兄弟 family relation: links straight to the related Generation detail page. */
+/** Thumbnail card for a 親/子 family relation: links straight to the related Generation detail page. */
 export function FamilyCard({ item }: { item: FamilyCardData }) {
   return (
     <a class="family-card" href={item.href}>
@@ -41,7 +40,7 @@ export function FamilyCard({ item }: { item: FamilyCardData }) {
   );
 }
 
-/** Horizontal wrapping strip of FamilyCards for a 親/子/兄弟 section body; falls back to plain text when empty. */
+/** Horizontal wrapping strip of FamilyCards for a 親/子 section body; falls back to plain text when empty. */
 export function FamilyStrip({ items, emptyText = 'None.' }: { items: FamilyCardData[]; emptyText?: string }) {
   if (items.length === 0) return <p>{emptyText}</p>;
   return (

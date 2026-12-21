@@ -23,7 +23,6 @@ describe('migrations/0058 requests_kind_unchecked', () => {
     expect(indexes.results.map((r) => r.name)).toEqual(
       expect.arrayContaining([
         'idx_requests_status_created_at',
-        'idx_requests_run_id',
         'idx_requests_worker_id',
         'idx_requests_short_id',
         'idx_requests_reroll_of',

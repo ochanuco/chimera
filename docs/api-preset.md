@@ -121,32 +121,12 @@ deliver request の payload に `profile: { name, version? }` を渡すと、chi
 含めて勝つ）。未知の profile は 404 で、queued 行は作りません
 （[worker-protocol-payload.md](worker-protocol-payload.md#deliver-profile)）。
 
-## Observation
-
-ラウンド中の作業記憶で、作られてから 14 日で消えます（[domain-model-experiment.md](domain-model-experiment.md#observation)）。
-
-``` text
-GET  /api/v1/observations          ?character= &pose= &component= &parameter= &outcome= &q=
-GET  /api/v1/observations/{id}     1件。無ければ404
-POST /api/v1/observations          MCP / GUI から1件書く（idempotency_key 必須）
-```
-
-`q` は `parameter` / `value` / `reason` の部分一致です。
-
-`GET /api/v1/observations` は `{ items, total }` を返します。`total` は絞り込み条件に
-一致する全件数で、ページングの外側の数です。
-
-`POST /api/v1/observations` は `idempotency_key` を必須にします。`id` はそこから作り、
-内容からは作りません。内容から作ると、再測定が黙って消えます。同じ
-観測を測り直して同じ結果が出たら独立した行になるべきで、再送と区別できるのは呼び出し側の
-key だけです。同じ key の再送は既にある行をそのまま 200 で返します。
-
 ## Recipe Catalog
 
 chagama 側の recipe（pose / costume / expression の一覧、patches の語彙、
 git 情報）を worker が起動のたびに公開するスナップショットです。recipe_ref
 単位で最新の1件だけを持ち（履歴は持ちません）、chimera は `PUT` では語彙を検証も解釈もせず
-そのまま保存・返却します。例外は `patches` ブロックで、Request と Run の作成時に patch の
+そのまま保存・返却します。例外は `patches` ブロックで、Request の作成時に patch の
 文法検査の正本として読みます（[generation-request.md「作成時の文法検査」](generation-request.md#作成時の文法検査)）。
 pose 名に加えて recipe ごとの `parameters` の可否、`patches` の
 語彙、model、canvas を運ぶ capability document でもあるため、Preset の導入後も残ります。

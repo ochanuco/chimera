@@ -17,7 +17,7 @@ export const Layout: FC<PropsWithChildren<{ title?: string; fullBleed?: boolean;
   const galleryActive = path === '/gallery' || path === '/compare';
   const bookmarksActive = path === '/bookmarks';
   const workbenchActive = isActiveSection(path, '/work');
-  const moreActive = isActiveSection(path, '/experiments') || path === '/check' || path === '/stats' || path === '/photos' || path === '/references' || path === '/trains';
+  const moreActive = path === '/check' || path === '/stats' || path === '/photos' || path === '/references' || path === '/trains';
 
   return (
     <html lang="ja">
@@ -45,7 +45,6 @@ export const Layout: FC<PropsWithChildren<{ title?: string; fullBleed?: boolean;
           <details class="nav-more">
             <summary aria-current={moreActive ? 'page' : undefined}>その他</summary>
             <div class="nav-more-panel">
-              <a href="/experiments">実験</a>
               <a href="/check">絵柄チェック</a>
               <a href="/photos">写真</a>
               <a href="/references">参考画像</a>

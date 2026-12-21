@@ -47,7 +47,7 @@ describe('Batch API is gone', () => {
     }
   });
 
-  it('deleting a tag drops its generation and experiment assignments', async () => {
+  it('deleting a tag drops its generation assignments', async () => {
     const { generation } = await createGeneration();
     const tagged = await postJson<{ id: string; name: string }>(`/api/v1/generations/${generation.id}/tags`, { name: `t-${crypto.randomUUID().slice(0, 8)}` });
     expect(tagged.status).toBe(201);

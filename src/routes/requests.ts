@@ -34,11 +34,11 @@ requests.get('/ws', viewerWs);
 requests.post('/', async (c) => {
   const body = parseOrThrow(createRequestSchema, await c.req.json());
   const db = c.env.DB;
-  const { kind, payload, recipe_ref, idempotency_key, created_by, status, result, run_id, ...rest } = body;
+  const { kind, payload, recipe_ref, idempotency_key, created_by, status, result, ...rest } = body;
   const resolution = kind === 'import' ? { ...rest, parameters: rest.parameters! } : undefined;
   const { row, created } = await createRequest(
     db,
-    { kind, payload, recipe_ref, idempotency_key, created_by, resolution, run_id, status: kind === 'train' ? status : undefined, result },
+    { kind, payload, recipe_ref, idempotency_key, created_by, resolution, status: kind === 'train' ? status : undefined, result },
     { defaultRecipeRef: defaultRecipeRef(c.env), checkPatches: generatePayloadPatches(kind, payload) },
   );
   if (created) runInBackground(c, notifyHub(c.env, 'queued', row));
@@ -69,7 +69,7 @@ requests.get('/', async (c) => {
 
   const rows = await listRequests(
     db,
-    { status, kind, run_id: query.run_id, worker_id: query.worker_id, generation_id: query.generation_id },
+    { status, kind, worker_id: query.worker_id, generation_id: query.generation_id },
     limit,
     offset,
   );

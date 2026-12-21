@@ -2,11 +2,10 @@
 
 ## System Context
 
-chimera は Generation Experiment Orchestrator です。semantic
+chimera は Generation Orchestrator です。semantic
 な判断主体は Claude Code / Agent / Human のいずれでもよく、ComfyUI
 workflow の構築・実行責務は chagama に残します。chimera
-は Experiment / provenance / evaluation / decision / promotion
-を管理します。
+は requests キュー / provenance / evaluation を管理します。
 
 ``` text
 Human
@@ -14,7 +13,7 @@ Human
 brain（semantic 判断主体: Claude Code / Agent / Human）
   ↓ request.json を requests 行として積む      ← brain は chimera としか話さない
 chimera = control plane
-  Management API ──── D1（requests キュー / Experiment / provenance）
+  Management API ──── D1（requests キュー / provenance）
        │          └── R2
        │  Web GUI / MCP
        │  WorkerHub（Durable Object）── WebSocket push / 進捗中継（段階 3、正本は D1 のまま）
@@ -54,9 +53,6 @@ semantic な判断を担当します。
 -   必要に応じて生成画像を検品する。
 -   `request.json` を組み立て、chimera の requests キューに積む。
 -   後から Generation の semantic metadata を生成・更新する。
--   Experiment の override を提案・変更する。
--   evaluation・decision を記録する。
--   Promotion を提案する。
 
 recipe のコードは直接書き換えません。chagama への反映は
 Promotion として提案し、実際のコード変更は別途 chagama
@@ -84,7 +80,6 @@ Promotion として提案し、実際のコード変更は別途 chagama
 -   D1 の整合性を管理する。
 -   R2 へ画像を保存する。
 -   Request / Generation / Tag 等を永続化する。
--   Experiment / ExperimentRun / Promotion を永続化し、提供する。
 -   requests キュー（claim / heartbeat / 状態遷移）を提供する。判断はしない。
 -   Preset（承認済み Generation から昇格した派生）の正本を持ち、版を管理する。base の
     pose 本文は chagama 側に残り、chimera は参照と patches だけを持つ。
@@ -97,15 +92,13 @@ Promotion として提案し、実際のコード変更は別途 chagama
 -   Gallery / Generation を画像中心で閲覧する。
 -   Tag / Date / Rating / Bookmark で検索する。
 -   Tag / Rating / Bookmark を編集する。
--   Provenance（親・子・兄弟）を必要なときだけ表示する。
+-   Provenance（親・子）を必要なときだけ表示する。
 -   複数 Generation の比較と Claude へ渡す参照情報の作成を支援する。
--   Experiment 一覧・詳細を閲覧する。
 -   semantic 判断を伴わない再実行（redraw / deliver）を requests 行として積む。
 -   リロール（[ui-workbench.md](ui-workbench.md#リロール)）: 元絵の generate payload を seed だけ変えて 4 枚振り直す
     `kind = generate` を requests 行として積む。recipe も prompt も触らない。
 -   絵柄チェック（[ui-workbench.md](ui-workbench.md#絵柄チェック)）: 全ポーズの pin のドリフトを一覧し、pin を今のカタログ既定で
     もう一度描く plain render を requests 行として積む。結果を good にして pin を差し替えることもできる。GUI は prompt を書かない。
-    `/check?sweep=` は MCP `sweep_patch` が積んだ pose ごとの Run の結果を pin の隣に出すだけで、GUI は patches を書かない。
 -   参考画像（[ui-pages.md](ui-pages.md#参考画像references)）: 画像を渡して解析の `kind = reference` を、解析結果の候補から選んだタグと seed で
     `kind = reference_render` を requests 行として積む。GUI は prompt を書かず、選べるのは worker が抽出した候補だけ。generate を組むのは worker。
 
@@ -123,9 +116,6 @@ reference / reference_render だけです。GUI が
 
 主な対象:
 
--   Experiment
--   ExperimentRun
--   ExperimentPromotion
 -   Request（worker キュー）
 -   ComfyJob
 -   Generation
@@ -173,10 +163,6 @@ chimera もその Request が done / failed / cancelled になった時点で消
 （`src/lib/reference-images.ts`）。参考画像は Generation にならず、画像そのものもハッシュも D1 に残しません
 （[worker-protocol-payload-reference.md「reference」](worker-protocol-payload-reference.md#reference)）。
 
-同じ `scheduled` ハンドラは、最後に触られてから 14 日を過ぎた Experiment / ExperimentRun / Observation を
-D1 から消します（`src/lib/temporary-records.ts`、[domain-model-experiment.md「一時記録の期限」](domain-model-experiment.md#一時記録の期限)）。
-R2 には触りません。
-
 ingest が保存する original は `original.png` です。古い Generation には lossless WebP の
 `original.webp` を original に持つものがあり、original を読む側は両方を受け付けます
 （`docs/domain-model-generation.md`「original の保持」）。
@@ -208,7 +194,6 @@ R2 と D1 は単一トランザクションにはできないため、Generation
 Request     UUIDv7
 ComfyJob    UUIDv7
 Generation  UUIDv7
-Experiment  UUIDv7
 ```
 
 UI / Discord / Claude で扱いやすい short ID を別途持ち、canonical URL
@@ -218,8 +203,6 @@ UI / Discord / Claude で扱いやすい short ID を別途持ち、canonical UR
 /g/abc123
 /b/def456    # Request の short_id。最初の Generation の /g/ へリダイレクト
 ```
-
-Experiment の short ID は `/experiments/{short_id}` の形で使います。
 
 ComfyUI の prompt/job ID は外部識別子として保持します。
 
