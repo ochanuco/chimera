@@ -354,7 +354,7 @@ catalog は最上位の `trail` 節にテンプレートと範囲を、各 recip
 | options | 型 |
 |---|---|
 | strength | 0〜1、省略は catalog の `saturation.strength.default`（1.0）。圧縮の曲線の補正に掛ける重みで、0 は元のまま、1 は deliver の旧 repin と同じ |
-| recut | boolean（既定 false）。raw か描き直した絵の入力で、保存された `alpha` を使わず切り抜き直す（[deliver](worker-protocol-payload.md#deliver) の `recut` と同じ）。deliver の出力を入力にしたときは worker が `failed` にします |
+| matte | `"general"` \| `"toonout"` \| `"hr"` \| `"hr-matting"`（省略時は保存された切り抜きを使い、無ければ `general`）。raw か描き直した絵の入力で、保存された `alpha` を使わず指定の model で切り抜き直す（[deliver](worker-protocol-payload.md#deliver) の `matte` と同じ）。deliver の出力を入力にしたときは worker が `failed` にします |
 
 `options` の未知のキーは 400 です。`generation_id` は UUID / short_id のどちらでもよく、stage・trail・lighting・dof・lens・photo・
 saturation の出力と、deliver の `saturation` が 0 より大きい納品（曲線が二重にかかる）は worker が `failed` にします
