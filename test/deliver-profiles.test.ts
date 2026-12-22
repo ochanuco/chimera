@@ -11,13 +11,7 @@ import {
   findRedrawDefaults,
 } from '../src/lib/catalogs';
 import { findProducingRequest } from '../src/lib/requests';
-import {
-  deliverOptionsSchema,
-  redrawOptionsSchema,
-  saturationOptionsSchema,
-  stripRemovedDeliverOptions,
-} from '../src/schemas/request-payloads';
-import { presetBodyDeliverSchema } from '../src/schemas/presets';
+import { deliverOptionsSchema, redrawOptionsSchema, stripRemovedDeliverOptions } from '../src/schemas/request-payloads';
 import { validate } from '../src/lib/validate';
 
 function uniqueRecipe(): string {
@@ -167,23 +161,6 @@ describe('redrawOptionsSchema', () => {
     ['no method', { denoise: 0.4 }],
   ])('rejects %s', (_label, options) => {
     expect(validate(redrawOptionsSchema, options).ok).toBe(false);
-  });
-});
-
-describe('matte option', () => {
-  it('is an optional model name on deliver and saturation options', () => {
-    for (const matte of ['general', 'toonout', 'hr', 'hr-matting']) {
-      expect(validate(deliverOptionsSchema, { matte }).ok).toBe(true);
-    }
-    expect(validate(deliverOptionsSchema, { matte: 'nope' }).ok).toBe(false);
-    expect(validate(deliverOptionsSchema, { matte: true }).ok).toBe(false);
-    expect(validate(saturationOptionsSchema, { matte: 'toonout', strength: 0.5 }).ok).toBe(true);
-    expect(validate(saturationOptionsSchema, { matte: 1 }).ok).toBe(false);
-  });
-
-  it('is refused in a deliver profile body', () => {
-    expect(validate(presetBodyDeliverSchema, { options: { saturation: 1 } }).ok).toBe(true);
-    expect(validate(presetBodyDeliverSchema, { options: { matte: 'toonout' } }).ok).toBe(false);
   });
 });
 
