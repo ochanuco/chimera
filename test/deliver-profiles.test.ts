@@ -170,20 +170,17 @@ describe('redrawOptionsSchema', () => {
   });
 });
 
-describe('matte option', () => {
-  it('is an optional model name on deliver and saturation options', () => {
-    for (const matte of ['general', 'toonout', 'hr', 'hr-matting']) {
-      expect(validate(deliverOptionsSchema, { matte }).ok).toBe(true);
-    }
-    expect(validate(deliverOptionsSchema, { matte: 'nope' }).ok).toBe(false);
-    expect(validate(deliverOptionsSchema, { matte: true }).ok).toBe(false);
-    expect(validate(saturationOptionsSchema, { matte: 'toonout', strength: 0.5 }).ok).toBe(true);
-    expect(validate(saturationOptionsSchema, { matte: 1 }).ok).toBe(false);
+describe('recut option', () => {
+  it('is an optional boolean on deliver and saturation options', () => {
+    expect(validate(deliverOptionsSchema, { recut: true }).ok).toBe(true);
+    expect(validate(deliverOptionsSchema, { recut: 'yes' }).ok).toBe(false);
+    expect(validate(saturationOptionsSchema, { recut: true, strength: 0.5 }).ok).toBe(true);
+    expect(validate(saturationOptionsSchema, { recut: 1 }).ok).toBe(false);
   });
 
   it('is refused in a deliver profile body', () => {
     expect(validate(presetBodyDeliverSchema, { options: { saturation: 1 } }).ok).toBe(true);
-    expect(validate(presetBodyDeliverSchema, { options: { matte: 'toonout' } }).ok).toBe(false);
+    expect(validate(presetBodyDeliverSchema, { options: { recut: true } }).ok).toBe(false);
   });
 });
 

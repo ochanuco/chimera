@@ -218,7 +218,7 @@ chimera の WebUI フォームのプリセットもここから取っていま�
 | outlines | null \| [{color: "#rrggbb", width}]（フチのリスト、内側から外側へ 0〜6 本。`width` は長辺に対する %で 0 < width <= 5。`extruded` は 2 本の色だけを使う。省略または `null` は catalog の `recipes[].deliver.outlines.default`、`[]` はフチも影もなし） |
 | stroke_light | null \| "even" \| "n".."nw"（フチを描く光の向き。`"even"`（`null` も同じ）はレシピのフチを一定の太さで描く。`flat` で方位のときは一番外のフチを光源側で細く影側で太くし、落ち影も付ける。既定 `"n"`。`"none"` は 400 で、フチなしは `outlines: []`） |
 | see_through | null \| number（1〜5、既定 1。green key の上に描かれた透け衣装越しに背景が透ける量を何倍にするか。合成にだけ効き、保存する `alpha` は変えない） |
-| matte | `"general"` \| `"toonout"` \| `"hr"` \| `"hr-matting"`（省略時は入力の絵に保存された切り抜きを使い、無ければ `general`。指定すると保存された `alpha` と絵自身が持つ alpha を使わず、その model で切り抜き直す。新しい `alpha` と `cut` は新しい出力に付き、入力の絵の asset は変えない。saturation の出力を入力にした deliver は元の絵の保存済み `alpha` を読むので、切り直すには自分の `matte` が要る。絵ごとの指定なので deliver profile には入れられない） |
+| recut | boolean（既定 false。true のとき、入力の絵に保存された `alpha` と絵自身が持つ alpha を使わず、同じマット model で切り抜き直す。新しい `alpha` と `cut` は新しい出力に付き、入力の絵の asset は変えない。絵ごとの指定なので deliver profile には入れられない） |
 | saturation | number（0〜1、既定は catalog の `recipes[].deliver.defaults.saturation`（yukari は 1）。切り抜いた人物の彩度を [saturation](worker-protocol-payload-finish.md#saturation) と同じ曲線で圧縮してからフチを描くので、フチは `outlines` の色そのままになる。0 は圧縮しない。`keep_scene` には効かない。0 より大きいときは納品の `parameters.saturation` に残る。入力が描いた絵の [saturation](worker-protocol-payload-finish.md#saturation) の出力なら、この値は使わずその `strength` で圧縮する） |
 | light | null \| `{scene, from?}`（下記） |
 

@@ -53,10 +53,6 @@ export function stripRemovedDeliverOptions(options: unknown): unknown {
   return kept;
 }
 
-/** 切り抜きに使うマット model。名前と model の対応は worker の `delivery_style.MATTE_MODELS`。 */
-export const MATTE_MODELS = ['general', 'toonout', 'hr', 'hr-matting'] as const;
-const matteField = z.enum(MATTE_MODELS).optional();
-
 /** deliver の options は切り抜き後の飾りだけ (docs/worker-protocol-payload.md「deliver」)。 */
 export const deliverOptionsSchema = z
   .object({
@@ -69,7 +65,7 @@ export const deliverOptionsSchema = z
     light: lightField,
     see_through: seeThroughField,
     saturation: deliverSaturationField,
-    matte: matteField,
+    recut: z.boolean().optional(),
   })
   .strict();
 
@@ -297,7 +293,7 @@ export const trailPayloadSchema = z
 export const saturationOptionsSchema = z
   .object({
     strength: z.number().min(0).max(1).optional(),
-    matte: matteField,
+    recut: z.boolean().optional(),
   })
   .strict();
 
