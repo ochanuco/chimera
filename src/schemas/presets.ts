@@ -37,10 +37,8 @@ const presetBodyPromoteSchema = z
   .strict();
 
 /** kind `deliver` の本文は `deliverOptionsSchema` そのもの (docs/domain-model-preset.md「Preset」)。base 参照も patches も持たず、
- * 各版は全文上書きでチェーンを作らない。`recut` は絵ごとの指定なので本文には持てない。 */
-export const presetBodyDeliverSchema = z
-  .object({ options: z.preprocess(stripRemovedDeliverOptions, deliverOptionsSchema.omit({ recut: true })) })
-  .strict();
+ * 各版は全文上書きでチェーンを作らない。 */
+export const presetBodyDeliverSchema = z.object({ options: z.preprocess(stripRemovedDeliverOptions, deliverOptionsSchema) }).strict();
 
 export const presetBodySchema = z.union([presetBodyImportSchema, presetBodyPromoteSchema, presetBodyDeliverSchema]);
 

@@ -11,13 +11,7 @@ import {
   findRedrawDefaults,
 } from '../src/lib/catalogs';
 import { findProducingRequest } from '../src/lib/requests';
-import {
-  deliverOptionsSchema,
-  redrawOptionsSchema,
-  saturationOptionsSchema,
-  stripRemovedDeliverOptions,
-} from '../src/schemas/request-payloads';
-import { presetBodyDeliverSchema } from '../src/schemas/presets';
+import { deliverOptionsSchema, redrawOptionsSchema, stripRemovedDeliverOptions } from '../src/schemas/request-payloads';
 import { validate } from '../src/lib/validate';
 
 function uniqueRecipe(): string {
@@ -167,20 +161,6 @@ describe('redrawOptionsSchema', () => {
     ['no method', { denoise: 0.4 }],
   ])('rejects %s', (_label, options) => {
     expect(validate(redrawOptionsSchema, options).ok).toBe(false);
-  });
-});
-
-describe('recut option', () => {
-  it('is an optional boolean on deliver and saturation options', () => {
-    expect(validate(deliverOptionsSchema, { recut: true }).ok).toBe(true);
-    expect(validate(deliverOptionsSchema, { recut: 'yes' }).ok).toBe(false);
-    expect(validate(saturationOptionsSchema, { recut: true, strength: 0.5 }).ok).toBe(true);
-    expect(validate(saturationOptionsSchema, { recut: 1 }).ok).toBe(false);
-  });
-
-  it('is refused in a deliver profile body', () => {
-    expect(validate(presetBodyDeliverSchema, { options: { saturation: 1 } }).ok).toBe(true);
-    expect(validate(presetBodyDeliverSchema, { options: { recut: true } }).ok).toBe(false);
   });
 });
 

@@ -65,7 +65,6 @@ export const deliverOptionsSchema = z
     light: lightField,
     see_through: seeThroughField,
     saturation: deliverSaturationField,
-    recut: z.boolean().optional(),
   })
   .strict();
 
@@ -293,7 +292,6 @@ export const trailPayloadSchema = z
 export const saturationOptionsSchema = z
   .object({
     strength: z.number().min(0).max(1).optional(),
-    recut: z.boolean().optional(),
   })
   .strict();
 
