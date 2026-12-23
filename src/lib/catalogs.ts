@@ -110,6 +110,8 @@ export function summarizeCatalog(doc: RecipeCatalogDoc) {
     }
     // dials: {redraw?, deliver?, repair?, patches?} の word -> number map。chimera は表示にしか使わず、
     // word の実在確認や number への解決は worker が行う (docs/worker-protocol-payload.md「deliver profile」)。
+    if ('qualities' in r) summary.qualities = r.qualities;
+    if ('quality_labels' in r) summary.quality_labels = r.quality_labels;
     if ('dials' in r) summary.dials = r.dials;
     if ('deliver' in r) summary.deliver = stripBackdropThumbnails(r.deliver);
     if ('redraw' in r) summary.redraw = r.redraw;
@@ -245,6 +247,24 @@ function findDials(doc: RecipeCatalogDoc, recipeName: string, scope: string): Re
 /** `recipes[].dials.deliver` for one recipe name — the word -> number map DeliverFields renders as buttons. null when the catalog, recipe, or its dials.deliver are absent. */
 export function findDeliverDials(doc: RecipeCatalogDoc, recipeName: string): Record<string, Record<string, number>> | null {
   return findDials(doc, recipeName, 'deliver');
+}
+
+export interface ModelChoice {
+  /** `generation.parameters.quality` の値。 */
+  name: string;
+  label: string;
+}
+
+/** recipe が下書きに使えるモデル (`recipes[].quality_labels`)。無ければ空配列。 */
+export function findModelChoices(doc: RecipeCatalogDoc, recipeName: string): ModelChoice[] {
+  const labels = plainObject(findRecipe(doc, recipeName)?.quality_labels) ?? {};
+  return Object.entries(labels).flatMap(([name, label]) => (typeof label === 'string' ? [{ name, label }] : []));
+}
+
+/** モデルに付属する LoRA のファイル名 (`recipes[].model_loras`)。画風の LoRA は含まない。 */
+export function findModelLoras(doc: RecipeCatalogDoc, recipeName: string): string[] {
+  const names = findRecipe(doc, recipeName)?.model_loras;
+  return Array.isArray(names) ? names.filter((name): name is string => typeof name === 'string') : [];
 }
 
 export type DeliverDefaults = Record<string, unknown>;

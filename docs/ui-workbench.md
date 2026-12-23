@@ -90,7 +90,7 @@
 
 ## リロール
 
-元絵の生成条件をそのままに、seed だけ変えて4枚振り直して見比べる画面です。prompt も recipe も触らないので semantic 判断を伴わず、GUI から積めます。
+元絵の生成条件をそのままに、seed だけ変えて4枚振り直すか、同じ seed のままモデルだけ替えて1枚描き、見比べる画面です。prompt も recipe も触らないので semantic 判断を伴わず、GUI から積めます。
 同じ元絵を何度でも振り直せて（1回ぶんが「1回目」「2回目」…の回）、結果は`requests.reroll_of_generation_id`で元絵に結び付いて残ります（[api-generation-search.md](api-generation-search.md#reroll)）。
 
 ### `/reroll/{short_id}`
@@ -105,6 +105,9 @@
     short_id（押すとコピー）、`詳細`（`/g/<short_id>`）、`bad` / `neutral` / `good`、🔖に加えて`ワークベンチへ`（`/work/<short_id>`）を出します。
 -   回のタブ: 盤の上に`1 回目` `2 回目`…をワークベンチのピルと同じ見た目で並べ、表示中の回を強調します。完了していない回には`待機中` / `処理中` / `失敗` / `中止`を添えます。
     選んだ回は URL の`?round=N`（`history.replaceState`）に反映し、無ければ最新の回を開きます。まだ回が無いときはタブ行を出しません。
+-   モデル: recipe が下書きのモデルを選べるとき（カタログの`recipes[].quality_labels`）だけ、`そのまま`と各モデルをピルで並べます。既定の`そのまま`は
+    seed を変えて4枚、モデルを選ぶと主ボタンが`同じ seed で 1 枚描く`になり、1枚を候補1に出します。その回のタブには`2 回目 Gem Turbo`のようにモデルの名前を添えます。
+    graph で描いた元絵には出しません。
 -   リロール前: 候補は`未実行`の空きタイル4つで、主ボタン`4 枚振る`を出します。押すと`POST /api/v1/generations/{id}/reroll`を呼び、
     タイルが`待機中…` / `処理中…`（進み具合は`/api/v1/requests/ws`の`progress`）になり、終わった順に画像に変わります。
     処理中は3秒ごとに`GET /api/v1/generations/{id}/reroll`でも取り直します。失敗したときはボタンの横にエラーを出します。

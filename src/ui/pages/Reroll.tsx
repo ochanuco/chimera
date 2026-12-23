@@ -6,7 +6,7 @@ export const ROUND_STATUS_HINT: Record<string, string> = { queued: '待機中', 
 
 const SLOTS = Array.from({ length: REROLL_COUNT }, (_, i) => i);
 
-/** `/reroll/:shortId`: the original on the left, one round of four seed-only re-runs on the right (a tab per round). The panes are drawn by the client from `data-initial`. */
+/** `/reroll/:shortId`: the original on the left, one round on the right (a tab per round): four seed-only re-runs, or one picture from another model at the original's seed. The panes are drawn by the client from `data-initial`. */
 export function RerollPage({ path, state }: { path: string; state: RerollState }) {
   const rerollable = state.recipe !== null;
   const latest = state.rounds[state.rounds.length - 1];
@@ -28,7 +28,7 @@ export function RerollPage({ path, state }: { path: string; state: RerollState }
           <div class="wb-pills reroll-tabs" role="group" aria-label="回" data-rr-tabs hidden={state.rounds.length === 0}>
             {state.rounds.map((round, i) => (
               <button type="button" class={i === state.rounds.length - 1 ? 'wb-pill wb-pill-on' : 'wb-pill'} data-rr-round={String(i)}>
-                {i + 1} 回目
+                {i + 1} 回目{round.model ? ` ${round.model}` : ''}
                 {ROUND_STATUS_HINT[round.request.status] ? <span class="wb-meta"> {ROUND_STATUS_HINT[round.request.status]}</span> : null}
               </button>
             ))}
@@ -67,6 +67,18 @@ export function RerollPage({ path, state }: { path: string; state: RerollState }
                 </button>
               ))}
             </div>
+            {state.models.length > 0 ? (
+              <div class="wb-pills" role="group" aria-label="モデル" data-rr-models>
+                <button type="button" class="wb-pill wb-pill-on" data-rr-model="" aria-pressed="true">
+                  そのまま
+                </button>
+                {state.models.map((model) => (
+                  <button type="button" class="wb-pill" data-rr-model={model.name} aria-pressed="false">
+                    {model.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             <button type="button" class="wb-adopt" data-rr-run hidden={!rerollable} disabled={busy}>
               {busy ? '処理中…' : state.rounds.length > 0 ? `もう ${REROLL_COUNT} 枚振る` : `${REROLL_COUNT} 枚振る`}
             </button>

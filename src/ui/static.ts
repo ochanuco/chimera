@@ -7216,7 +7216,7 @@ export const appJs = `
     if (wb.pending.length > 0) startPolling();
   }
 
-  // リロール (/reroll/{short_id}): 左 = 元絵、右 = seed だけ変えた generate の 4 枚。比較ペイン・ルーペ・キャプションの操作はワークベンチと共有する。
+  // リロール (/reroll/{short_id}): 左 = 元絵、右 = seed だけ変えた generate の 4 枚か、モデルだけ替えた 1 枚。比較ペイン・ルーペ・キャプションの操作はワークベンチと共有する。
   // docs/ui-pages.md「Photos」: shrink to the longest side, store as PNG, and register it as an
   // import Request (parameters.kind = photo) with one job and one Generation.
   async function photoToPng(file, maxSide) {
@@ -7457,6 +7457,7 @@ export const appJs = `
     var HINTS = { queued: '待機中', running: '処理中', failed: '失敗', cancelled: '中止' };
     var sel = -1;
     var timer = null;
+    var model = '';
     var viewer = wbViewer(root, rr);
     viewer.trackCursor();
     var board = qs('[data-rr-board]', root);
@@ -7517,7 +7518,7 @@ export const appJs = `
       tabs.hidden = rounds().length === 0;
       tabs.textContent = '';
       rounds().forEach(function (round, i) {
-        var b = wbEl('button', 'wb-pill' + (i === sel ? ' wb-pill-on' : ''), (i + 1) + ' 回目');
+        var b = wbEl('button', 'wb-pill' + (i === sel ? ' wb-pill-on' : ''), (i + 1) + ' 回目' + (round.model ? ' ' + round.model : ''));
         b.type = 'button';
         b.setAttribute('data-rr-round', String(i));
         var hint = HINTS[round.request.status];
@@ -7538,14 +7539,14 @@ export const appJs = `
         var node = gens[i] || null;
         var pane = qs('[data-rr-pane="' + i + '"]', root);
         if (node) viewer.fillPane(pane, node.id, 'cmp', node, null);
-        else setNote(pane, noteFor());
+        else setNote(pane, cur && i >= cur.count ? '' : noteFor());
         qs('[data-rr-meta="' + i + '"]', root).textContent = imageMetaText(node);
         renderCap('r' + i, node);
       }
       var run = qs('[data-rr-run]', root);
       run.hidden = !state.recipe;
       run.disabled = inFlight();
-      run.textContent = inFlight() ? '処理中…' : rounds().length ? 'もう 4 枚振る' : '4 枚振る';
+      run.textContent = inFlight() ? '処理中…' : model ? '同じ seed で 1 枚描く' : rounds().length ? 'もう 4 枚振る' : '4 枚振る';
       viewer.updateCrosshair();
     }
 
@@ -7576,17 +7577,28 @@ export const appJs = `
       el.hidden = !message;
     }
 
+    qsa('[data-rr-model]', root).forEach(function (pill) {
+      pill.addEventListener('click', function () {
+        model = pill.getAttribute('data-rr-model');
+        qsa('[data-rr-model]', root).forEach(function (other) {
+          other.classList.toggle('wb-pill-on', other === pill);
+          other.setAttribute('aria-pressed', other === pill ? 'true' : 'false');
+        });
+        render();
+      });
+    });
+
     qs('[data-rr-run]', root).addEventListener('click', async function (ev) {
       var btn = ev.currentTarget;
       btn.disabled = true;
       showError('');
       try {
-        state = await api('/api/v1/generations/' + encodeURIComponent(rootId) + '/reroll', 'POST');
+        state = await api('/api/v1/generations/' + encodeURIComponent(rootId) + '/reroll', 'POST', model ? { model: model } : {});
         selectRound(rounds().length - 1);
         render();
         fitBoard();
         if (inFlight()) startPolling();
-        track('reroll.run', { generation_id: rootId });
+        track('reroll.run', { generation_id: rootId, model: model || null });
       } catch (e) {
         trackError('reroll.run', e, { generation_id: rootId });
         showError('リロールできません: ' + e.message);

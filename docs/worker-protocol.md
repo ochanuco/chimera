@@ -123,7 +123,9 @@ attempt の扱いは途絶と同じ規則です。
 - リロール (`/reroll/{short_id}`, [ui-workbench.md](ui-workbench.md#リロール)): 元絵（raw Generation）の generate payload から
   `request.seeds` と `experiment` を外し、`request.count = 4` にして `kind = generate` を積む（`created_by = gui`、
   `recipe_ref` は元の Request と同じ）。recipe・parameters・patches・presets・references・semantic は元のまま
-  なので、worker から見れば seed だけが違う通常の generate と変わらない。`requests.reroll_of_generation_id` に元絵の id を
+  なので、worker から見れば seed だけが違う通常の generate と変わらない。モデルを替える回は `request.count = 1`、
+  `request.seeds` に元絵の seed を入れ、`generation.parameters.quality` に選んだモデルを入れる。
+  `requests.reroll_of_generation_id` に元絵の id を
   持ち、元絵 1 枚につき回ごとに 1 件。idempotency key は `reroll:<元絵の id>:<回番号>` で、
   `POST /api/v1/generations/{id}/reroll`（[api-generation-search.md](api-generation-search.md#reroll)）は直近の回が queued / running の間は既存行を返すので連打しても積み直さない。
 

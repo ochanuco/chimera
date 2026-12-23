@@ -26,6 +26,11 @@ export const semanticUpdateSchema = z.object({
 
 export type SemanticUpdateInput = StandardSchemaV1.InferOutput<typeof semanticUpdateSchema>;
 
+/** POST /api/v1/generations/{id}/reroll. */
+export const rerollSchema = z.object({
+  model: z.string().min(1).optional(),
+});
+
 export const ratingUpdateSchema = z.object({
   rating: z.enum(['bad', 'neutral', 'good']).nullable(),
 });
