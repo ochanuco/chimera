@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { semanticUpdateSchema, ratingUpdateSchema, setPoseReferenceForGenerationSchema } from '../schemas/generations';
+import { rerollSchema, semanticUpdateSchema, ratingUpdateSchema, setPoseReferenceForGenerationSchema } from '../schemas/generations';
 import { assignTagSchema, tagNameParamSchema } from '../schemas/tags';
 import { createPublicationSchema } from '../schemas/publications';
 import { putSafetySchema } from '../schemas/safety';
@@ -55,16 +55,17 @@ generations.get('/:id/tree', async (c) => {
 
 generations.get('/:id/reroll', async (c) => {
   const db = c.env.DB;
-  return c.json(await getRerollState(db, await getGenerationOr404(db, c.req.param('id'))));
+  return c.json(await getRerollState(db, await getGenerationOr404(db, c.req.param('id')), defaultRecipeRef(c.env)));
 });
 
-// リロールは payload を変えず seed だけ振り直すので semantic 判断を伴わない (CLAUDE.md の GUI 不変条件)。
+// リロールは seed かモデルのどちらかだけを替えるので semantic 判断を伴わない (CLAUDE.md の GUI 不変条件)。
 generations.post('/:id/reroll', async (c) => {
   const db = c.env.DB;
   const generation = await getGenerationOr404(db, c.req.param('id'));
-  const { row, created } = await createReroll(db, generation, defaultRecipeRef(c.env));
+  const { model } = parseOrThrow(rerollSchema, await c.req.json().catch(() => ({})));
+  const { row, created } = await createReroll(db, generation, defaultRecipeRef(c.env), model);
   if (created) runInBackground(c, notifyHub(c.env, 'queued', row));
-  return c.json(await getRerollState(db, generation), created ? 201 : 200);
+  return c.json(await getRerollState(db, generation, defaultRecipeRef(c.env)), created ? 201 : 200);
 });
 
 generations.get('/:id', async (c) => {

@@ -71,5 +71,6 @@ describe('served app.js', () => {
     expect(appJs).toContain("'/api/v1/generations/' + encodeURIComponent(rootId) + '/reroll'");
     expect(appJs).toContain("url.searchParams.set('round', String(i + 1));");
     expect(appJs).toContain('data-rr-round');
+    expect(appJs).toContain("'/reroll', 'POST', model ? { model: model } : {}");
   });
 });

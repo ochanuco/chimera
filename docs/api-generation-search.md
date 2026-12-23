@@ -169,15 +169,19 @@ GET  /api/v1/generations/{id}/reroll
 POST /api/v1/generations/{id}/reroll
 ```
 
-リロールは、元絵（raw Generation）の generate payload をそのままに seed だけ変えて4枚振り直す `kind = generate` の Request です
+リロールは、元絵（raw Generation）の generate payload をそのままに seed だけ変えて4枚振り直す（または同じ seed でモデルだけ替えて1枚描く）`kind = generate` の Request です
 （[worker-protocol.md](worker-protocol.md#gui)）。`{id}` は UUID / short_id のどちらでもよく、`refines_generation_id` を raw Generation まで
 さかのぼった元絵を対象にします。不明な `{id}` は404です。
 
-`POST` は body を取りません。元絵の Request の `payload` から `request.seeds` と `experiment` を外し、`request.count = 4`、
+`POST` の body は `{ "model": "<名前>" }` か空です。空なら、元絵の Request の `payload` から `request.seeds` と `experiment` を外し、`request.count = 4`、
 `created_by = gui`、`idempotency_key = reroll:<元絵の id>:<回番号>`、`recipe_ref` は元の Request と同じで積み、`requests.reroll_of_generation_id` に
 元絵の id を持たせます。同じ元絵を何度でも振り直せて、1回ぶんが1回目、2回目…の「回」です。直近の回がまだ `queued` / `running` なら何も積まず
 その状態を200で返し（回番号が key に入るので、同じ回への同時 POST も1件に畳まれます）、そうでなければ次の回を積んで201で返します。元絵の Request が
 `kind = generate` でない、または `payload.generation.recipe` が無い（graph-mode など）ときは409です。
+
+`model` を渡すと、seed の代わりにモデルを替えます。`request.count = 1`、`request.seeds` は元絵の Job の seed、`generation.parameters.quality` は `model` です。
+モデルの設定を決める patch（`render.model` / `steps` / `cfg` / `guided_steps` / `sampler` / `scheduler`）は外し、`render.loras` からはカタログの
+`recipes[].model_loras` に載る LoRA だけを抜きます。`models` に無い名前は400、元絵の seed が記録に無いときは409です。
 
 どちらも同じ形を返します。
 
@@ -188,8 +192,11 @@ POST /api/v1/generations/{id}/reroll
     "image_width": 1024, "image_height": 1280, "image_size": 2097152, "created_at": "..."
   },
   "recipe": "yukari-anima",
+  "models": [ { "name": "turbo", "label": "Gem Turbo" } ],
   "rounds": [
     {
+      "model": null,
+      "count": 4,
       "request": { "id": "...", "status": "running", "error": null, "created_at": "..." },
       "generations": [ { "id": "...", "short_id": "def456", "rating": null, "bookmark": false, "delivered": false,
                          "image_width": 1024, "image_height": 1280, "image_size": 2097152, "created_at": "..." } ]

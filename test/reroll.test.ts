@@ -24,6 +24,8 @@ interface RerollBody {
   recipe: string | null;
   rounds: {
     request: { id: string; status: string };
+    model: string | null;
+    count: number;
     generations: { id: string; short_id: string; rating: string | null; bookmark: boolean }[];
   }[];
 }
@@ -119,6 +121,99 @@ describe('POST /api/v1/generations/{id}/reroll', () => {
     const res = await postJson<{ error: { code: string } }>(`/api/v1/generations/${generation.id}/reroll`, {});
     expect(res.status).toBe(409);
     expect(await rerollRows()).toHaveLength(0);
+  });
+});
+
+describe('switching the model', () => {
+  const MODELS = [
+    { name: 'turbo', label: 'Gem Turbo' },
+    { name: 'full', label: 'Gem NonTurbo' },
+    { name: 'silvermoon', label: 'SilvermoonMix' },
+  ];
+
+  beforeEach(async () => {
+    const catalog = {
+      schema_version: 1,
+      recipes: [
+        {
+          name: 'yukari-anima',
+          poses: [{ name: 'sit' }],
+          quality_labels: Object.fromEntries(MODELS.map((m) => [m.name, m.label])),
+          model_loras: ['turbo-lora.safetensors'],
+        },
+      ],
+      patches: {},
+    };
+    const res = await req('/api/v1/catalogs/production', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(catalog),
+    });
+    expect(res.ok).toBe(true);
+  });
+
+  const width = { target: 'render.width', op: 'set', value: 896, reason: 'r' };
+
+  async function drawnWith(patches: unknown[]) {
+    const payload = { ...SOURCE_PAYLOAD, generation: { ...SOURCE_PAYLOAD.generation, patches } };
+    const { generation } = await createGeneration({
+      requestOverrides: { recipe: 'yukari-anima', payload },
+      jobOverrides: { seed: 22 },
+    });
+    return generation;
+  }
+
+  it('draws one picture at the original seed, keeping every patch that is not the old model', async () => {
+    const source = await drawnWith([
+      width,
+      { target: 'render.model', op: 'set', value: 'old.safetensors', reason: 'r' },
+      { target: 'render.steps', op: 'set', value: 6, reason: 'r' },
+      { target: 'render.loras', op: 'set', value: [['style.safetensors', 0.4], ['turbo-lora.safetensors', 0.6]], reason: 'r' },
+    ]);
+    const res = await postJson<RerollBody>(`/api/v1/generations/${source.short_id}/reroll`, { model: 'silvermoon' });
+    expect(res.status).toBe(201);
+    expect(res.body.rounds[0]).toMatchObject({ model: 'SilvermoonMix', count: 1 });
+
+    const payload = JSON.parse((await rerollRows())[0]!.payload_json);
+    expect(payload.request).toEqual({ instruction: 'a look', count: 1, seeds: [22] });
+    expect(payload.generation.parameters).toEqual({ pose: 'sit', quality: 'silvermoon' });
+    expect(payload.generation.patches).toEqual([
+      width,
+      { target: 'render.loras', op: 'set', value: [['style.safetensors', 0.4]], reason: 'r' },
+    ]);
+  });
+
+  it('still rerolls four seeds with the payload untouched when no model is named', async () => {
+    const source = await drawnWith([width]);
+    const res = await postJson<RerollBody>(`/api/v1/generations/${source.short_id}/reroll`, {});
+    expect(res.body.rounds[0]).toMatchObject({ model: null, count: 4 });
+    const payload = JSON.parse((await rerollRows())[0]!.payload_json);
+    expect(payload.request.seeds).toBeUndefined();
+    expect(payload.generation).toEqual({ ...SOURCE_PAYLOAD.generation, patches: [width] });
+  });
+
+  it('refuses a model the recipe does not offer', async () => {
+    const source = await drawnWith([]);
+    expect((await postJson(`/api/v1/generations/${source.id}/reroll`, { model: 'other' })).status).toBe(400);
+    expect(await rerollRows()).toHaveLength(0);
+  });
+
+  it('offers every model on the page, with the seed-only reroll selected', async () => {
+    const source = await drawnWith([]);
+    const html = await (await req(`/reroll/${source.short_id}`)).text();
+    for (const { name, label } of MODELS) {
+      expect(html).toContain(`data-rr-model="${name}"`);
+      expect(html).toContain(label);
+    }
+    expect(html).toMatch(/wb-pill-on" data-rr-model=""/);
+  });
+
+  it('offers no model for a picture drawn from an explicit graph', async () => {
+    const payload = { ...SOURCE_PAYLOAD, generation: { ...SOURCE_PAYLOAD.generation, graph: { '1': {} } } };
+    const { generation } = await createGeneration({ requestOverrides: { recipe: 'yukari-anima', payload } });
+    const state = await getJson<{ models: unknown[] }>(`/api/v1/generations/${generation.id}/reroll`);
+    expect(state.body.models).toEqual([]);
+    expect(await (await req(`/reroll/${generation.short_id}`)).text()).not.toContain('data-rr-models');
   });
 });
 

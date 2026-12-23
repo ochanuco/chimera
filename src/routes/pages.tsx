@@ -556,5 +556,5 @@ pages.get('/reroll/:shortId', async (c) => {
     const root = await findRootGeneration(db, generation);
     return c.redirect(`/reroll/${root.short_id}`);
   }
-  return c.html(<RerollPage path={c.req.path} state={await getRerollState(db, generation)} />);
+  return c.html(<RerollPage path={c.req.path} state={await getRerollState(db, generation, defaultRecipeRef(c.env))} />);
 });
