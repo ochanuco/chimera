@@ -32,7 +32,7 @@ const lightField = z
 
 /** redraw の options は hires だけ (docs/worker-protocol-payload.md「redraw」)。hires は worker に既定が無いので必須。 */
 export const redrawOptionsSchema = z
-  .object({ method: z.literal('hires'), hires: hiresField, denoise: hiresDenoiseField, cut: cutField, matte: matteField })
+  .object({ method: z.literal('hires'), hires: hiresField, denoise: hiresDenoiseField, cut: cutField, matte: matteField, white_band: z.boolean().optional() })
   .strict();
 
 /** 廃止した deliver option とフチの行のキー。保存済みの payload / profile 本文には残っているので、読み直すときは `stripRemovedDeliverOptions` で落とす。 */

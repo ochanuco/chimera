@@ -398,8 +398,8 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
         'schema_version/request/generation required) or a processing step on an existing picture, payload {generation_id, options}: ' +
         'generation_id accepts a short_id (404 when unknown); the output refines that picture; follow status with get_request. ' +
         'Steps and their options (list_catalog\'s deliver / dof / lens / photo / trail / saturation sections publish defaults and ranges): ' +
-        '"redraw" options {method: "hires", hires, denoise?, cut?, matte? (with cut)} — hires = long side px, >= 64, required (2048 / 2560 / 3072 in the workbench), ' +
-        'denoise 0..1 default 0.45, cut true also attaches a transparent cutout; takes an Anima generate output, not a delivered, already hires-ed or LayerDiffuse-derived one; ' +
+        '"redraw" options {method: "hires", hires, denoise?, cut?, matte? (with cut), white_band? (with cut)} — hires = long side px, >= 64, required (2048 / 2560 / 3072 in the workbench), ' +
+        'denoise 0..1 default 0.45, cut true also attaches a transparent cutout, white_band true (default false) lays it over a thin white band; takes an Anima generate output, not a delivered, already hires-ed or LayerDiffuse-derived one; ' +
         '"saturation" options? {strength?: 0..1, default 1, matte?} — on a raw or redrawn picture it cuts the figure out transparent, no outline, and compresses it; a later deliver draws the outlines at that strength; ' +
         'on a deliver output made with saturation 0 it compresses figure and outline layers; refused on a delivery that already compressed and on stage / trail / lighting / dof / lens / photo / saturation outputs; ' +
         '"deliver" payload also takes profile {name, version?} (a deliver Preset, list_presets; options override it), options? {backdrop (pattern name, #RRGGBB, "random", or null = transparent), ' +
