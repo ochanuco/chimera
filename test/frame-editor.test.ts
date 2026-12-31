@@ -192,3 +192,48 @@ describe('workbench and /frame with a catalog that has sets and previews', () =>
     }
   });
 });
+
+describe('workbench and /frame with a catalog without sets, papers or previews', () => {
+  it('offers one ungrouped list that still marks the night patterns', async () => {
+    const recipe = `fr-old-${crypto.randomUUID()}`;
+    const catalog = {
+      schema_version: 3 as const,
+      recipes: [
+        {
+          name: recipe,
+          poses: [],
+          deliver: {
+            backdrops: [
+              { name: 'stickers', label: 'ステッカー', thumbnail: DATA_URI, night: false },
+              { name: 'stickers-night', label: 'ステッカー（夜）', thumbnail: DATA_URI, night: true },
+            ],
+          },
+        },
+      ],
+      patches: {},
+    };
+    expect((await postJson('/api/v1/catalogs/production', catalog, 'PUT')).status).toBe(200);
+    const { generation: root } = await createGeneration({ requestOverrides: { recipe } });
+    for (const role of ['layer-figure', 'layer-outline']) {
+      const form = new FormData();
+      form.set('metadata', JSON.stringify({ role }));
+      form.set('file', new File([TINY_PNG], 'layer.png', { type: 'image/png' }));
+      expect((await req(`/api/v1/generations/${root.id}/assets`, { method: 'POST', body: form })).status).toBe(201);
+    }
+
+    const work = await (await req(`/work/${root.short_id}`)).text();
+    const frame = await (await req(`/frame/${root.short_id}`)).text();
+    for (const html of [work, frame]) {
+      expect(html).not.toContain('data-fr-group');
+      expect(html).toMatch(/data-fr-backdrop="stickers" data-fr-in="all" aria-pressed="false">/);
+      expect(html).toMatch(/data-fr-backdrop="stickers-night" data-fr-in="all" data-fr-night=""/);
+    }
+    for (const data of [attribute(work, 'data-frame'), attribute(frame, 'data-initial').frame]) {
+      expect(data.sets).toEqual([]);
+      expect(data.backdrops.map((b: FrameBackdrop) => [b.name, b.set, b.paper, b.previews])).toEqual([
+        ['stickers', null, null, null],
+        ['stickers-night', null, null, null],
+      ]);
+    }
+  });
+});
