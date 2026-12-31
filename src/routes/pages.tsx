@@ -34,6 +34,7 @@ import { STYLE_CHECK_RECIPE, loadStyleCheckRows } from '../lib/style-check';
 import {
   findCatalogPose,
   findDeliverDefaults,
+  findMatte,
   findDof,
   findSaturation,
   findTrail,
@@ -495,6 +496,7 @@ pages.get('/work/:shortId', async (c) => {
     deliverDefaults,
     outlineStyle,
     strokeDefault,
+    matte: doc && recipe ? findMatte(doc, recipe) : null,
     frame: frameCatalog(doc ? catalog : null, recipeRef, recipe),
     dof: doc ? findDof(doc) : null,
     saturation: doc ? findSaturation(doc) : null,

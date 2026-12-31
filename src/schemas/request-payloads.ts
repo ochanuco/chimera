@@ -21,6 +21,7 @@ const outlineSchema = z
   .strict();
 const outlinesField = z.array(outlineSchema).max(MAX_OUTLINES).nullable().optional();
 const cutField = z.boolean().optional();
+const matteField = z.enum(['rmbg3', 'birefnet']).nullable().optional();
 const lightSceneField = z.enum(['sunset', 'moon']);
 const lightFromField = z.enum(['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw']).optional();
 const lightField = z
@@ -31,7 +32,7 @@ const lightField = z
 
 /** redraw の options は hires だけ (docs/worker-protocol-payload.md「redraw」)。hires は worker に既定が無いので必須。 */
 export const redrawOptionsSchema = z
-  .object({ method: z.literal('hires'), hires: hiresField, denoise: hiresDenoiseField, cut: cutField })
+  .object({ method: z.literal('hires'), hires: hiresField, denoise: hiresDenoiseField, cut: cutField, matte: matteField })
   .strict();
 
 /** 廃止した deliver option とフチの行のキー。保存済みの payload / profile 本文には残っているので、読み直すときは `stripRemovedDeliverOptions` で落とす。 */
@@ -61,6 +62,7 @@ export const deliverOptionsSchema = z
     backdrop: backdropField,
     stroke_light: strokeLightField,
     outline_style: outlineStyleField,
+    matte: matteField,
     outlines: outlinesField,
     light: lightField,
     see_through: seeThroughField,
@@ -292,6 +294,7 @@ export const trailPayloadSchema = z
 export const saturationOptionsSchema = z
   .object({
     strength: z.number().min(0).max(1).optional(),
+    matte: matteField,
   })
   .strict();
 

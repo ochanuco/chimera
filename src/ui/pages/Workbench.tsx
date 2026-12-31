@@ -1,7 +1,7 @@
 import { Layout } from '../layout';
 import type { WorkbenchPicks } from '../../schemas/workbenches';
 import type { WorkbenchTree } from '../../lib/workbench';
-import type { DeliverDefaults, DofCatalog, RedrawDefaults, TrailCatalog } from '../../lib/catalogs';
+import type { DeliverDefaults, DofCatalog, MatteChoice, RedrawDefaults, TrailCatalog } from '../../lib/catalogs';
 import { Compass, OutlineEditor, type OutlineStyle } from '../components/OutlineEditor';
 import { DofFields, FALLBACK_DOF } from '../components/DofFields';
 import { CapActions } from '../components/CapActions';
@@ -21,6 +21,8 @@ export interface WorkbenchData {
   deliverDefaults: DeliverDefaults | null;
   outlineStyle: OutlineStyle;
   strokeDefault: string;
+  /** The recipe's cut-out models; null hides the switch. */
+  matte: MatteChoice | null;
   /** The picture's recipe's backdrops, swatches and frame defaults for the 背景 phase. */
   frame: FrameCatalog;
   dof: DofCatalog | null;
@@ -85,6 +87,27 @@ function RedrawForm({ data }: { data: WorkbenchData }) {
   );
 }
 
+const MATTE_LABELS: Record<string, string> = { rmbg3: '細かい', birefnet: 'ざっくり' };
+
+/** The model the figure is cut out with, shared by every phase that cuts. */
+function MatteSwitch({ matte }: { matte: MatteChoice }) {
+  return (
+    <div data-wb-matte={matte.value} hidden>
+      <div class="outline-stroke" role="group" aria-label="切り抜き">
+        <span class="outline-stroke-label">切り抜き</span>
+        {matte.choices.map((name) => (
+          <button type="button" class="wb-pill" data-wb-matte-value={name} aria-pressed="false">
+            {MATTE_LABELS[name] ?? name}
+          </button>
+        ))}
+      </div>
+      <p class="wb-note" data-wb-matte-note hidden>
+        白いファーやフリルが消えたら「ざっくり」にしてください
+      </p>
+    </div>
+  );
+}
+
 function DeliverForm({ data }: { data: WorkbenchData }) {
   return (
     <div class="wb-form" data-wb-form="3" hidden>
@@ -101,7 +124,7 @@ function DeliverForm({ data }: { data: WorkbenchData }) {
           <OutlineEditor style={data.outlineStyle} stroke={data.strokeDefault} />
         </details>
 
-        <p class="wb-note">切り抜きは 2 回目から使い回します</p>
+        <p class="wb-note">同じ切り抜き方なら 2 回目から使い回します</p>
       </div>
     </div>
   );
@@ -481,6 +504,7 @@ export function WorkbenchPage({ path, data }: { path: string; data: WorkbenchDat
               <TrailForm data={data} />
               <LightingForm />
               <DofForm data={data} />
+              {data.matte && <MatteSwitch matte={data.matte} />}
             </div>
             <div class="wb-panel-foot">
               <p class="wb-error" data-wb-error role="alert" hidden></p>

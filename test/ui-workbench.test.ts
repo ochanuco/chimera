@@ -178,7 +178,7 @@ describe('GET /work/:shortId', () => {
     expect(appJs).toContain("return node.kind === 'redraw' && !!node.cutout;");
     expect(appJs).toContain("if (needsCutOut()) return '切り抜かれていません';");
     expect(appJs).toContain("[4, 6, 7].indexOf(wb.active) >= 0 && !isCutOut(input) && ['stage', 'trail', 'lighting'].indexOf(input.kind) < 0");
-    expect(appJs).toContain("var options = { transparent: true, outlines: [], saturation: 0 };");
+    expect(appJs).toContain("var options = withMatte({ transparent: true, outlines: [], saturation: 0 });");
     expect(appJs).toContain('goStep(3);');
     expect(appJs).toContain("'gui:workbench:deliver:' + input.short_id + ':' + crypto.randomUUID()");
   });
@@ -236,7 +236,22 @@ describe('GET /work/:shortId', () => {
     expect(form).not.toContain('name="repin"');
     for (const name of ['recolor', 'skin', 'keep_legwear', 'wb_deliver_size']) expect(form).not.toContain(`name="${name}"`);
     expect(appJs).not.toMatch(/recolor|keep_legwear|deliver_size|name="skin"/);
-    expect(form).toContain('切り抜きは 2 回目から使い回します');
+    expect(form).toContain('同じ切り抜き方なら 2 回目から使い回します');
+  });
+
+  it('offers the cut-out models the catalog lists, starting from its default', async () => {
+    const recipe = `wb-matte-${crypto.randomUUID()}`;
+    const pageWith = async (deliver: Record<string, unknown>) => {
+      const catalog = { schema_version: 3, recipes: [{ name: recipe, poses: [], deliver }], patches: {} };
+      expect((await postJson('/api/v1/catalogs/production', catalog, 'PUT')).status).toBe(200);
+      const { generation: root } = await createGeneration({ requestOverrides: { recipe } });
+      return (await req(`/work/${root.short_id}`)).text();
+    };
+    const html = await pageWith({ matte: ['rmbg3', 'birefnet'], defaults: { matte: 'rmbg3' } });
+    expect(html).toContain('data-wb-matte="rmbg3"');
+    expect(html).toMatch(/data-wb-matte-value="rmbg3"[^>]*>\s*細かい/);
+    expect(html).toMatch(/data-wb-matte-value="birefnet"[^>]*>\s*ざっくり/);
+    expect(await pageWith({ defaults: {} })).not.toContain('data-wb-matte');
   });
 
   it('phase 2 compresses saturation with a strength slider defaulting to the catalog value', async () => {
@@ -248,7 +263,7 @@ describe('GET /work/:shortId', () => {
     const form = html.slice(html.indexOf('data-wb-form="2"'), html.indexOf('data-wb-form="3"'));
     expect(form).toMatch(/name="wb_saturation_strength" min="0" max="1" step="0.05" value="0.6"/);
     expect(form).toContain('data-wb-saturation-readout');
-    expect(appJs).toContain("return { kind: 'saturation', options: { strength: rangeValue('wb_saturation_strength') } };");
+    expect(appJs).toContain("return { kind: 'saturation', options: withMatte({ strength: rangeValue('wb_saturation_strength') }) };");
   });
 
   it('phase 3 outlines a phase-2 saturation as it is and a skipped 2 without compression', () => {

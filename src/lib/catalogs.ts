@@ -331,6 +331,19 @@ export function findDeliverDefaults(doc: RecipeCatalogDoc, recipeName: string): 
   return plainObject(plainObject(findRecipe(doc, recipeName)?.deliver)?.defaults);
 }
 
+export interface MatteChoice {
+  choices: string[];
+  value: string;
+}
+
+/** `recipes[].deliver.matte` and its default. null when the catalog has none, or the default is not one of them. */
+export function findMatte(doc: RecipeCatalogDoc, recipeName: string): MatteChoice | null {
+  const listed = plainObject(findRecipe(doc, recipeName)?.deliver)?.matte;
+  const choices = Array.isArray(listed) ? listed.filter((name): name is string => typeof name === 'string') : [];
+  const value = findDeliverDefaults(doc, recipeName)?.matte;
+  return typeof value === 'string' && choices.includes(value) ? { choices, value } : null;
+}
+
 export type RedrawDefaults = Record<string, Record<string, unknown>>;
 
 /** `recipes[].redraw.defaults` for one recipe name — per-method initial values (`hires`: hires_denoise). null when absent. */
