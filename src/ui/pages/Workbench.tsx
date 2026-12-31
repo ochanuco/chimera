@@ -7,6 +7,7 @@ import { DofFields, FALLBACK_DOF } from '../components/DofFields';
 import { CapActions } from '../components/CapActions';
 import { GenerationCardTemplate } from '../components/GenerationCard';
 import { PHOTO_MAX_SIDE, type PhotoItem } from '../../lib/photos';
+import { backdropThumbnailUrl } from '../../lib/catalog-images';
 
 export interface BackdropOption {
   name: string;
@@ -59,14 +60,6 @@ function numberDefault(fields: Record<string, unknown> | undefined, key: string)
 
 function withValue(options: number[], value: number | null): number[] {
   return value !== null && !options.includes(value) ? [...options, value].sort((a, b) => a - b) : options;
-}
-
-export function backdropThumbnailUrl(recipeRef: string, catalogVersion: string | null, name: string, recipe: string | null): string {
-  const params = new URLSearchParams();
-  if (recipe) params.set('recipe', recipe);
-  if (catalogVersion) params.set('v', catalogVersion);
-  const q = params.size > 0 ? `?${params}` : '';
-  return `/api/v1/catalogs/${encodeURIComponent(recipeRef)}/backdrops/${encodeURIComponent(name)}.png${q}`;
 }
 
 function RedrawForm({ data }: { data: WorkbenchData }) {

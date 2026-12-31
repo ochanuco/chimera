@@ -22,7 +22,7 @@ import { WorkbenchPage, type WorkbenchData } from '../ui/pages/Workbench';
 import { buildWorkbenchTree, findRootGeneration, getWorkbench } from '../lib/workbench';
 import { RerollPage } from '../ui/pages/Reroll';
 import { FrameEditorPage, FrameEditorUnavailablePage } from '../ui/pages/FrameEditor';
-import { backdropThumbnailUrl } from '../ui/pages/Workbench';
+import { backdropThumbnailUrl } from '../lib/catalog-images';
 import { resolveFrameSource } from '../lib/frame';
 import { getRerollState } from '../lib/reroll';
 import { StyleCheckPage, type StyleCheckNode, type StyleCheckPoseView } from '../ui/pages/StyleCheck';

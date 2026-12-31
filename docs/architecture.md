@@ -135,6 +135,7 @@ generations/{generation_id}/original.webp
 generations/{generation_id}/preview.webp
 generations/{generation_id}/preview-cutout.webp
 references/{request_id}
+catalog-images/{sha256}.{png|webp}
 ```
 
 ComfyUI の filename は object key に利用せず、DB 上の metadata
@@ -162,6 +163,10 @@ chimera もその Request が done / failed / cancelled になった時点で消
 読めます。cron trigger `0 * * * *` の `scheduled` ハンドラが、置かれてから 24 時間を過ぎたものをどれも消します
 （`src/lib/reference-images.ts`）。参考画像は Generation にならず、画像そのものもハッシュも D1 に残しません
 （[worker-protocol-payload-reference.md「reference」](worker-protocol-payload-reference.md#reference)）。
+
+`catalog-images/` は publish された catalog の背景画像（サムネイルと preview）で、内容の SHA-256 が key です。
+置くのも消すのも `PUT /api/v1/catalogs/{recipe_ref}` だけで、cron は触りません
+（[api-preset.md「背景の柄」](api-preset.md#背景の柄)）。
 
 ingest が保存する original は `original.png` です。古い Generation には lossless WebP の
 `original.webp` を original に持つものがあり、original を読む側は両方を受け付けます

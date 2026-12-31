@@ -374,14 +374,14 @@ describe('Recipe Catalog backdrops', () => {
     ]);
   });
 
-  it('GET by recipe_ref keeps the full backdrops doc, thumbnail included', async () => {
+  it('GET by recipe_ref returns the full backdrops doc with the thumbnail as its image route URL', async () => {
     const recipeRef = uniqueRecipeRef();
     await postJson(`/api/v1/catalogs/${recipeRef}`, catalogWithBackdrops(), 'PUT');
 
     const got = await getJson<{ backdrops: { name: string; label: string; thumbnail: string }[] }>(
       `/api/v1/catalogs/${recipeRef}`,
     );
-    expect(got.body.backdrops[0]?.thumbnail).toBe(`data:image/png;base64,${TINY_PNG_BASE64}`);
+    expect(got.body.backdrops[0]?.thumbnail).toContain(`/api/v1/catalogs/${recipeRef}/backdrops/stripes.png?v=`);
   });
 
   it('list_catalog strips backdrop thumbnails to name/label', async () => {

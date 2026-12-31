@@ -10,7 +10,7 @@ MCP の各 tool の振る舞いです。
 どちらも `recipe_ref` を省略すると `"production"` を見ます。
 
 `list_catalog` は prompt 本文を含みません。
-返すのは recipe ごとの pose / costume / expression の名前、recipe が持つ場合は `parts` と `identity_tags`、parameters、patches の語彙、deliver の dial 語彙（`dials`）、`deliver`（`defaults` / `dof` / `stroke_light` / `backdrop_color`。kind `deliver` の request が省略した option をどう解決するか）と `redraw`（hires の既定 denoise を持つ `defaults`）、backdrop の一覧（`backdrops`）、git 情報です。
+返すのは recipe ごとの pose / costume / expression の名前、recipe が持つ場合は `parts` と `identity_tags`、parameters、patches の語彙、deliver の dial 語彙（`dials`）、`deliver`（`defaults` / `dof` / `stroke_light` / `backdrop_color` / `backdrop_sets`。kind `deliver` の request が省略した option をどう解決するか）と `redraw`（hires の既定 denoise を持つ `defaults`）、backdrop の一覧（`backdrops`。name / label / night と、公開されていれば `set` / `paper`。画像は含みません）、git 情報です。
 特定の pose の中身が要るときだけ `get_pose` でフルレコードを引きます。
 パーツに分かれた recipe なら `parts` は順序付きの `{name, text}` の列で、text を連結すると positive prompt になります。
 `reference` はその pose の現行の pin で、無ければ `null` です。

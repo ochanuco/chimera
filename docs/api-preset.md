@@ -155,7 +155,7 @@ GET  /api/v1/catalogs/{recipe_ref}   カタログ全体（prompt 本文込み）
 recipe ごとに自由です。`PUT` のレスポンスと `GET /api/v1/catalogs` の一覧、および
 MCP `list_catalog` は pose / costume / expression の名前、recipe が持つ場合は
 `parts`（prompt のパーツ名）と `identity_tags`、`parameters`、`patches` の語彙、`dials`、
-`deliver`（`defaults` / `outlines` / `stroke_light` / `backdrop_color`）と `redraw`（method ごとの `defaults`）、最上位の `dof`（`f_number` の範囲と刻み / `scope` の既定 / `viewfinder` / `focus` の説明 / `guide_radius_per_f`）と `lens`（`strength` の範囲と既定 / `center` の既定と説明 / `shape` / sphere の `radius`）と `photo`（各 option の既定と説明）と `stage` / `lighting`（各 option の既定と説明）と `trail`（テンプレート / path・rule・head の値 / `width` の範囲と既定 / `point_range`）、各 recipe の `trail.color`、git
+`deliver`（`defaults` / `outlines` / `stroke_light` / `backdrop_color` / `backdrop_sets`）と `redraw`（method ごとの `defaults`）、最上位の `dof`（`f_number` の範囲と刻み / `scope` の既定 / `viewfinder` / `focus` の説明 / `guide_radius_per_f`）と `lens`（`strength` の範囲と既定 / `center` の既定と説明 / `shape` / sphere の `radius`）と `photo`（各 option の既定と説明）と `stage` / `lighting`（各 option の既定と説明）と `trail`（テンプレート / path・rule・head の値 / `width` の範囲と既定 / `point_range`）、各 recipe の `trail.color`、git
 情報だけを返し、prompt 本文は含めません（パーツ単位の patch は
 [worker-protocol-payload.md](worker-protocol-payload.md)「prompt のパーツ単位 patch」）。特定の pose の
 中身（prompt 込み）が要るときは `GET /api/v1/catalogs/{recipe_ref}` で全体を取るか、
@@ -172,24 +172,39 @@ pose 名を確かめ、名前のある look の再現も派生も、この
 検証せず、GUI がボタンに出す表示にだけ使います。worker へは number に解決せず word を
 そのまま渡し、word の実在確認と number への解決は worker の責務です。
 
-`backdrops` は recipe とは独立なカタログ全体のキーで、`[{ name, label, thumbnail, night }]`
-（`thumbnail` は `data:image/png;base64,...` の 120x192 PNG、`night` は夜の柄かどうかで、夜の柄の名前は `<柄>-night`、label は `<label>（夜）` です）。夜の柄は名前で選べますが、`"random"` とワークベンチの「ランダム」は選びません。deliver の
-`backdrop` optionが取れるパターン名の一覧で、GUIのワークベンチの納品フェーズはこれをサムネイル
-ピッカーとして描画します。背景色は recipe ごとに違うので、recipe の
-`deliver.backdrops`（同じ形）があれば GUI はその絵の recipe の一覧を使い、無ければ
-top-level の`backdrops`に戻ります。どちらも無い（旧workerが公開したカタログ）場合、GUIは
-サムネイル無しの`stripes`カード1枚にフォールバックします。`PUT`のレスポンス・
-`GET /api/v1/catalogs`の一覧・MCP `list_catalog`は top-level と各 recipe の
-`deliver.backdrops`をname/label/nightだけの配列に要約し（thumbnail は含めない。キーが無いカタログでは`backdrops`自体を省略）、
-`GET /api/v1/catalogs/{recipe_ref}`だけがthumbnail込みの全体を返します：
+#### 背景の柄
+
+`backdrops` は recipe とは独立なカタログ全体のキーで、背景の柄の一覧です。`night` は夜の柄かどうかで、夜の柄の名前は `<柄>-night`、label は `<label>（夜）` です。
+夜の柄は名前で選べますが、`"random"` とワークベンチの`ランダム`は、夜の柄のグループを開いているときを除いて選びません。
+背景色は recipe ごとに違うので、recipe の `deliver.backdrops`（下の表と同じ形）があれば GUI はその絵の recipe の一覧を使い、
+無ければ top-level の `backdrops` に戻ります。
+
+| キー | 値 |
+|---|---|
+| `name` / `label` / `night` | 柄の名前、表示名、夜の柄かどうか |
+| `thumbnail` | `data:image/png;base64,...`（120x192） |
+| `set` | `backdrop_sets` の `name`。無くてもよい |
+| `paper` | `#rrggbb`。stage の `frame` が `paper` を省略したときに worker が使う紙の色。無くてもよい |
+| `previews` | `{portrait, square, landscape}`。それぞれ縦横比 5:8 / 1:1 / 8:5、長辺 640 の `data:image/webp;base64,...`。無くてもよい |
+
+`recipes[].deliver.backdrop_sets` は `[{name, label, lines: [{line, rim}], papers}]`（表示順）で、そのセットの柄と一緒に出す線の色と紙の色の見本です。
+`set` / `paper` / `previews` / `backdrop_sets` が無いカタログでは、GUI は柄を 1 つの一覧で出し、プレビューはサムネイルを敷き詰め、紙は `stage.frame.paper`（無ければ白）で出します。
+
+`PUT` は `recipes[].deliver.backdrops` と top-level の `backdrops` の `thumbnail` と `previews` を R2 の `catalog-images/<sha256>.<png|webp>` に移し、
+D1 の行には `r2:<key>` の参照だけを残します（D1 の行は 2MB まで）。同じ画像は 1 つの object になります。
+形式の違う画像、壊れた base64、data URI でない値（参照や URL を含む）は、何も書かずに 400 です。
+置く順は R2 が先、D1 が後です。同じ `recipe_ref` の直前の行が参照している object は置き直しません。
+行を書いた後、直前の行が参照していてどのカタログも参照しなくなった object を消します（消せなくても `PUT` は成功します）。
+
+`PUT` のレスポンス・`GET /api/v1/catalogs` の一覧・MCP `list_catalog` は、top-level と各 recipe の `deliver.backdrops` を
+`name` / `label` / `night` と、公開されていれば `set` / `paper` の配列に要約し、画像も参照も含めません（柄が無いカタログでは `backdrops` 自体を省略します）。
+`GET /api/v1/catalogs/{recipe_ref}` は全体を返し、R2 に移した画像の欄は下の配信ルートの URL になります。
 
 ``` text
 GET /api/v1/catalogs/{recipe_ref}/backdrops/{name}.png[?recipe=<recipe>]
+GET /api/v1/catalogs/{recipe_ref}/backdrops/{name}/{portrait|square|landscape}.webp[?recipe=<recipe>]
 ```
 
-`name`はcatalogの`backdrops[].name`。`recipe`を付けるとその recipe の
-`deliver.backdrops`から引き（無ければ top-level）、recipe 間で同じ名前でも別の画像を返します。thumbnailを`image/png`でデコードして返します
-（catalog / nameのどちらかが無ければ404）。URLはcatalogが変わらない限り同じ画像を
-指すので`Cache-Control: public, max-age=31536000, immutable`で返します。GUIは
-`?v=<catalogのupdated_at>`をクエリに付けて参照し、republishのたびにこのURLを変えて
-古いキャッシュを踏ませません。
+`name` はカタログの `backdrops[].name` です。`recipe` を付けるとその recipe の `deliver.backdrops` から引き（無ければ top-level）、
+recipe 間で同じ名前でも別の画像を返します。catalog・name・画像のどれかが無ければ 404 です。
+どちらも `Cache-Control: public, max-age=31536000, immutable` で返し、GUI は `?v=<catalog の updated_at>` を付けて、republish のたびに URL を変えます。

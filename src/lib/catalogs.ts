@@ -1,6 +1,14 @@
 // REST (src/routes/catalogs.ts) と MCP tools `list_catalog`/`get_pose` の両方がここを呼ぶ。recipe_ref ごとに最新の1件だけ保持する。
 
 import { nowIso } from './db';
+import {
+  PREVIEW_ASPECTS,
+  offloadImages,
+  referencedImageKeys,
+  removeUnreferencedImages,
+  storeImages,
+  type PreviewAspect,
+} from './catalog-images';
 import type { RecipeCatalogDoc } from '../schemas/catalogs';
 import type { RecipeCatalogRow } from '../types';
 
@@ -19,15 +27,20 @@ function extractNames(value: unknown): string[] {
 
 export async function putCatalog(
   db: D1Database,
+  bucket: R2Bucket,
   recipeRef: string,
   doc: RecipeCatalogDoc,
 ): Promise<RecipeCatalogRow> {
+  const offloaded = await offloadImages(doc);
   const now = nowIso();
   const existing = await db
-    .prepare('SELECT published_at FROM recipe_catalogs WHERE recipe_ref = ?')
+    .prepare('SELECT published_at, catalog_json FROM recipe_catalogs WHERE recipe_ref = ?')
     .bind(recipeRef)
-    .first<{ published_at: string }>();
+    .first<{ published_at: string; catalog_json: string }>();
   const publishedAt = existing?.published_at ?? now;
+  const previous = existing ? referencedImageKeys(JSON.parse(existing.catalog_json) as RecipeCatalogDoc) : new Set<string>();
+  // 行が存在しない object を指さないよう、R2 が先。
+  await storeImages(bucket, offloaded.images, previous);
 
   await db
     .prepare(
@@ -39,8 +52,15 @@ export async function putCatalog(
          git_branch = excluded.git_branch,
          updated_at = excluded.updated_at`,
     )
-    .bind(recipeRef, JSON.stringify(doc), doc.git_commit ?? null, doc.git_branch ?? null, publishedAt, now)
+    .bind(recipeRef, JSON.stringify(offloaded.doc), doc.git_commit ?? null, doc.git_branch ?? null, publishedAt, now)
     .run();
+
+  try {
+    for (const key of offloaded.images.keys()) previous.delete(key);
+    await removeUnreferencedImages(db, bucket, previous);
+  } catch (err) {
+    console.error('catalog image cleanup failed', err);
+  }
 
   const row = await db.prepare('SELECT * FROM recipe_catalogs WHERE recipe_ref = ?').bind(recipeRef).first<RecipeCatalogRow>();
   return row!;
@@ -130,23 +150,33 @@ export function summarizeCatalog(doc: RecipeCatalogDoc) {
     git_commit: doc.git_commit ?? null,
     git_branch: doc.git_branch ?? null,
     generated_at: doc.generated_at ?? null,
-    // name + label only — thumbnail の base64 は summary から常に落とす (PUT 応答 / GET 一覧 / MCP list_catalog 共通)。
-    ...(backdrops.length > 0 ? { backdrops: backdrops.map(({ name, label, night }) => ({ name, label, night })) } : {}),
+    // 画像と R2 の参照は summary に出さない (PUT 応答 / GET 一覧 / MCP list_catalog 共通)。
+    ...(backdrops.length > 0 ? { backdrops: backdrops.map(summarizeBackdrop) } : {}),
   };
 }
 
 export interface CatalogBackdrop {
   name: string;
   label: string;
+  /** data URI か `r2:` の参照。previews も同じ。 */
   thumbnail: string;
   /** 夜の柄（`<pattern>-night`）。「ランダム」はこれを選ばない。 */
   night: boolean;
+  /** `deliver.backdrop_sets` の name。 */
+  set: string | null;
+  /** 枠の紙の色を省略した stage で worker が使う色。 */
+  paper: string | null;
+  previews: Partial<Record<PreviewAspect, string>> | null;
+}
+
+function summarizeBackdrop({ name, label, night, set, paper }: CatalogBackdrop) {
+  return { name, label, night, ...(set ? { set } : {}), ...(paper ? { paper } : {}) };
 }
 
 function stripBackdropThumbnails(deliver: unknown): unknown {
   const block = plainObject(deliver);
   if (!block || !Array.isArray(block.backdrops)) return deliver;
-  return { ...block, backdrops: parseBackdrops(block.backdrops).map(({ name, label, night }) => ({ name, label, night })) };
+  return { ...block, backdrops: parseBackdrops(block.backdrops).map(summarizeBackdrop) };
 }
 
 /**
@@ -166,12 +196,55 @@ function parseBackdrops(raw: unknown): CatalogBackdrop[] {
   const result: CatalogBackdrop[] = [];
   for (const item of raw) {
     if (!item || typeof item !== 'object') continue;
-    const { name, label, thumbnail, night } = item as Record<string, unknown>;
+    const { name, label, thumbnail, night, set, paper, previews } = item as Record<string, unknown>;
     if (typeof name === 'string' && typeof label === 'string' && typeof thumbnail === 'string') {
-      result.push({ name, label, thumbnail, night: night === true });
+      result.push({
+        name,
+        label,
+        thumbnail,
+        night: night === true,
+        set: typeof set === 'string' ? set : null,
+        paper: hexColor(paper),
+        previews: parsePreviews(previews),
+      });
     }
   }
   return result;
+}
+
+function hexColor(value: unknown): string | null {
+  return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? value.toLowerCase() : null;
+}
+
+function parsePreviews(raw: unknown): CatalogBackdrop['previews'] {
+  const entry = plainObject(raw);
+  if (!entry) return null;
+  const found = PREVIEW_ASPECTS.flatMap((aspect) => (typeof entry[aspect] === 'string' ? [[aspect, entry[aspect] as string] as const] : []));
+  return found.length > 0 ? Object.fromEntries(found) : null;
+}
+
+export interface BackdropSet {
+  name: string;
+  label: string;
+  lines: { line: string; rim: string }[];
+  papers: string[];
+}
+
+/** `recipes[].deliver.backdrop_sets` (表示順)。無いカタログは空配列。 */
+export function findBackdropSets(doc: RecipeCatalogDoc, recipe: string | null): BackdropSet[] {
+  const raw = recipe ? plainObject(findRecipe(doc, recipe)?.deliver)?.backdrop_sets : null;
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((item) => {
+    const entry = plainObject(item);
+    if (!entry || typeof entry.name !== 'string' || typeof entry.label !== 'string') return [];
+    const lines = (Array.isArray(entry.lines) ? entry.lines : []).flatMap((pair) => {
+      const line = hexColor(plainObject(pair)?.line);
+      const rim = hexColor(plainObject(pair)?.rim);
+      return line && rim ? [{ line, rim }] : [];
+    });
+    const papers = (Array.isArray(entry.papers) ? entry.papers : []).flatMap((value) => hexColor(value) ?? []);
+    return [{ name: entry.name, label: entry.label, lines, papers }];
+  });
 }
 
 export interface StageFrameDefaults {
@@ -212,22 +285,6 @@ export function findStageFrameDefaults(doc: RecipeCatalogDoc, recipe?: string | 
     paper: typeof frame.paper === 'string' ? frame.paper : null,
     expand: typeof frame.expand === 'boolean' ? frame.expand : (plainObject(frame.expand) as Record<string, boolean> | null),
   };
-}
-
-/** Decodes `name`'s `data:image/png;base64,...` thumbnail (of `recipe`'s list, see findBackdrops) to raw PNG bytes. null when `name` isn't published or the data URI is malformed — the route's caller turns that into a 404. */
-export function decodeBackdropThumbnail(doc: RecipeCatalogDoc, name: string, recipe?: string | null): Uint8Array | null {
-  const backdrop = findBackdrops(doc, recipe).find((b) => b.name === name);
-  if (!backdrop) return null;
-  const match = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(backdrop.thumbnail);
-  if (!match) return null;
-  try {
-    const binary = atob(match[1]!);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    return bytes;
-  } catch {
-    return null;
-  }
 }
 
 function findRecipe(doc: RecipeCatalogDoc, recipeName: string): Record<string, unknown> | null {

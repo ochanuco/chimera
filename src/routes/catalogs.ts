@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
 import { recipeCatalogEnvelopeSchema } from '../schemas/catalogs';
 import { RECIPE_REF_RE } from '../lib/request-rules';
-import { decodeBackdropThumbnail, getCatalog, listCatalogs, putCatalog, summarizeCatalog } from '../lib/catalogs';
+import { findBackdrops, getCatalog, listCatalogs, putCatalog, summarizeCatalog } from '../lib/catalogs';
+import { PREVIEW_ASPECTS, readCatalogImage, withImageUrls, type CatalogImageType } from '../lib/catalog-images';
 import { badRequest, notFound } from '../lib/errors';
 import { parseOrThrow } from '../lib/validate';
 import type { AppEnv } from '../types';
@@ -21,7 +22,7 @@ catalogs.get('/', async (c) => {
 catalogs.put('/:recipe_ref', async (c) => {
   const recipeRef = requireRecipeRef(c.req.param('recipe_ref'));
   const doc = parseOrThrow(recipeCatalogEnvelopeSchema, await c.req.json());
-  const row = await putCatalog(c.env.DB, recipeRef, doc);
+  const row = await putCatalog(c.env.DB, c.env.IMAGES, recipeRef, doc);
   return c.json({
     recipe_ref: row.recipe_ref,
     published_at: row.published_at,
@@ -38,28 +39,38 @@ catalogs.get('/:recipe_ref', async (c) => {
     recipe_ref: found.row.recipe_ref,
     published_at: found.row.published_at,
     updated_at: found.row.updated_at,
-    ...found.doc,
+    ...withImageUrls(found.doc, recipeRef, found.row.updated_at),
   });
 });
 
-// Decodes catalog `backdrops[].thumbnail` (a data: URI) and serves it as a PNG; `?recipe=` picks that
-// recipe's `deliver.backdrops` (same names, different colours). Callers cache-bust this
-// otherwise-immutable URL with a `?v=<catalog updated_at>` query.
+function imageResponse(body: BodyInit, type: CatalogImageType): Response {
+  return new Response(body, { headers: { 'Content-Type': `image/${type}`, 'Cache-Control': 'public, max-age=31536000, immutable' } });
+}
+
+async function findBackdrop(db: D1Database, rawRecipeRef: string, name: string, recipe: string | undefined) {
+  const found = await getCatalog(db, requireRecipeRef(rawRecipeRef));
+  if (!found) throw notFound('recipe catalog');
+  return findBackdrops(found.doc, recipe).find((b) => b.name === name);
+}
+
+// `?recipe=` picks that recipe's `deliver.backdrops` (same names, different colours). Callers cache-bust these
+// otherwise-immutable URLs with a `?v=<catalog updated_at>` query.
 catalogs.get('/:recipe_ref/backdrops/:file', async (c) => {
-  const recipeRef = requireRecipeRef(c.req.param('recipe_ref'));
   const file = c.req.param('file');
   if (!file.endsWith('.png')) throw notFound('backdrop thumbnail');
-  const name = file.slice(0, -'.png'.length);
+  const backdrop = await findBackdrop(c.env.DB, c.req.param('recipe_ref'), file.slice(0, -'.png'.length), c.req.query('recipe'));
+  const body = backdrop ? await readCatalogImage(c.env.IMAGES, backdrop.thumbnail, 'png') : null;
+  if (!body) throw notFound('backdrop thumbnail');
+  return imageResponse(body, 'png');
+});
 
-  const found = await getCatalog(c.env.DB, recipeRef);
-  if (!found) throw notFound('recipe catalog');
-  const bytes = decodeBackdropThumbnail(found.doc, name, c.req.query('recipe'));
-  if (!bytes) throw notFound('backdrop thumbnail');
-
-  return new Response(bytes, {
-    headers: {
-      'Content-Type': 'image/png',
-      'Cache-Control': 'public, max-age=31536000, immutable',
-    },
-  });
+catalogs.get('/:recipe_ref/backdrops/:name/:file', async (c) => {
+  const file = c.req.param('file');
+  const aspect = PREVIEW_ASPECTS.find((a) => file === `${a}.webp`);
+  if (!aspect) throw notFound('backdrop preview');
+  const backdrop = await findBackdrop(c.env.DB, c.req.param('recipe_ref'), c.req.param('name'), c.req.query('recipe'));
+  const value = backdrop?.previews?.[aspect];
+  const body = value ? await readCatalogImage(c.env.IMAGES, value, 'webp') : null;
+  if (!body) throw notFound('backdrop preview');
+  return imageResponse(body, 'webp');
 });
