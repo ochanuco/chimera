@@ -192,7 +192,7 @@ worker が catalog の `stage.frame` の既定で埋めます。影は `shadow_f
 | sides | {top, right, bottom, left}、各 "cut" \| "out" \| "behind"。省略した辺は top = "out"、ほかは "cut" |
 | line | `{color?: "#RRGGBB", width?: 0〜5, pattern?: "solid" \| "slash"}` \| null。width は入力の絵の長辺に対する %。0 と null は線なし。pattern は線の柄（下の 3） |
 | rim | `{color?: "#RRGGBB", width?: 0〜5}` \| null。line の内外に沿う縁。width は長辺に対する %（片側の幅）。0 と null は縁なし |
-| paper | "#RRGGBB"。箱の外の色 |
+| paper | "#RRGGBB"。箱の外の色。省略は `backdrop` の柄の `paper`（catalog の `backdrops`）、`backdrop` が "#RRGGBB" のときは `stage.frame.paper` |
 | canvas | [x0, y0, x1, y1]、各値は同じ座標か null。出力の範囲。null の辺は下の自動で、全部 null は省略と同じ。向かい合う辺が両方数のときだけ x0 < x1、y0 < y1 |
 | expand | boolean \| `{top?, right?, bottom?, left?: boolean}`。省略した辺は true。辺ごとに、自動の canvas を納品のキャンバスより外へ広げてよいか（下の 5）。数で固定した canvas の辺には効かない |
 | strokes | [{mode: "erase" \| "restore", width: 0 超〜20, points: [[x, y], ...]}]。width はペン径（長辺に対する %）、points は 1〜2000 点（各座標 -1〜2）。最大 200 本、全体で 20000 点まで |

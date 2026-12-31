@@ -219,8 +219,8 @@ export const mcpOutputs = {
     patches: z.unknown().optional(),
     git_commit: z.string().nullable().optional(),
     git_branch: z.string().nullable().optional(),
-    // name + label only — the base64 thumbnail never leaves the REST single-catalog fetch.
-    backdrops: z.array(z.looseObject({ name: z.string(), label: z.string() })).optional(),
+    // No image data: the thumbnails and previews are only reachable through the REST image routes.
+    backdrops: z.array(z.looseObject({ name: z.string(), label: z.string(), set: z.string().optional(), paper: z.string().optional() })).optional(),
   }),
 
   // state 以下は wol API の GET /status の値。取れなかったときは state が null で error に理由が入る。

@@ -22,7 +22,7 @@ import { WorkbenchPage, type WorkbenchData } from '../ui/pages/Workbench';
 import { buildWorkbenchTree, findRootGeneration, getWorkbench } from '../lib/workbench';
 import { RerollPage } from '../ui/pages/Reroll';
 import { FrameEditorPage, FrameEditorUnavailablePage } from '../ui/pages/FrameEditor';
-import { backdropThumbnailUrl } from '../ui/pages/Workbench';
+import { frameCatalog } from '../lib/frame-catalog';
 import { resolveFrameSource } from '../lib/frame';
 import { getRerollState } from '../lib/reroll';
 import { StyleCheckPage, type StyleCheckNode, type StyleCheckPoseView } from '../ui/pages/StyleCheck';
@@ -32,10 +32,7 @@ import { buildCompareItems } from '../lib/compare-items';
 import { defaultRecipeRef } from '../lib/requests';
 import { STYLE_CHECK_RECIPE, loadStyleCheckRows } from '../lib/style-check';
 import {
-  findBackdrops,
-  findStageFrameDefaults,
   findCatalogPose,
-  findDeliverBackdropColor,
   findDeliverDefaults,
   findDof,
   findSaturation,
@@ -498,11 +495,7 @@ pages.get('/work/:shortId', async (c) => {
     deliverDefaults,
     outlineStyle,
     strokeDefault,
-    backdrops: doc ? findBackdrops(doc, recipe).map(({ name, label, night }) => ({ name, label, night })) : [],
-    recipeRef,
-    recipe,
-    catalogVersion: catalog?.row.updated_at ?? null,
-    backdropColor: doc && recipe ? findDeliverBackdropColor(doc, recipe) : null,
+    frame: frameCatalog(doc ? catalog : null, recipeRef, recipe),
     dof: doc ? findDof(doc) : null,
     saturation: doc ? findSaturation(doc) : null,
     photos,
@@ -525,14 +518,6 @@ pages.get('/frame/:shortId', async (c) => {
   const recipe = detail.request?.recipe ?? null;
   const recipeRef = recipe ? defaultRecipeRef(c.env) : null;
   const catalog = recipeRef ? await getCatalog(db, recipeRef) : null;
-  const backdrops =
-    catalog && recipeRef
-      ? findBackdrops(catalog.doc, recipe).map(({ name, label }) => ({
-          name,
-          label,
-          thumbnail: backdropThumbnailUrl(recipeRef, catalog.row.updated_at, name, recipe),
-        }))
-      : [];
   return c.html(
     <FrameEditorPage
       path={c.req.path}
@@ -540,9 +525,8 @@ pages.get('/frame/:shortId', async (c) => {
       data={{
         base: { id: base.id, short_id: base.short_id, width: base.image_width, height: base.image_height },
         layers: { figure: `/g/${base.short_id}/assets/layer-figure`, outline: `/g/${base.short_id}/assets/layer-outline` },
-        backdrops,
+        frame: frameCatalog(catalog, recipeRef, recipe),
         initial,
-        defaults: catalog ? findStageFrameDefaults(catalog.doc, recipe) : null,
       }}
     />,
   );

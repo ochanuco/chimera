@@ -685,7 +685,8 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
         'in place of a number), `deliver` (defaults, outline_style, outlines, stroke_light, backdrop_color: what a deliver request resolves ' +
         'omitted options to), the top-level `dof` section (F-number range, scope and viewfinder defaults), the top-level `lens` section (strength range and default, center default, shape choices, sphere radius range), the top-level `photo` section (placement, height, stand, nearer, focus, F-number and focal_length defaults) and `redraw` (the hires default denoise), the top-level `backdrops` ' +
         'name/label list (a deliver / stage request\'s backdrop pattern ' +
-        'choices; omitted when the catalog has none), and git info. No prompt bodies — use get_pose for a ' +
+        'choices, each with its `set` (a `deliver.backdrop_sets` name) and `paper` (the frame paper colour a stage uses when ' +
+        'frame omits it) when published; omitted when the catalog has none), and git info. No prompt bodies — use get_pose for a ' +
         'single pose\'s full record.',
       inputSchema: listCatalogInputSchema,
       annotations: { readOnlyHint: true },
