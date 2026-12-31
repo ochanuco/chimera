@@ -10,6 +10,8 @@ export const frameJs = `
   var SCAN_MAX = 480;
   var THUMB_MAX = 360;
   var SHELF_HEIGHT = 140;
+  // 狭い画面は、上に残るプレビューと下の操作のあいだが狭いので棚を低くする。
+  var SHELF_HEIGHT_NARROW = 88;
   var SHELF_MAX_WIDTH = 224;
   var MAX_STROKES = 200;
   var MAX_STROKE_POINTS = 2000;
@@ -696,7 +698,7 @@ export const frameJs = `
       if (!pic) return;
       var narrow = window.matchMedia('(max-width: 860px)').matches;
       var availW = compact ? stageEl.clientWidth : Math.max(200, stageEl.clientWidth - 16);
-      var availH = compact ? stageEl.clientHeight : Math.max(240, window.innerHeight * (narrow ? 0.45 : 0.72));
+      var availH = compact ? stageEl.clientHeight : Math.max(240, window.innerHeight * (narrow ? 0.45 : 0.66));
       if (availW <= 0 || availH <= 0) return;
       var vwPx = (view[2] - view[0]) * pic.w;
       var vhPx = (view[3] - view[1]) * pic.h;
@@ -950,7 +952,8 @@ export const frameJs = `
           item.cache = { layers: layers, rect: rect };
         }
         var aspect = rectAspect(item.cache.rect, pic);
-        var width = Math.min(SHELF_MAX_WIDTH, SHELF_HEIGHT * aspect);
+        var shelfHeight = window.matchMedia('(max-width: 900px)').matches ? SHELF_HEIGHT_NARROW : SHELF_HEIGHT;
+        var width = Math.min(SHELF_MAX_WIDTH, shelfHeight * aspect);
         var cv = slot.querySelector('canvas');
         cv.style.width = width + 'px';
         cv.style.height = width / aspect + 'px';

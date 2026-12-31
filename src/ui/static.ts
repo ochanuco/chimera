@@ -1570,11 +1570,11 @@ body:has(#compare-bar:not(.hidden)) main:has(> .gd) { padding-bottom: var(--comp
 .fr-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1rem; margin-bottom: 0.6rem; }
 .fr-head h1 { margin: 0; font-size: 1.2rem; }
 .fr-body { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; gap: 1rem; align-items: start; }
-.fr-main { min-width: 0; display: flex; flex-direction: column; gap: 0.5rem; }
-/* 狭い画面では、下の操作を送る間もプレビューが上に残る。 */
+/* 操作を送る間もプレビューが上に残る。 */
+.fr-main { min-width: 0; display: flex; flex-direction: column; gap: 0.5rem; position: sticky; top: var(--nav-h); }
 @media (max-width: 860px) {
   .fr-body { display: block; }
-  .fr-main { position: sticky; top: var(--nav-h); z-index: 2; background: var(--bg); padding-bottom: 0.5rem; margin-bottom: 0.6rem; }
+  .fr-main { z-index: 2; background: var(--bg); box-shadow: 0 0 0 3px var(--bg); padding-bottom: 0.5rem; margin-bottom: 0.6rem; }
 }
 .fr-stage { min-width: 0; overflow: hidden; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 6px; padding: 0.5rem; display: flex; flex-direction: column; align-items: center; }
 .fr-canvas { display: block; max-width: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -1847,13 +1847,15 @@ body:has(#compare-bar:not(.hidden)) main:has(> .gd) { padding-bottom: var(--comp
   .wb-run { align-self: stretch; }
   .wb-pane { height: auto; aspect-ratio: 4 / 5; min-height: 0; }
   /* 背景を選ぶ間は、下のパネルを送ってもプレビューが上に残る。sticky は親の範囲でしか効かないので、比較の器を解く。 */
-  .wb-framing .wb-main { gap: 0.5rem; }
+  /* 解いた器の子は .wb-main の flex の子になる。折り返すと中身の幅で画面を押し広げる。 */
+  .wb-framing .wb-main { gap: 0.5rem; flex-wrap: nowrap; }
+  .wb-framing .wb-main > *, .wb-framing .wb-fig, .wb-framing .wb-controls { min-width: 0; flex-shrink: 0; }
   .wb-framing .wb-compare, .wb-framing .wb-pair { display: contents; }
   .wb-framing .wb-pair[hidden] { display: none; }
-  .wb-framing .wb-pair .wb-fig:first-child { position: sticky; top: var(--nav-h); z-index: 3; background: var(--bg); padding-bottom: 0.3rem; }
+  .wb-framing .wb-pair .wb-fig:first-child { display: contents; }
   .wb-framing .wb-pair .wb-fig:first-child .wb-cap { display: none; }
-  .wb-framing .wb-framer { aspect-ratio: auto; height: 44dvh; }
-  .wb-framing .fr-shelf { padding-top: 0.4rem; padding-bottom: 0.2rem; }
+  /* 候補の帯の「実行中」の印より上、ナビより下に重ねる。 */
+  .wb-framing .wb-framer { position: sticky; top: var(--nav-h); z-index: 9; aspect-ratio: auto; height: 42dvh; background: var(--bg-elevated); }
 }
 @media (max-width: 600px) {
   .wb-pair { grid-template-columns: minmax(0, 1fr); }
