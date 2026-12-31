@@ -153,6 +153,14 @@ describe('matte', () => {
   });
 });
 
+describe('white_band', () => {
+  it('is a switch of the cut redraw', () => {
+    const options = { method: 'hires', hires: 2048, cut: true };
+    for (const white_band of [true, false]) expect(validate(redrawOptionsSchema, { ...options, white_band }).ok).toBe(true);
+    expect(validate(redrawOptionsSchema, { ...options, white_band: 'yes' }).ok).toBe(false);
+  });
+});
+
 describe('redrawOptionsSchema', () => {
   it('accepts hires with a required long side, an optional denoise and an optional boolean cut', () => {
     expect(validate(redrawOptionsSchema, { method: 'hires', hires: 2048 }).ok).toBe(true);

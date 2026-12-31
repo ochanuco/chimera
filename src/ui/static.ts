@@ -5807,6 +5807,7 @@ export const appJs = `
       lightingDir: '',
       lightingScene: '',
       matte: null,
+      whiteBand: false,
       card: null,
       trail: null,
       trailSeed: Math.floor(Math.random() * 2147483648),
@@ -6498,7 +6499,7 @@ export const appJs = `
       if (body) body.hidden = unavailable !== '';
       var cutBtn = qs('[data-wb-cut-out]', form);
       if (cutBtn) cutBtn.hidden = !needsCutOut();
-      renderMatte();
+      renderCutSwitches();
       var blocker = runBlocker();
       var run = qs('[data-wb-run]', root);
       run.hidden = unavailable !== '' || !activeInputNode();
@@ -6705,11 +6706,18 @@ export const appJs = `
       return wb.matte || (input && input.options && input.options.matte) || el.getAttribute('data-wb-matte');
     }
 
-    function cutsNow() {
+    // Whether the active phase makes a transparent picture the thin white band can go on.
+    function cutsOutNow() {
       if (needsCutOut()) return true;
-      if (!activeInputNode() || unavailableText() !== '') return false;
-      if (wb.active === 1) return !qs('input[name="wb_redraw_no_cut"]', phaseForm(1)).checked;
-      return wb.active === 2 || wb.active === 3;
+      return wb.active === 1 && !!activeInputNode() && unavailableText() === '' && !qs('input[name="wb_redraw_no_cut"]', phaseForm(1)).checked;
+    }
+
+    // Whether running the active phase cuts: 2 and 3 reuse the cut of an input that records its model.
+    function cutsNow() {
+      var input = activeInputNode();
+      if (cutsOutNow()) return true;
+      if (!input || unavailableText() !== '') return false;
+      return (wb.active === 2 || wb.active === 3) && !(input.options && input.options.matte);
     }
 
     function renderMatte() {
@@ -6725,8 +6733,30 @@ export const appJs = `
       qs('[data-wb-matte-note]', el).hidden = value !== 'rmbg3';
     }
 
+    function renderWhiteBand() {
+      var el = qs('[data-wb-white-band]', root);
+      if (!el) return;
+      el.hidden = !cutsOutNow();
+      qsa('[data-wb-white-band-value]', el).forEach(function (b) {
+        var on = (b.getAttribute('data-wb-white-band-value') === 'on') === wb.whiteBand;
+        b.classList.toggle('wb-pill-on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+
+    function renderCutSwitches() {
+      renderMatte();
+      renderWhiteBand();
+    }
+
+    // The band to draw, or null when it is off.
+    function whiteBand() {
+      var el = qs('[data-wb-white-band]', root);
+      return el && wb.whiteBand ? JSON.parse(el.getAttribute('data-wb-white-band')) : null;
+    }
+
     function withMatte(options) {
-      var value = matteValue();
+      var value = cutsNow() ? matteValue() : null;
       if (value) options.matte = value;
       return options;
     }
@@ -6738,6 +6768,7 @@ export const appJs = `
       if (k === 1) {
         var redrawOptions = { method: 'hires', hires: Number(qs('select[name="wb_hires"]', form).value), denoise: Number(qs('select[name="wb_hires_denoise"]', form).value) };
         if (!qs('input[name="wb_redraw_no_cut"]', form).checked) redrawOptions.cut = true;
+        if (redrawOptions.cut && whiteBand()) redrawOptions.white_band = true;
         return { kind: 'redraw', options: redrawOptions.cut ? withMatte(redrawOptions) : redrawOptions };
       }
       if (k === 2) {
@@ -6821,7 +6852,9 @@ export const appJs = `
       var input = activeInputNode();
       if (!input || !needsCutOut()) return;
       wb.error = '';
-      var options = withMatte({ transparent: true, outlines: [], saturation: 0 });
+      var band = whiteBand();
+      var options = withMatte({ transparent: true, outlines: band ? [band] : [], saturation: 0 });
+      if (band) options.stroke_light = 'even';
       try {
         var request = await postOptionRequest('deliver', input.short_id, options, null, 'gui:workbench:deliver:' + input.short_id + ':' + crypto.randomUUID());
         wb.pending.push({
@@ -6955,7 +6988,12 @@ export const appJs = `
         wb.matte = matte.getAttribute('data-wb-matte-value');
         return renderMatte();
       }
-      if (t.closest('input[name="wb_redraw_no_cut"]')) return renderMatte();
+      var band = t.closest('[data-wb-white-band-value]');
+      if (band) {
+        wb.whiteBand = band.getAttribute('data-wb-white-band-value') === 'on';
+        return renderWhiteBand();
+      }
+      if (t.closest('input[name="wb_redraw_no_cut"]')) return renderCutSwitches();
 
       var stageMode = t.closest('[data-wb-stage-mode]');
       if (stageMode) {

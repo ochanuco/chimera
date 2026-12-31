@@ -1,7 +1,7 @@
 import { Layout } from '../layout';
 import type { WorkbenchPicks } from '../../schemas/workbenches';
 import type { WorkbenchTree } from '../../lib/workbench';
-import type { DeliverDefaults, DofCatalog, MatteChoice, RedrawDefaults, TrailCatalog } from '../../lib/catalogs';
+import type { DeliverDefaults, DofCatalog, MatteChoice, RedrawDefaults, TrailCatalog, WhiteBand } from '../../lib/catalogs';
 import { Compass, OutlineEditor, type OutlineStyle } from '../components/OutlineEditor';
 import { DofFields, FALLBACK_DOF } from '../components/DofFields';
 import { CapActions } from '../components/CapActions';
@@ -23,6 +23,8 @@ export interface WorkbenchData {
   strokeDefault: string;
   /** The recipe's cut-out models; null hides the switch. */
   matte: MatteChoice | null;
+  /** The recipe's thin white band; null hides its switch. */
+  whiteBand: WhiteBand | null;
   /** The picture's recipe's backdrops, swatches and frame defaults for the 背景 phase. */
   frame: FrameCatalog;
   dof: DofCatalog | null;
@@ -104,6 +106,21 @@ function MatteSwitch({ matte }: { matte: MatteChoice }) {
       <p class="wb-note" data-wb-matte-note hidden>
         白いファーやフリルが消えたら「ざっくり」にしてください
       </p>
+    </div>
+  );
+}
+
+/** Whether a transparent picture wears the thin white band. */
+function WhiteBandSwitch({ band }: { band: WhiteBand }) {
+  return (
+    <div class="outline-stroke" role="group" aria-label="白フチ" data-wb-white-band={JSON.stringify(band)} hidden>
+      <span class="outline-stroke-label">白フチ</span>
+      <button type="button" class="wb-pill" data-wb-white-band-value="off" aria-pressed="true">
+        なし
+      </button>
+      <button type="button" class="wb-pill" data-wb-white-band-value="on" aria-pressed="false">
+        あり
+      </button>
     </div>
   );
 }
@@ -505,6 +522,7 @@ export function WorkbenchPage({ path, data }: { path: string; data: WorkbenchDat
               <LightingForm />
               <DofForm data={data} />
               {data.matte && <MatteSwitch matte={data.matte} />}
+              {data.whiteBand && <WhiteBandSwitch band={data.whiteBand} />}
             </div>
             <div class="wb-panel-foot">
               <p class="wb-error" data-wb-error role="alert" hidden></p>

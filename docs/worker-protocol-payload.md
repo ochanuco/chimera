@@ -170,6 +170,7 @@ deliver の入力にできます。
 | denoise | null \| number (0, 1]（同 seed の pass の denoise。null か省略は 0.45 で線まで描き直す、0.35 なら構図を保つ） |
 | cut | boolean（省略は false。true は描き直しの出力を切り抜く。null は不可） |
 | matte | null \| "rmbg3" \| "birefnet"（`cut: true` の切り抜き方。[deliver](#deliver) の `matte` と同じ。`cut` なしは `failed`） |
+| white_band | boolean（省略は false。true は `cut: true` の `cutout` に、catalog の `recipes[].deliver.white_band` の細い白フチを付ける。deliver が使い回す `alpha` は変わらない。`cut` なしの true は `failed`） |
 
 chimera が検証するのは型と必須キーだけで、画像に対する妥当性は worker が判定して
 `failed` にします。受けられる入力は次のとおりです。
@@ -255,7 +256,7 @@ dof が読みます。
 これらを含む保存済みの payload は読めるままで、保存済みの deliver profile の本文は読むときにこれらのキーを除いて使います
 （profile の展開、`promote-profile`、`get_preset`、profile の一覧）。catalog は既定を
 `recipes[].deliver.defaults`、フチの既定と上限を `recipes[].deliver.outlines`（`{default: [{color, width}], max_count, max_width}`）、
-`stroke_light` の選択肢を `recipes[].deliver.stroke_light`、`outline_style` の選択肢を `recipes[].deliver.outline_style`、`matte` の選択肢を `recipes[].deliver.matte`、単色の初期値を
+`stroke_light` の選択肢を `recipes[].deliver.stroke_light`、`outline_style` の選択肢を `recipes[].deliver.outline_style`、`matte` の選択肢を `recipes[].deliver.matte`、`white_band` のフチを `recipes[].deliver.white_band`（`{color, width}`）、単色の初期値を
 `recipes[].deliver.backdrop_color`（`#RRGGBB`）として公開し、WebUI のフォームのプリセットもここから取っています。
 catalog の envelope の `schema_version` は 1・2・3 を受けます（3 は `deliver.dof` を持たず、最上位の `dof` 節を持つ）。
 

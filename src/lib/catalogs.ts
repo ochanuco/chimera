@@ -344,6 +344,17 @@ export function findMatte(doc: RecipeCatalogDoc, recipeName: string): MatteChoic
   return typeof value === 'string' && choices.includes(value) ? { choices, value } : null;
 }
 
+export interface WhiteBand {
+  color: string;
+  width: number;
+}
+
+/** `recipes[].deliver.white_band`: the thin band a transparent figure can wear. null when the catalog has none. */
+export function findWhiteBand(doc: RecipeCatalogDoc, recipeName: string): WhiteBand | null {
+  const band = plainObject(plainObject(findRecipe(doc, recipeName)?.deliver)?.white_band);
+  return typeof band?.color === 'string' && typeof band.width === 'number' ? { color: band.color, width: band.width } : null;
+}
+
 export type RedrawDefaults = Record<string, Record<string, unknown>>;
 
 /** `recipes[].redraw.defaults` for one recipe name — per-method initial values (`hires`: hires_denoise). null when absent. */

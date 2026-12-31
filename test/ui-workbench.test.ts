@@ -178,7 +178,7 @@ describe('GET /work/:shortId', () => {
     expect(appJs).toContain("return node.kind === 'redraw' && !!node.cutout;");
     expect(appJs).toContain("if (needsCutOut()) return '切り抜かれていません';");
     expect(appJs).toContain("[4, 6, 7].indexOf(wb.active) >= 0 && !isCutOut(input) && ['stage', 'trail', 'lighting'].indexOf(input.kind) < 0");
-    expect(appJs).toContain("var options = withMatte({ transparent: true, outlines: [], saturation: 0 });");
+    expect(appJs).toContain("var options = withMatte({ transparent: true, outlines: band ? [band] : [], saturation: 0 });");
     expect(appJs).toContain('goStep(3);');
     expect(appJs).toContain("'gui:workbench:deliver:' + input.short_id + ':' + crypto.randomUUID()");
   });
@@ -252,6 +252,20 @@ describe('GET /work/:shortId', () => {
     expect(html).toMatch(/data-wb-matte-value="rmbg3"[^>]*>\s*細かい/);
     expect(html).toMatch(/data-wb-matte-value="birefnet"[^>]*>\s*ざっくり/);
     expect(await pageWith({ defaults: {} })).not.toContain('data-wb-matte');
+  });
+
+  it('offers the thin white band the catalog publishes, off until chosen', async () => {
+    const recipe = `wb-band-${crypto.randomUUID()}`;
+    const pageWith = async (deliver: Record<string, unknown>) => {
+      const catalog = { schema_version: 3, recipes: [{ name: recipe, poses: [], deliver }], patches: {} };
+      expect((await postJson('/api/v1/catalogs/production', catalog, 'PUT')).status).toBe(200);
+      const { generation: root } = await createGeneration({ requestOverrides: { recipe } });
+      return (await req(`/work/${root.short_id}`)).text();
+    };
+    const html = await pageWith({ white_band: { color: '#ffffff', width: 0.3 } });
+    expect(html).toContain('data-wb-white-band="{&quot;color&quot;:&quot;#ffffff&quot;,&quot;width&quot;:0.3}"');
+    expect(html).toMatch(/data-wb-white-band-value="off" aria-pressed="true"/);
+    expect(await pageWith({ defaults: {} })).not.toContain('data-wb-white-band');
   });
 
   it('phase 2 compresses saturation with a strength slider defaulting to the catalog value', async () => {
