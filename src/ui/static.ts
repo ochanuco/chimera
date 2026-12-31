@@ -1564,7 +1564,7 @@ body:has(#compare-bar:not(.hidden)) main:has(> .gd) { padding-bottom: var(--comp
 .empty-state { color: var(--text-dim); padding: 2rem 0; }
 .bookmark-section { margin-bottom: 2rem; }
 
-/* ---- 枠エディタ (/frame/:shortId, docs/ui-workbench.md「枠」) ---- */
+/* ---- 背景と枠のエディタ (/frame とワークベンチの 4 背景, docs/ui-workbench.md「枠」) ---- */
 .fr [hidden] { display: none !important; }
 .fr { padding: 0.8rem 1rem 2rem; max-width: 100%; box-sizing: border-box; }
 .fr-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1rem; margin-bottom: 0.6rem; }
