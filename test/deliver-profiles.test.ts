@@ -11,7 +11,7 @@ import {
   findRedrawDefaults,
 } from '../src/lib/catalogs';
 import { findProducingRequest } from '../src/lib/requests';
-import { deliverOptionsSchema, redrawOptionsSchema, stripRemovedDeliverOptions } from '../src/schemas/request-payloads';
+import { deliverOptionsSchema, redrawOptionsSchema, saturationOptionsSchema, stripRemovedDeliverOptions } from '../src/schemas/request-payloads';
 import { validate } from '../src/lib/validate';
 
 function uniqueRecipe(): string {
@@ -136,6 +136,20 @@ describe('catalog dials passthrough', () => {
     const tool = await mcpToolCall<{ recipes: { dials?: unknown }[] }>('list_catalog', { recipe_ref: recipeRef });
     expect(tool.isError).toBe(false);
     expect(tool.data?.recipes[0]?.dials).toEqual(expectedDials);
+  });
+});
+
+describe('matte', () => {
+  it('names a cut-out model on every kind that cuts', () => {
+    const cases = [
+      [redrawOptionsSchema, { method: 'hires', hires: 2048, cut: true }],
+      [deliverOptionsSchema, {}],
+      [saturationOptionsSchema, {}],
+    ] as const;
+    for (const [schema, options] of cases) {
+      for (const matte of ['rmbg3', 'birefnet', null]) expect(validate(schema, { ...options, matte }).ok).toBe(true);
+      expect(validate(schema, { ...options, matte: 'sam' }).ok).toBe(false);
+    }
   });
 });
 

@@ -169,6 +169,7 @@ deliver の入力にできます。
 | hires | 64 以上の integer、必須（worker に既定がない。標準 canvas（1024x1640）の長辺を hires にしたときの画素数を元絵の縦横比のまま満たす大きさ。2048 は縦長 1280x2048、正方形 約 1616 四方。ワークベンチは 2048 / 2560 / 3072 を出し、既定は 2048） |
 | denoise | null \| number (0, 1]（同 seed の pass の denoise。null か省略は 0.45 で線まで描き直す、0.35 なら構図を保つ） |
 | cut | boolean（省略は false。true は描き直しの出力を切り抜く。null は不可） |
+| matte | null \| "rmbg3" \| "birefnet"（`cut: true` の切り抜き方。[deliver](#deliver) の `matte` と同じ。`cut` なしは `failed`） |
 
 chimera が検証するのは型と必須キーだけで、画像に対する妥当性は worker が判定して
 `failed` にします。受けられる入力は次のとおりです。
@@ -215,6 +216,7 @@ chimera の WebUI フォームのプリセットもここから取っていま�
 | transparent | null \| bool（`true` は背景なしで切り抜いた透過納品の明示形。`false` は `backdrop` が null でも背景を敷く） |
 | backdrop | null \| string（catalog `backdrops` の模様名か `#RRGGBB`、または `"random"`（[worker-protocol-payload-finish.md「柄のランダム」](worker-protocol-payload-finish.md#柄のランダム)）。`null` は透過納品、ただし `transparent: false` なら除く。既定 `"dots"`） |
 | outline_style | null \| "extruded" \| "flat"（フチの形。`extruded` は細い白を一周させ、外側の色を `stroke_light` の向きの反対側へ押し出し、境目に細い線を引き、先で薄れる影を付ける。影は outline レイヤーに入るので stage は影を足さない。`flat` は `outlines` の行どおりに描く。省略は、`outlines` が無ければ `extruded`、あれば `flat`） |
+| matte | null \| "rmbg3" \| "birefnet"（切り抜き方。`rmbg3` は髪と体のあいだの狭い隙間まで抜くが、白いファーやフリルを落とすことがある。`birefnet` はそれらを残し、狭い隙間は塞がったままになる。省略すると、入力が saturation の出力か切り抜き済みの描き直しならそれと同じ方式、それ以外は catalog の `recipes[].deliver.defaults.matte`） |
 | outlines | null \| [{color: "#rrggbb", width}]（フチのリスト、内側から外側へ 0〜6 本。`width` は長辺に対する %で 0 < width <= 5。`extruded` は 2 本の色だけを使う。省略または `null` は catalog の `recipes[].deliver.outlines.default`、`[]` はフチも影もなし） |
 | stroke_light | null \| "even" \| "n".."nw"（フチを描く光の向き。`"even"`（`null` も同じ）はレシピのフチを一定の太さで描く。`flat` で方位のときは一番外のフチを光源側で細く影側で太くし、落ち影も付ける。既定 `"n"`。`"none"` は 400 で、フチなしは `outlines: []`） |
 | see_through | null \| number（1〜5、既定 1。green key の上に描かれた透け衣装越しに背景が透ける量を何倍にするか。合成にだけ効き、保存する `alpha` は変えない） |
@@ -229,7 +231,7 @@ method `light` の redraw の `scene` と `from` を引き継ぎ、`stroke_light
 
 切り抜きの asset（`alpha`: 8 bit グレー PNG、`depth`、作ったときの条件を書いた `cut`: json）は、入力の
 Generation（納品の Generation ではない）に付きます。最初の deliver が作り、次の deliver は `cut` と現在の
-条件の一致を確かめて使い回し、違うときは作り直して同じ `(role, region)` を置換します。背景・紫縁・F 値だけを
+条件（`matte` を含む）の一致を確かめて使い回し、違うときは作り直して同じ `(role, region)` を置換します。背景・紫縁・F 値だけを
 変えた deliver は切り抜きをやり直しません。worker は asset を `GET /g/{generation uuid}/assets/{role}` で読みます。
 
 deliver は出力の Generation に層の asset を付けます。いずれも出力と同じ寸法の PNG で、
@@ -253,7 +255,7 @@ dof が読みます。
 これらを含む保存済みの payload は読めるままで、保存済みの deliver profile の本文は読むときにこれらのキーを除いて使います
 （profile の展開、`promote-profile`、`get_preset`、profile の一覧）。catalog は既定を
 `recipes[].deliver.defaults`、フチの既定と上限を `recipes[].deliver.outlines`（`{default: [{color, width}], max_count, max_width}`）、
-`stroke_light` の選択肢を `recipes[].deliver.stroke_light`、`outline_style` の選択肢を `recipes[].deliver.outline_style`、単色の初期値を
+`stroke_light` の選択肢を `recipes[].deliver.stroke_light`、`outline_style` の選択肢を `recipes[].deliver.outline_style`、`matte` の選択肢を `recipes[].deliver.matte`、単色の初期値を
 `recipes[].deliver.backdrop_color`（`#RRGGBB`）として公開し、WebUI のフォームのプリセットもここから取っています。
 catalog の envelope の `schema_version` は 1・2・3 を受けます（3 は `deliver.dof` を持たず、最上位の `dof` 節を持つ）。
 

@@ -319,6 +319,19 @@ describe('extractRenderFacts', () => {
     expect(facts.samplers[0]!.prompt).toEqual({ positive: 'primitive positive text', negative: 'neg' });
   });
 
+  it('leaves out the nodes that cut the figure out', () => {
+    const drawing = {
+      '1': { class_type: 'UNETLoader', inputs: { unet_name: 'drawing.safetensors' } },
+      '2': { class_type: 'KSampler', inputs: { model: ['1', 0], seed: 7, steps: 12 } },
+    };
+    const matte = {
+      '0': { class_type: 'UNETLoader', inputs: { unet_name: 'matte.safetensors' }, _meta: { title: 'matte_unet_loader' } },
+      '3': { class_type: 'KSampler', inputs: { model: ['0', 0], seed: 0, steps: 4 }, _meta: { title: 'matte_sampler' } },
+    };
+    expect(extractRenderFacts({ ...drawing, ...matte })).toEqual(extractRenderFacts(drawing));
+    expect(extractRenderFacts(matte)).toEqual(EMPTY_FACTS);
+  });
+
   it('returns empty facts for a non-object or empty graph', () => {
     expect(extractRenderFacts(null)).toEqual(EMPTY_FACTS);
     expect(extractRenderFacts(undefined)).toEqual(EMPTY_FACTS);

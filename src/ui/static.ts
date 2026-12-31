@@ -5806,6 +5806,7 @@ export const appJs = `
       place: null,
       lightingDir: '',
       lightingScene: '',
+      matte: null,
       card: null,
       trail: null,
       trailSeed: Math.floor(Math.random() * 2147483648),
@@ -5950,10 +5951,14 @@ export const appJs = `
       return p.kind === 'redraw' && p.method ? 'redraw · ' + p.method : p.kind;
     }
 
+    function matteSummary(o) {
+      return o.matte === 'rmbg3' ? ' · 切り抜き 細かい' : o.matte === 'birefnet' ? ' · 切り抜き ざっくり' : '';
+    }
+
     function summarize(kind, method, o) {
       o = o || {};
       if (kind === 'redraw') {
-        if (method === 'hires') return 'hires ' + (o.hires || '') + (o.denoise !== undefined ? ' · denoise ' + o.denoise : '');
+        if (method === 'hires') return 'hires ' + (o.hires || '') + (o.denoise !== undefined ? ' · denoise ' + o.denoise : '') + matteSummary(o);
         if (method === 'light') return 'light · ' + (o.scene || '') + ' · from ' + (o.from || '');
         return 'canvas' + (o.denoise !== undefined ? ' · denoise ' + o.denoise : '') + (o.size ? ' · ' + o.size : '');
       }
@@ -5964,7 +5969,7 @@ export const appJs = `
           : o.outline_style === 'extruded' ? 'フチ 立体'
           : o.outline_style === 'flat' ? 'フチ 平ら'
           : o.outlines ? 'フチ ' + o.outlines.length + ' 本' : 'フチ 既定';
-        return (o.backdrop === null ? '透過' : '背景あり') + ' · ' + bands;
+        return (o.backdrop === null ? '透過' : '背景あり') + ' · ' + bands + matteSummary(o);
       }
       if (kind === 'dof') {
         return 'F' + (o.f_number || '') + (o.focus ? ' · [' + o.focus[0] + ', ' + o.focus[1] + ']' : '') + (o.tilt ? ' · 傾き ' + o.tilt : '') + (o.bokeh ? ' · 玉ボケ ' + o.bokeh : '') + (o.focal_length ? ' · ' + o.focal_length : '');
@@ -5980,7 +5985,7 @@ export const appJs = `
         var sceneLabel = o.scene === 'sunset' ? ' · 夕日' : o.scene === 'moon' ? ' · 月明かり' : '';
         return '光 ' + (o.strength !== undefined ? o.strength : '') + sceneLabel + (o.direction ? ' · from ' + o.direction : '');
       }
-      if (kind === 'saturation') return '彩度' + (o.strength !== undefined ? ' ' + o.strength : '');
+      if (kind === 'saturation') return '彩度' + (o.strength !== undefined ? ' ' + o.strength : '') + matteSummary(o);
       if (kind === 'photo') return '写真 ' + (o.photo || '') + (o.focus === 'subject' || !o.focus ? ' · キャラにピント' : ' · [' + o.focus[0] + ', ' + o.focus[1] + '] にピント') + (o.focal_length ? ' · ' + o.focal_length : '');
       if (kind === 'lens') return (o.strength < 0 ? '逆魚眼' : '魚眼') + (o.strength !== undefined ? ' ' + o.strength : '');
       return '';
@@ -6493,6 +6498,7 @@ export const appJs = `
       if (body) body.hidden = unavailable !== '';
       var cutBtn = qs('[data-wb-cut-out]', form);
       if (cutBtn) cutBtn.hidden = !needsCutOut();
+      renderMatte();
       var blocker = runBlocker();
       var run = qs('[data-wb-run]', root);
       run.hidden = unavailable !== '' || !activeInputNode();
@@ -6691,6 +6697,40 @@ export const appJs = `
       return Number(qs('input[name="' + name + '"]', root).value);
     }
 
+    // The switch shows the user's choice, else what the input was cut with, else the recipe's.
+    function matteValue() {
+      var el = qs('[data-wb-matte]', root);
+      if (!el) return null;
+      var input = activeInputNode();
+      return wb.matte || (input && input.options && input.options.matte) || el.getAttribute('data-wb-matte');
+    }
+
+    function cutsNow() {
+      if (needsCutOut()) return true;
+      if (!activeInputNode() || unavailableText() !== '') return false;
+      if (wb.active === 1) return !qs('input[name="wb_redraw_no_cut"]', phaseForm(1)).checked;
+      return wb.active === 2 || wb.active === 3;
+    }
+
+    function renderMatte() {
+      var el = qs('[data-wb-matte]', root);
+      if (!el) return;
+      var value = matteValue();
+      el.hidden = !cutsNow();
+      qsa('[data-wb-matte-value]', el).forEach(function (b) {
+        var on = b.getAttribute('data-wb-matte-value') === value;
+        b.classList.toggle('wb-pill-on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      qs('[data-wb-matte-note]', el).hidden = value !== 'rmbg3';
+    }
+
+    function withMatte(options) {
+      var value = matteValue();
+      if (value) options.matte = value;
+      return options;
+    }
+
     // Builds { kind, options } for the active phase, or null (after telling the user why).
     function buildRun() {
       var k = wb.active;
@@ -6698,17 +6738,17 @@ export const appJs = `
       if (k === 1) {
         var redrawOptions = { method: 'hires', hires: Number(qs('select[name="wb_hires"]', form).value), denoise: Number(qs('select[name="wb_hires_denoise"]', form).value) };
         if (!qs('input[name="wb_redraw_no_cut"]', form).checked) redrawOptions.cut = true;
-        return { kind: 'redraw', options: redrawOptions };
+        return { kind: 'redraw', options: redrawOptions.cut ? withMatte(redrawOptions) : redrawOptions };
       }
       if (k === 2) {
-        return { kind: 'saturation', options: { strength: rangeValue('wb_saturation_strength') } };
+        return { kind: 'saturation', options: withMatte({ strength: rangeValue('wb_saturation_strength') }) };
       }
       if (k === 3) {
         var options = deliverOptionsFrom(form);
         options.transparent = true;
         // A skipped 2 is no compression; after 2 the worker delivers at the saturation's strength.
         if (activeInputNode().kind !== 'saturation') options.saturation = 0;
-        return { kind: 'deliver', options: options };
+        return { kind: 'deliver', options: withMatte(options) };
       }
       if (k === 4) {
         if (wb.stageMode === 'photo') {
@@ -6781,7 +6821,7 @@ export const appJs = `
       var input = activeInputNode();
       if (!input || !needsCutOut()) return;
       wb.error = '';
-      var options = { transparent: true, outlines: [], saturation: 0 };
+      var options = withMatte({ transparent: true, outlines: [], saturation: 0 });
       try {
         var request = await postOptionRequest('deliver', input.short_id, options, null, 'gui:workbench:deliver:' + input.short_id + ':' + crypto.randomUUID());
         wb.pending.push({
@@ -6910,6 +6950,12 @@ export const appJs = `
       if (t.closest('[data-wb-adopt]')) return adopt();
       if (t.closest('[data-wb-run]')) return run();
       if (t.closest('[data-wb-cut-out]')) return cutOut();
+      var matte = t.closest('[data-wb-matte-value]');
+      if (matte) {
+        wb.matte = matte.getAttribute('data-wb-matte-value');
+        return renderMatte();
+      }
+      if (t.closest('input[name="wb_redraw_no_cut"]')) return renderMatte();
 
       var stageMode = t.closest('[data-wb-stage-mode]');
       if (stageMode) {

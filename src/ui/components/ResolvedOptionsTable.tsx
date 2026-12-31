@@ -30,6 +30,7 @@ const OPTION_LABELS: Record<string, string> = {
   light: '光源',
   stroke_light: '光の向き',
   outline_style: 'フチの形',
+  matte: '切り抜き',
   stroke_shadow: '影',
   outlines: 'フチ',
   repair: '部分描き直し',
@@ -97,6 +98,7 @@ function optionRows(key: string, value: unknown): Row[] {
     if (typeof value === 'string') return [[label, directionLabel(value)]];
   }
   if (key === 'outline_style' && typeof value === 'string') return [[label, value === 'extruded' ? '立体' : value === 'flat' ? '平ら' : value]];
+  if (key === 'matte' && typeof value === 'string') return [[label, value === 'rmbg3' ? '細かい' : value === 'birefnet' ? 'ざっくり' : value]];
   if (key === 'stroke_shadow' && typeof value === 'string') return [[label, STROKE_SHADOW_LABELS[value] ?? value]];
   if (key === 'backdrop') {
     if (value === null) return [[label, '透過 PNG']];

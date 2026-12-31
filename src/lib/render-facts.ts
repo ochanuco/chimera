@@ -117,11 +117,19 @@ function compareNodeIds(a: string, b: string): number {
   return as < bs ? -1 : as > bs ? 1 : 0;
 }
 
+// The worker titles the nodes that cut the figure out with this prefix; they are not the ones that drew the picture.
+const MATTE_ROLE_PREFIX = 'matte_';
+
+function isMatteNode(node: Record<string, unknown>): boolean {
+  const title = isRecord(node._meta) ? asNonEmptyString(node._meta.title) : null;
+  return title?.startsWith(MATTE_ROLE_PREFIX) ?? false;
+}
+
 function parseNodes(graph: unknown): GraphNode[] {
   if (!isRecord(graph)) return [];
   const nodes: GraphNode[] = [];
   for (const [nodeId, value] of Object.entries(graph)) {
-    if (!isRecord(value)) continue;
+    if (!isRecord(value) || isMatteNode(value)) continue;
     const classType = asNonEmptyString(value.class_type);
     if (!classType) continue;
     const inputs = isRecord(value.inputs) ? value.inputs : {};
