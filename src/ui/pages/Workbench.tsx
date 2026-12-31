@@ -7,14 +7,9 @@ import { DofFields, FALLBACK_DOF } from '../components/DofFields';
 import { CapActions } from '../components/CapActions';
 import { GenerationCardTemplate } from '../components/GenerationCard';
 import { PHOTO_MAX_SIDE, type PhotoItem } from '../../lib/photos';
-import { backdropThumbnailUrl } from '../../lib/catalog-images';
-
-export interface BackdropOption {
-  name: string;
-  label: string;
-  /** 夜の柄。「ランダム」はこれを選ばない。 */
-  night?: boolean;
-}
+import { frameAssetVersion } from '../frame-editor';
+import { BackdropPicker, FrameActions, FrameFields, FrameShelf } from '../components/FrameControls';
+import type { FrameCatalog } from '../../lib/frame-catalog';
 
 export interface WorkbenchData {
   root: { id: string; short_id: string };
@@ -26,12 +21,8 @@ export interface WorkbenchData {
   deliverDefaults: DeliverDefaults | null;
   outlineStyle: OutlineStyle;
   strokeDefault: string;
-  backdrops: BackdropOption[];
-  recipeRef: string | null;
-  /** The picture's recipe: picks that recipe's backdrop thumbnails. */
-  recipe: string | null;
-  catalogVersion: string | null;
-  backdropColor: string | null;
+  /** The picture's recipe's backdrops, swatches and frame defaults for the 背景 phase. */
+  frame: FrameCatalog;
   dof: DofCatalog | null;
   /** Catalog `saturation.strength`: the default blend of the 彩度 phase. */
   saturation: { strength: number } | null;
@@ -110,9 +101,6 @@ function DeliverForm({ data }: { data: WorkbenchData }) {
           <OutlineEditor style={data.outlineStyle} stroke={data.strokeDefault} />
         </details>
 
-        <label class="backdrop-option-plain" hidden>
-          <input type="radio" name="backdrop" value="transparent" checked />
-        </label>
         <p class="wb-note">切り抜きは 2 回目から使い回します</p>
       </div>
     </div>
@@ -135,8 +123,14 @@ function SaturationForm({ data }: { data: WorkbenchData }) {
   );
 }
 
+// catalog に柄が無くても、worker の既定の柄は選べる。
+const FALLBACK_BACKDROP = { name: 'stripes', label: '斜めストライプ', night: false, set: null, paper: null, thumbnail: null, previews: null };
+
+function withFallbackBackdrop(frame: FrameCatalog): FrameCatalog {
+  return frame.backdrops.length > 0 ? frame : { ...frame, backdrops: [FALLBACK_BACKDROP] };
+}
+
 function StageForm({ data }: { data: WorkbenchData }) {
-  const patterns = data.backdrops.length > 0 ? data.backdrops : [{ name: 'stripes', label: '斜めストライプ' }];
   return (
     <div class="wb-form" data-wb-form="4" hidden>
       <p class="wb-note wb-unavailable" data-wb-unavailable hidden></p>
@@ -159,44 +153,8 @@ function StageForm({ data }: { data: WorkbenchData }) {
               <input type="checkbox" name="wb_stage_scene" checked /> <span data-wb-stage-scene-label></span>
             </span>
           </label>
-          <div class="backdrop-picker wb-backdrops" data-backdrop-group>
-            <label class="backdrop-option backdrop-option-plain" data-backdrop-value="random">
-              <input type="radio" name="backdrop" value="random" checked />
-              <span class="backdrop-option-label">ランダム</span>
-            </label>
-            {patterns.map((bd) => (
-              <label class="backdrop-option" data-backdrop-value={bd.name}>
-                <input type="radio" name="backdrop" value={bd.name} data-backdrop-pattern {...(bd.night ? { 'data-backdrop-night': '' } : {})} />
-                {data.backdrops.length > 0 && data.recipeRef ? (
-                  <img
-                    class="backdrop-thumb"
-                    src={backdropThumbnailUrl(data.recipeRef, data.catalogVersion, bd.name, data.recipe)}
-                    alt={bd.label}
-                    width="60"
-                    height="96"
-                    loading="lazy"
-                  />
-                ) : null}
-                <span class="backdrop-option-label">{bd.label}</span>
-              </label>
-            ))}
-            <label class="backdrop-option backdrop-option-plain" data-backdrop-value="color">
-              <input type="radio" name="backdrop" value="color" />
-              <span class="backdrop-option-label">単色</span>
-            </label>
-          </div>
-          <input type="text" name="backdrop_color" placeholder="#RRGGBB" pattern="^#[0-9a-fA-F]{6}$" value={data.backdropColor ?? '#ffffff'} hidden disabled />
-          <div class="wb-field">
-            枠
-            <div class="wb-pills" role="group" aria-label="枠">
-              <button type="button" class="wb-pill wb-pill-on" data-wb-framed="on">
-                枠あり
-              </button>
-              <button type="button" class="wb-pill" data-wb-framed="off">
-                枠なし
-              </button>
-            </div>
-          </div>
+          <BackdropPicker frame={withFallbackBackdrop(data.frame)} />
+          <FrameFields widthMin={0.2} widthMax={2} />
           <a class="wb-pill" data-wb-frame-link href="#" hidden>
             枠に入れる…
           </a>
@@ -459,6 +417,11 @@ export function WorkbenchPage({ path, data }: { path: string; data: WorkbenchDat
                   <CapActions side="input" />
                 </figcaption>
                 <div class="wb-pane" data-wb-input-pane></div>
+                <div class="wb-pane wb-framer" data-wb-framer data-frame={JSON.stringify(withFallbackBackdrop(data.frame))} hidden>
+                  <canvas class="fr-canvas" role="img" aria-label="背景と枠のプレビュー"></canvas>
+                  <p class="fr-note wb-framer-note" data-wb-framer-note hidden></p>
+                </div>
+                <FrameShelf />
               </figure>
               <figure class="wb-fig">
                 <figcaption class="wb-cap">
@@ -521,11 +484,15 @@ export function WorkbenchPage({ path, data }: { path: string; data: WorkbenchDat
             </div>
             <div class="wb-panel-foot">
               <p class="wb-error" data-wb-error role="alert" hidden></p>
+              <div class="wb-pills wb-frame-actions" data-wb-frame-actions hidden>
+                <FrameActions />
+              </div>
               <button type="button" class="wb-run" data-wb-run></button>
             </div>
           </section>
         </div>
       </div>
+      <script src={`/assets/frame.js?v=${frameAssetVersion}`}></script>
     </Layout>
   );
 }

@@ -1432,37 +1432,6 @@ body:has(#compare-bar:not(.hidden)) main:has(> .gd) { padding-bottom: var(--comp
 .dof-focus-marker::before { left: 50%; top: -5px; bottom: -5px; width: 1px; margin-left: -0.5px; }
 .dof-focus-marker::after { top: 50%; left: -5px; right: -5px; height: 1px; margin-top: -0.5px; }
 
-.backdrop-picker {
-  flex-basis: 100%;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
-  gap: 0.4rem;
-}
-.backdrop-picker > .dial-label { grid-column: 1 / -1; }
-.backdrop-option {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 0.25rem;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  cursor: pointer;
-  text-align: center;
-}
-.backdrop-option input[type="radio"] { position: absolute; opacity: 0; pointer-events: none; }
-.backdrop-option:hover { border-color: var(--accent); }
-.backdrop-option:has(input:checked) {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
-}
-.backdrop-option:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.backdrop-option:has(input:checked) .backdrop-option-label { color: var(--text); }
-.backdrop-option-plain { grid-column: span 2; align-self: start; justify-content: center; padding: 0.45rem 0.25rem; }
-.backdrop-option-plain[data-backdrop-value="transparent"] { grid-column: 1 / span 2; }
-.backdrop-thumb { display: block; width: 100%; height: auto; aspect-ratio: 5 / 8; object-fit: cover; border-radius: 4px; }
-.backdrop-option-label { font-size: 0.7rem; color: var(--text-dim); line-height: 1.25; }
 
 .promote-profile-form { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.6rem; }
 .promote-profile-status { font-size: 0.8rem; color: var(--text-dim); }
@@ -1600,19 +1569,39 @@ body:has(#compare-bar:not(.hidden)) main:has(> .gd) { padding-bottom: var(--comp
 .fr { padding: 0.8rem 1rem 2rem; max-width: 100%; box-sizing: border-box; }
 .fr-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 1rem; margin-bottom: 0.6rem; }
 .fr-head h1 { margin: 0; font-size: 1.2rem; }
-.fr-body { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 1rem; align-items: start; }
-@media (max-width: 860px) { .fr-body { grid-template-columns: minmax(0, 1fr); } }
+.fr-body { display: grid; grid-template-columns: minmax(0, 1fr) 24rem; gap: 1rem; align-items: start; }
+.fr-main { min-width: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+/* 狭い画面では、下の操作を送る間もプレビューが上に残る。 */
+@media (max-width: 860px) {
+  .fr-body { display: block; }
+  .fr-main { position: sticky; top: var(--nav-h); z-index: 2; background: var(--bg); padding-bottom: 0.5rem; margin-bottom: 0.6rem; }
+}
 .fr-stage { min-width: 0; overflow: hidden; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 6px; padding: 0.5rem; display: flex; flex-direction: column; align-items: center; }
 .fr-canvas { display: block; max-width: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
 .fr-panel { min-width: 0; display: flex; flex-direction: column; gap: 0.8rem; }
 .fr-section h2 { margin: 0 0 0.35rem; font-size: 0.85rem; color: var(--text-dim); font-weight: 600; }
 .fr-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; margin: 0.35rem 0; font-size: 0.85rem; }
 .fr-row input[type=range] { flex: 1 1 8rem; min-width: 0; }
-.fr-side-label { width: 1.5rem; }
-.fr-backdrops { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.fr-backdrop { font: inherit; font-size: 0.75rem; display: flex; flex-direction: column; align-items: center; gap: 0.2rem; padding: 0.3rem; min-width: 3.4rem; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text); cursor: pointer; }
-.fr-backdrop img { display: block; object-fit: cover; border-radius: 3px; }
-.fr-backdrop-on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+/* ここから下は /frame とワークベンチの 4 背景が共有する部品。 */
+.fr-row-label { min-width: 2.5rem; color: var(--text-dim); }
+.fr-row input[type=color] { width: var(--ctl-h); height: var(--ctl-h); flex: none; padding: 0.15rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-elevated); cursor: pointer; }
+.fr-row input[type=text] { font: inherit; min-height: var(--ctl-h); min-width: 0; padding: 0 0.5rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); }
+.fr-fields { display: flex; flex-direction: column; }
+.fr-patterns { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.8rem, 1fr)); gap: 0.35rem; margin: 0.4rem 0; }
+.fr-pat { font: inherit; font-size: 0.7rem; line-height: 1.25; display: flex; flex-direction: column; align-items: center; gap: 0.2rem; min-width: 0; padding: 0.25rem; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text-dim); cursor: pointer; }
+.fr-pat canvas { display: block; width: 100%; height: auto; border-radius: 4px; }
+.fr-pat:hover { border-color: var(--accent); }
+.fr-pat-on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); color: var(--text); }
+.fr-swatches { display: inline-flex; flex-wrap: wrap; gap: 0.4rem; }
+.fr-sw { width: var(--ctl-h); height: var(--ctl-h); padding: 0; border-radius: 50%; border: 2px solid var(--bg-elevated); box-shadow: 0 0 0 1px var(--border); cursor: pointer; }
+.fr-sw-on { box-shadow: 0 0 0 2px var(--accent); }
+.fr-shelf { display: flex; align-items: center; gap: 0.6rem; overflow-x: auto; padding: 0.5rem 0.4rem; }
+.fr-slot-wrap { position: relative; flex: none; }
+.fr-slot { display: block; padding: 0.25rem; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-elevated); cursor: pointer; }
+.fr-slot canvas { display: block; border-radius: 4px; }
+.fr-slot-on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.fr-slot-x { position: absolute; top: -0.4rem; right: -0.4rem; width: 1.6rem; height: 1.6rem; padding: 0; line-height: 1; border-radius: 50%; border: 1px solid var(--border); background: var(--raised); color: var(--text); cursor: pointer; }
+.fr [hidden], .fr-shelf[hidden], .wb-shelf-off { display: none !important; }
 .fr-note { margin: 0.3rem 0; font-size: 0.8rem; color: var(--text-dim); }
 .fr-over { color: var(--bad); }
 .fr-submit { width: 100%; }
@@ -1733,6 +1722,10 @@ body:has(#compare-bar:not(.hidden)) main:has(> .gd) { padding-bottom: var(--comp
 .wb-pane img, .wb-tile-pane img { width: 100%; height: 100%; object-fit: contain; display: block; -webkit-user-drag: none; }
 .wb-checker { background: var(--checker); }
 .wb-pane-active { cursor: crosshair; touch-action: none; }
+/* canvas は器の大きさに合わせて描くので、器の大きさを押し広げない位置に置く。 */
+.wb-framer canvas { position: absolute; inset: 0; margin: auto; }
+.wb-framer-note { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; text-align: center; }
+.wb-frame-actions .wb-pill { flex: 1 1 0; }
 .wb-empty, .wb-pending-note { padding: 1.5rem; text-align: center; font-size: 0.9rem; color: var(--text-dim); }
 .wb-overlay { position: absolute; pointer-events: none; }
 .wb-card-clip { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -1853,6 +1846,14 @@ body:has(#compare-bar:not(.hidden)) main:has(> .gd) { padding-bottom: var(--comp
   }
   .wb-run { align-self: stretch; }
   .wb-pane { height: auto; aspect-ratio: 4 / 5; min-height: 0; }
+  /* 背景を選ぶ間は、下のパネルを送ってもプレビューが上に残る。sticky は親の範囲でしか効かないので、比較の器を解く。 */
+  .wb-framing .wb-main { gap: 0.5rem; }
+  .wb-framing .wb-compare, .wb-framing .wb-pair { display: contents; }
+  .wb-framing .wb-pair[hidden] { display: none; }
+  .wb-framing .wb-pair .wb-fig:first-child { position: sticky; top: var(--nav-h); z-index: 3; background: var(--bg); padding-bottom: 0.3rem; }
+  .wb-framing .wb-pair .wb-fig:first-child .wb-cap { display: none; }
+  .wb-framing .wb-framer { aspect-ratio: auto; height: 44dvh; }
+  .wb-framing .fr-shelf { padding-top: 0.4rem; padding-bottom: 0.2rem; }
 }
 @media (max-width: 600px) {
   .wb-pair { grid-template-columns: minmax(0, 1fr); }
@@ -2687,30 +2688,10 @@ export const appJs = `
     return slider && stops.length > 0 ? stops[Number(slider.value)] : undefined;
   }
 
-  // worker-protocol-payload.md「deliver」. Returns null when the form can't become options; quiet mode
-  // (used by the preview) silences the alert on a malformed backdrop colour. Every control is optional
-  // so the workbench's slimmer deliver form can share it.
-  function deliverOptionsFrom(form, quiet) {
+  // worker-protocol-payload.md「deliver」. The workbench delivers transparent; the backdrop is the 背景 phase's.
+  function deliverOptionsFrom(form) {
     var checkbox = function (name) { var el = qs('input[name="' + name + '"]', form); return el ? el.checked : false; };
-    var backdropChecked = qs('input[name="backdrop"]:checked', form);
-    var backdropMode = backdropChecked ? backdropChecked.value : 'stripes';
-    var backdrop = backdropMode === 'transparent' ? null : backdropMode;
-    // ランダムは送る時点で柄を 1 つに決める。Request には実際に使った柄が残る。
-    if (backdropMode === 'random') {
-      var patternNames = qsa('input[name="backdrop"][data-backdrop-pattern]:not([data-backdrop-night])', form).map(function (r) { return r.value; });
-      backdrop = patternNames[Math.floor(Math.random() * patternNames.length)];
-    }
-    if (backdropMode === 'color') {
-      backdrop = qs('input[name="backdrop_color"]', form).value.trim();
-      if (!/^#[0-9a-fA-F]{6}$/.test(backdrop)) {
-        if (!quiet) alert('背景色は #RRGGBB で指定してください');
-        return null;
-      }
-    }
-
-    var options = {
-      backdrop: backdrop,
-    };
+    var options = { backdrop: null };
     if (qs('input[name="keep_scene"]', form)) options.keep_scene = checkbox('keep_scene');
 
     var editor = qs('[data-outline-editor]', form);
@@ -2724,25 +2705,6 @@ export const appJs = `
     var lightScene = lightSceneSelect(form);
     if (lightScene && lightScene.value !== '') options.light = { scene: lightScene.value, from: lightFromSelect(form).value };
     return options;
-  }
-
-  // The color input stays disabled while hidden so the browser's pattern check
-  // cannot block submit on a control it has no way to show.
-  function syncBackdropSummary(form) {
-    var summary = qs('[data-wb-backdrop-summary]', form);
-    var checked = qs('input[name="backdrop"]:checked', form);
-    var label = checked ? qs('.backdrop-option-label', checked.closest('label')) : null;
-    if (summary) summary.textContent = label ? label.textContent : '';
-  }
-
-  function syncBackdropColor(form) {
-    var checked = qs('input[name="backdrop"]:checked', form);
-    var color = qs('input[name="backdrop_color"]', form);
-    if (!color) return;
-    var on = !!checked && checked.value === 'color';
-    color.hidden = !on;
-    color.disabled = !on;
-    syncBackdropSummary(form);
   }
 
   function postOptionRequest(kind, generationShortId, options, profile, idempotencyKey) {
@@ -5840,7 +5802,6 @@ export const appJs = `
       stageMode: 'pattern',
       photo: null,
       place: null,
-      framed: true,
       lightingDir: '',
       lightingScene: '',
       card: null,
@@ -6442,7 +6403,12 @@ export const appJs = `
       else if (trailEditing()) hint = '番号の点をドラッグ';
       qs('[data-wb-pane-hint]', root).textContent = hint;
       inputPane.classList.toggle('wb-pane-active', hint !== '');
-      if (input && stagingPhoto()) {
+      if (framingInput()) {
+        // 隠したペインは画像ペインから外し、次に出すときに描き直させる。
+        inputPane.textContent = '';
+        inputPane.removeAttribute('data-wb-imgpane');
+        inputPane.setAttribute('data-wb-key', 'framer');
+      } else if (input && stagingPhoto()) {
         var photoNode = { id: wb.photo.id, short_id: wb.photo.short_id, image_width: wb.photo.width, image_height: wb.photo.height, delivered: false };
         fillPane(inputPane, 'photo:' + wb.photo.id, 'input', photoNode, null);
         qs('[data-wb-input-kind]', root).textContent = '写真 ' + wb.photo.short_id;
@@ -6548,11 +6514,6 @@ export const appJs = `
             'シーンの色を背景と影に付ける: ' + (WB_SCENE_LABELS[scene.scene] || scene.scene) + '（from ' + scene.from + '、1 の light から）';
         }
       }
-      if (wb.active === 4) {
-        qsa('[data-wb-framed]', root).forEach(function (b) {
-          b.classList.toggle('wb-pill-on', (b.getAttribute('data-wb-framed') === 'on') === wb.framed);
-        });
-      }
       if (wb.active === 5 && wb.trail) {
         qsa('[data-wb-trail-template]', root).forEach(function (b) {
           b.classList.toggle('wb-trail-template-on', b.getAttribute('data-wb-trail-template') === wb.trail.template);
@@ -6584,6 +6545,51 @@ export const appJs = `
       errorEl.textContent = wb.error;
     }
 
+    // 4 背景の柄・単色は、入力のペインの代わりに背景と枠のプレビューを出す (src/ui/frame-editor.ts)。
+    var framerEl = qs('[data-wb-framer]', root);
+    var framer = window.ChimeraFrame.mount({
+      roots: [qs('[data-wb-stage-panel="pattern"]', root), qs('[data-wb-frame-actions]', root)],
+      canvas: qs('canvas', framerEl),
+      stage: framerEl,
+      shelf: qs('[data-fr-shelf]', root),
+      note: qs('[data-wb-framer-note]', root),
+      data: JSON.parse(framerEl.getAttribute('data-frame')),
+      compact: true,
+      baseFrame: WB_DEFAULT_FRAME,
+      shelfScope: 'work',
+      onChange: function () {
+        if (wb.mode !== 'pair') {
+          wb.mode = 'pair';
+          return render();
+        }
+        fitPanel();
+      },
+    });
+
+    function framingInput() {
+      return wb.active === 4 && wb.stageMode === 'pattern' && unavailableText() === '' ? activeInputNode() : null;
+    }
+
+    function renderFramer() {
+      var node = framingInput();
+      var shelf = qs('[data-fr-shelf]', root);
+      root.classList.toggle('wb-framing', !!node);
+      framerEl.hidden = !node;
+      qs('[data-wb-frame-actions]', root).hidden = !node;
+      shelf.classList.toggle('wb-shelf-off', !node);
+      qs('[data-wb-input-pane]', root).hidden = !!node;
+      if (!node) return;
+      // cut の描き直しのように層の asset が無い入力は、切り抜き (無ければ絵そのもの) を人物として映す。
+      var base = '/g/' + node.short_id;
+      framer.setPicture({
+        key: node.short_id,
+        figure: [base + '/assets/layer-figure'].concat(node.cutout ? [base + '/assets/cutout'] : [], [base + '/image']),
+        outline: [base + '/assets/layer-outline'],
+        width: node.image_width,
+        height: node.image_height,
+      });
+    }
+
     function render() {
       if (!candidateByKey(wb.active, wb.compareId)) wb.compareId = defaultCompare(wb.active);
       var list = candidates(wb.active);
@@ -6596,6 +6602,7 @@ export const appJs = `
       renderStrip(list);
       renderControls(list);
       renderPanel();
+      renderFramer();
       updateOverlays();
       fitPanel();
       imagePanes().forEach(layoutPane);
@@ -6695,8 +6702,7 @@ export const appJs = `
         return { kind: 'saturation', options: { strength: rangeValue('wb_saturation_strength') } };
       }
       if (k === 3) {
-        var options = deliverOptionsFrom(form, false);
-        if (!options) return null;
+        var options = deliverOptionsFrom(form);
         options.transparent = true;
         // A skipped 2 is no compression; after 2 the worker delivers at the saturation's strength.
         if (activeInputNode().kind !== 'saturation') options.saturation = 0;
@@ -6706,12 +6712,8 @@ export const appJs = `
         if (wb.stageMode === 'photo') {
           return { kind: 'stage', options: { photo: wb.photo.short_id, place: [wb.place[0], wb.place[1]], height: stageHeight() } };
         }
-        var backdropOptions = deliverOptionsFrom(form, false);
-        if (!backdropOptions) return null;
-        var stageOptions = { backdrop: backdropOptions.backdrop };
-        if (wb.framed) stageOptions.frame = JSON.parse(JSON.stringify(WB_DEFAULT_FRAME));
+        var stageOptions = framer.options();
         var sceneOn = qs('input[name="wb_stage_scene"]', form).checked;
-        stageOptions.shadow_from = null;
         // The scene is inherited by the worker; unchecking it asks for none.
         if (sceneOf(activeInputNode()) && !sceneOn) stageOptions.light = null;
         return { kind: 'stage', options: stageOptions };
@@ -6923,11 +6925,6 @@ export const appJs = `
         if (!wb.place) wb.place = [0.5, 0.95];
         return render();
       }
-      var framePill = t.closest('[data-wb-framed]');
-      if (framePill) {
-        wb.framed = framePill.getAttribute('data-wb-framed') === 'on';
-        return render();
-      }
       var trailPick = t.closest('[data-wb-trail-template]');
       if (trailPick) {
         var trailName = trailPick.getAttribute('data-wb-trail-template');
@@ -6994,10 +6991,6 @@ export const appJs = `
 
     root.addEventListener('change', function (ev) {
       var radio = ev.target;
-      if (radio instanceof HTMLInputElement && radio.type === 'radio' && radio.name === 'backdrop') {
-        syncBackdropColor(phaseForm(4));
-        if (radio.value === 'color') qs('input[name="backdrop_color"]', phaseForm(4)).focus();
-      }
       if (radio instanceof HTMLInputElement && radio.name === 'wb_stage_scene') render();
       if (radio instanceof HTMLInputElement && radio.hasAttribute('data-wb-photo-file')) uploadStagePhoto(radio);
     });
@@ -7184,7 +7177,8 @@ export const appJs = `
     // where they start so the page ends at the viewport bottom with the run button in view.
     function fitPanel() {
       var panel = qs('.wb-panel', root);
-      var pane = qs('.wb-pane', root);
+      // 背景のプレビューと入力のペインは片方だけが出ている。
+      var pane = qsa('.wb-pane', root).filter(function (p) { return !p.hidden; })[0];
       if (!panel || !pane) return;
       root.style.removeProperty('--wb-pane-h');
       root.style.setProperty('--wb-panel-top', Math.round(panel.getBoundingClientRect().top + window.scrollY) + 'px');
@@ -7208,8 +7202,6 @@ export const appJs = `
       while (open < WB_LAST && pick(open)) open += 1;
       wb.active = open;
     }
-    var stageForm = phaseForm(4);
-    if (stageForm) syncBackdropColor(stageForm);
     if (trailCatalog) loadTrailTemplate(trailCatalog.defaultTemplate);
     window.addEventListener('resize', function () { fitPanel(); imagePanes().forEach(layoutPane); });
     render();

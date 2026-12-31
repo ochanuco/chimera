@@ -27,15 +27,9 @@ describe('served app.js', () => {
     expect(appJs).not.toContain('function outlinesFrom(editor)');
   });
 
-  it('resolves the random backdrop to one of the pattern radios before sending', () => {
-    const start = appJs.indexOf("if (backdropMode === 'random') {");
-    expect(start).toBeGreaterThan(0);
-    expect(appJs.slice(start, start + 300)).toContain('input[name="backdrop"][data-backdrop-pattern]');
-  });
-
-  it('sends backdrop null for the transparent choice and checks the colour format', () => {
-    expect(appJs).toContain("var backdrop = backdropMode === 'transparent' ? null : backdropMode;");
-    expect(appJs).toContain("alert('背景色は #RRGGBB で指定してください')");
+  it('delivers transparent: the backdrop belongs to the stage phase', () => {
+    expect(appJs).toContain('var options = { backdrop: null };');
+    expect(appJs).not.toContain('input[name="backdrop"]');
   });
 
   it('labels request kinds 描き直し / 納品 / ボケ / repair / masked redraw / finalize without defaulting new kinds to finalize', () => {

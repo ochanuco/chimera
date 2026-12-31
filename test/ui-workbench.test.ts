@@ -219,7 +219,7 @@ describe('GET /work/:shortId', () => {
     const html = await (await req(`/work/${root.short_id}`)).text();
     const form = html.slice(html.indexOf('data-wb-form="3"'), html.indexOf('data-wb-form="4"'));
     expect(form).not.toContain('data-wb-bg=');
-    expect(form).toMatch(/<input type="radio" name="backdrop" value="transparent" checked/);
+    expect(form).not.toContain('name="backdrop"');
     expect(form).toMatch(/<details class="wb-acc" open="">\s*<summary>\s*フチ/);
     expect(form).toContain('data-outline-editor');
     expect(form).toContain('光の向き');
@@ -263,12 +263,18 @@ describe('GET /work/:shortId', () => {
     const form = html.slice(html.indexOf('data-wb-form="4"'), html.indexOf('data-wb-form="5"'));
     expect(form).toContain('data-wb-stage-mode="pattern"');
     expect(form).toContain('data-wb-stage-mode="photo"');
-    expect(form).toMatch(/<input type="radio" name="backdrop" value="random" checked[^>]*>\s*<span class="backdrop-option-label">ランダム/);
+    expect(form).toContain('data-fr-backdrop="stripes"');
+    expect(form).not.toContain('name="backdrop"');
     expect(form).not.toContain('data-wb-shadow');
-    expect(appJs).toContain('stageOptions.shadow_from = null;');
     expect(appJs).not.toContain('shadowDirection');
-    expect(form).toMatch(/class="wb-pill wb-pill-on" data-wb-framed="on"/);
-    expect(form).toContain('data-wb-framed="off"');
+    expect(form).toContain('data-fr-framed="on"');
+    expect(form).toContain('data-fr-framed="off"');
+    expect(form).toContain('data-fr-paper-auto');
+    expect(html).toContain('data-wb-framer');
+    expect(html).toContain('data-fr-shelf');
+    expect(html).toContain('data-fr-shuffle');
+    expect(html).toContain('data-fr-keep');
+    expect(html.indexOf('/assets/frame.js?v=')).toBeLessThan(html.indexOf('/assets/app.js?v='));
     expect(form).toMatch(/data-wb-stage-scene[^>]*hidden/);
     expect(form).toContain('name="wb_stage_scene" checked');
     expect(form).not.toContain('data-compass="shadow"');
@@ -464,33 +470,6 @@ describe('GET /work/:shortId', () => {
     expect(loupes).toContain("var src = (img.currentSrc || img.src)");
   });
 
-  it('picks the random backdrop among the non-night patterns only', async () => {
-    const recipe = `wb-night-${crypto.randomUUID()}`;
-    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
-    const catalog = {
-      schema_version: 3,
-      recipes: [
-        {
-          name: recipe,
-          poses: [],
-          deliver: {
-            backdrops: [
-              { name: 'stickers', label: 'ステッカー', thumbnail: png, night: false },
-              { name: 'stickers-night', label: 'ステッカー（夜）', thumbnail: png, night: true },
-            ],
-          },
-        },
-      ],
-      patches: {},
-    };
-    expect((await postJson('/api/v1/catalogs/production', catalog, 'PUT')).status).toBe(200);
-    const { generation: root } = await createGeneration({ requestOverrides: { recipe } });
-    const html = await (await req(`/work/${root.short_id}`)).text();
-    expect(html).toContain('value="stickers" data-backdrop-pattern="true"/>');
-    expect(html).toContain('value="stickers-night" data-backdrop-pattern="true" data-backdrop-night=""/>');
-    expect(appJs).toContain('input[name="backdrop"][data-backdrop-pattern]:not([data-backdrop-night])');
-  });
-
   it('keeps the run button and its error in a footer outside the scrolling panel body', async () => {
     const { generation: root } = await createGeneration();
     const html = await (await req(`/work/${root.short_id}`)).text();
@@ -592,7 +571,7 @@ describe('workbench client script', () => {
     expect(appJs).toContain('function sceneOf(node)');
     expect(appJs).toContain('stageOptions.light = null');
     expect(appJs).toContain('var WB_DEFAULT_FRAME = {"box":[0.05,0.05,0.95,0.95],"sides":{"top":"out","right":"out","bottom":"out","left":"out"}};');
-    expect(appJs).toContain('stageOptions.frame = JSON.parse(JSON.stringify(WB_DEFAULT_FRAME))');
+    expect(appJs).toContain('var stageOptions = framer.options();');
   });
 
   it('saves picks as the whole map through the workbench endpoint, truncating by lineage', () => {
