@@ -18,9 +18,9 @@ describe('served app.js', () => {
     expect(appJs).toContain('/pose-reference');
   });
 
-  it('switches the outline between extruded from a light direction and flat, and resets to the catalog default', () => {
+  it('sends a light direction for the extruded outline styles and even for the others, and resets to the catalog default', () => {
     expect(appJs).toContain('function outlineOptionsFrom(editor)');
-    expect(appJs).toContain("flat ? { outline_style: 'flat', stroke_light: 'even' } : { outline_style: 'extruded', stroke_light: outlineStrokeValue(editor) };");
+    expect(appJs).toContain("{ outline_style: outlineStyleValue(editor), stroke_light: extruded ? outlineStrokeValue(editor) : 'even' };");
     expect(appJs).toContain("t.closest('[data-outline-reset]')");
     expect(appJs).toContain('function setOutlineStroke(editor, value)');
     expect(appJs).not.toContain('function outlinesFrom(editor)');

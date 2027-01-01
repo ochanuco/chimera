@@ -238,6 +238,20 @@ describe('GET /work/:shortId', () => {
     expect(form).toContain('同じ切り抜き方なら 2 回目から使い回します');
   });
 
+  it('offers the outline styles the catalog lists, by name only', async () => {
+    const recipe = `wb-styles-${crypto.randomUUID()}`;
+    const deliver = { outline_style: ['extruded', 'stitch', 'double', 'flat'], defaults: { outline_style: 'extruded' } };
+    const catalog = { schema_version: 3, recipes: [{ name: recipe, poses: [], deliver }], patches: {} };
+    expect((await postJson('/api/v1/catalogs/production', catalog, 'PUT')).status).toBe(200);
+    const styles = async (overrides?: Record<string, unknown>) => {
+      const { generation: root } = await createGeneration(overrides ? { requestOverrides: overrides } : undefined);
+      const html = await (await req(`/work/${root.short_id}`)).text();
+      return [...html.matchAll(/data-style-value="(\w+)"[^>]*>\s*([^<]*?)\s*</g)].map((m) => `${m[1]} ${m[2]}`);
+    };
+    expect(await styles({ recipe })).toEqual(['extruded 立体', 'stitch 縫い目', 'double 二重線', 'flat 平ら']);
+    expect(await styles()).toEqual(['extruded 立体', 'flat 平ら']);
+  });
+
   it('offers the cut-out models the catalog lists, starting from its default', async () => {
     const recipe = `wb-matte-${crypto.randomUUID()}`;
     const pageWith = async (deliver: Record<string, unknown>) => {
@@ -569,7 +583,7 @@ describe('GET /work/:shortId', () => {
 
   it('summarises the outline style in the フチ summary', () => {
     expect(appJs).toContain('function outlineSummaryText(editor)');
-    expect(appJs).toContain("var parts = flat ? ['平ら'] : ['立体', '光 ' + outlineStrokeValue(editor)];");
+    expect(appJs).toContain('var parts = [outlineStyleLabel(editor)];');
   });
 
   it('phase 7 has the F-number slider over the catalog stops, the three scope boxes, the viewfinder choices and the photo dials', async () => {

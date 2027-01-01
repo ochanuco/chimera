@@ -209,7 +209,7 @@ describe('deliverOptionsSchema', () => {
   });
 
   it('accepts the outline styles and null, and rejects any other', () => {
-    for (const v of ['extruded', 'flat', null]) {
+    for (const v of ['extruded', 'stitch', 'double', 'flat', null]) {
       expect(validate(deliverOptionsSchema, { outline_style: v }).ok).toBe(true);
     }
     expect(validate(deliverOptionsSchema, { outline_style: 'puffy' }).ok).toBe(false);

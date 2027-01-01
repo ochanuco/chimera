@@ -1,3 +1,4 @@
+import { OUTLINE_STYLE_LABELS } from '../../lib/catalogs';
 import { DOF_VIEWFINDER_LABELS, LIGHT_FROM_CHOICES, LIGHT_SCENE_LABELS } from './OptionControls';
 
 const LIGHT_FROM_LABELS: Record<string, string> = Object.fromEntries(LIGHT_FROM_CHOICES);
@@ -99,7 +100,7 @@ function optionRows(key: string, value: unknown): Row[] {
     if (value === 'none') return [[label, '無し']];
     if (typeof value === 'string') return [[label, directionLabel(value)]];
   }
-  if (key === 'outline_style' && typeof value === 'string') return [[label, value === 'extruded' ? '立体' : value === 'flat' ? '平ら' : value]];
+  if (key === 'outline_style' && typeof value === 'string') return [[label, (OUTLINE_STYLE_LABELS as Record<string, string>)[value] ?? value]];
   if (key === 'shadow_length' && typeof value === 'number') return [[label, `${value}倍`]];
   if (key === 'matte' && typeof value === 'string') return [[label, value === 'rmbg3' ? '細かい' : value === 'birefnet' ? 'ざっくり' : value]];
   if (key === 'white_band' && typeof value === 'boolean') return [[label, value ? 'あり' : 'なし']];
