@@ -363,6 +363,16 @@ export interface OutlineChoices {
   shadowDefault: number;
 }
 
+export const OUTLINE_STYLE_LABELS = { extruded: '立体', stitch: '縫い目', double: '二重線', flat: '平ら' } as const;
+export type OutlineStyle = keyof typeof OUTLINE_STYLE_LABELS;
+
+/** `recipes[].deliver.outline_style`: the styles the worker draws, in display order. */
+export function findOutlineStyles(doc: RecipeCatalogDoc | null, recipeName: string | null): OutlineStyle[] {
+  const listed = doc && recipeName ? plainObject(findRecipe(doc, recipeName)?.deliver)?.outline_style : null;
+  const offered = Array.isArray(listed) ? listed : ['extruded', 'flat'];
+  return (Object.keys(OUTLINE_STYLE_LABELS) as OutlineStyle[]).filter((style) => offered.includes(style));
+}
+
 /** What the outline editor can adjust: `deliver.outline_colors` and `deliver.shadow_length`. null when the catalog lacks either. */
 export function findOutlineChoices(doc: RecipeCatalogDoc, recipeName: string): OutlineChoices | null {
   const deliver = plainObject(findRecipe(doc, recipeName)?.deliver);

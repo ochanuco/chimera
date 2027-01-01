@@ -2595,6 +2595,16 @@ export const appJs = `
     return qs('[data-outline-style]', editor).getAttribute('data-value') || 'extruded';
   }
 
+  function outlineStyleLabel(editor) {
+    return qs('[data-style-value="' + outlineStyleValue(editor) + '"]', editor).textContent.trim();
+  }
+
+  // The styles pushed away from a light direction, with a shadow; the others are the same all round.
+  function outlineIsExtruded(editor) {
+    var style = outlineStyleValue(editor);
+    return style === 'extruded' || style === 'stitch';
+  }
+
   function outlineStrokeValue(editor) {
     return qs('[data-compass="stroke"]', editor).getAttribute('data-value') || 'n';
   }
@@ -2620,12 +2630,13 @@ export const appJs = `
 
   // e.g. 「立体 · 光 n · 紺 · 影 1.5倍」 or 「平ら · 紫」.
   function outlineSummaryText(editor) {
-    var flat = outlineStyleValue(editor) === 'flat';
-    var parts = flat ? ['平ら'] : ['立体', '光 ' + outlineStrokeValue(editor)];
+    var extruded = outlineIsExtruded(editor);
+    var parts = [outlineStyleLabel(editor)];
+    if (extruded) parts.push('光 ' + outlineStrokeValue(editor));
     if (outlineColorInput(editor)) {
       var preset = qs('[data-color-value][aria-pressed="true"]', editor);
       parts.push(preset ? preset.textContent.trim() : outlineColorInput(editor).value);
-      if (!flat) parts.push('影 ' + outlineShadowValue(editor) + '倍');
+      if (extruded) parts.push('影 ' + outlineShadowValue(editor) + '倍');
     }
     return parts.join(' · ');
   }
@@ -2635,11 +2646,11 @@ export const appJs = `
     qsa('[data-style-value]', editor).forEach(function (b) {
       b.classList.toggle('wb-pill-on', b.getAttribute('data-style-value') === style);
     });
-    qs('[data-outline-stroke]', editor).hidden = style === 'flat';
+    qs('[data-outline-stroke]', editor).hidden = !outlineIsExtruded(editor);
     if (outlineColorInput(editor)) {
       var color = outlineColorInput(editor).value.toLowerCase();
       qsa('[data-color-value]', editor).forEach(function (b) { setPressed(b, b.getAttribute('data-color-value') === color); });
-      outlineShadowRow(editor).hidden = style === 'flat';
+      outlineShadowRow(editor).hidden = !outlineIsExtruded(editor);
     }
     var summary = editor.closest('details') ? qs('[data-wb-outline-summary]', editor.closest('details')) : null;
     if (summary) summary.textContent = outlineSummaryText(editor);
@@ -2665,11 +2676,11 @@ export const appJs = `
     refreshOutlineEditor(editor);
   }
 
-  // The deliver options the editor stands for: extruded from a light direction, or the rows flat.
+  // The deliver options the editor stands for: an extruded style from a light direction, or one even all round.
   // The recipe's own colour is left for the worker to fill in.
   function outlineOptionsFrom(editor) {
-    var flat = outlineStyleValue(editor) === 'flat';
-    var options = flat ? { outline_style: 'flat', stroke_light: 'even' } : { outline_style: 'extruded', stroke_light: outlineStrokeValue(editor) };
+    var extruded = outlineIsExtruded(editor);
+    var options = { outline_style: outlineStyleValue(editor), stroke_light: extruded ? outlineStrokeValue(editor) : 'even' };
     if (!outlineColorInput(editor)) return options;
     var row = qs('[data-outline-color]', editor);
     var color = outlineColorInput(editor).value.toLowerCase();
@@ -2677,7 +2688,7 @@ export const appJs = `
       options.outlines = JSON.parse(row.getAttribute('data-outline-rows'));
       options.outlines[options.outlines.length - 1].color = color;
     }
-    if (!flat) options.shadow_length = outlineShadowValue(editor);
+    if (extruded) options.shadow_length = outlineShadowValue(editor);
     return options;
   }
 
@@ -6026,6 +6037,8 @@ export const appJs = `
       return o.matte === 'rmbg3' ? ' · 切り抜き 細かい' : o.matte === 'birefnet' ? ' · 切り抜き ざっくり' : '';
     }
 
+    var outlineStyleLabels = { extruded: '立体', stitch: '縫い目', double: '二重線', flat: '平ら' };
+
     function summarize(kind, method, o) {
       o = o || {};
       if (kind === 'redraw') {
@@ -6037,8 +6050,7 @@ export const appJs = `
       if (kind === 'masked_redraw') return (o.regions ? o.regions.length : 0) + ' か所 · ' + (o.prompt_patch || '');
       if (kind === 'deliver') {
         var bands = o.outlines && o.outlines.length === 0 ? 'フチなし'
-          : o.outline_style === 'extruded' ? 'フチ 立体'
-          : o.outline_style === 'flat' ? 'フチ 平ら'
+          : outlineStyleLabels[o.outline_style] ? 'フチ ' + outlineStyleLabels[o.outline_style]
           : o.outlines ? 'フチ ' + o.outlines.length + ' 本' : 'フチ 既定';
         return (o.backdrop === null ? '透過' : '背景あり') + ' · ' + bands + matteSummary(o);
       }

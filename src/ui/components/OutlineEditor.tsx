@@ -1,4 +1,4 @@
-import type { OutlineChoices } from '../../lib/catalogs';
+import { OUTLINE_STYLE_LABELS, type OutlineChoices, type OutlineStyle } from '../../lib/catalogs';
 import { LIGHT_FROM_CHOICES } from './OptionControls';
 
 export const STROKE_DIRECTIONS = ['nw', 'n', 'ne', 'w', null, 'e', 'sw', 's', 'se'] as const;
@@ -31,23 +31,27 @@ export function Compass({ name, value, centreLabel = '人物' }: { name: string;
   );
 }
 
-export type OutlineStyle = 'extruded' | 'flat';
-
-const OUTLINE_STYLES: ReadonlyArray<readonly [OutlineStyle, string]> = [
-  ['extruded', '立体'],
-  ['flat', '平ら'],
-];
-
-/** The delivery's outline: extruded away from a light direction, or the bands flat, in the recipe's colour or another. */
-export function OutlineEditor({ style, stroke, choices }: { style: OutlineStyle; stroke: string; choices: OutlineChoices | null }) {
+/** The delivery's outline: its style, and the light direction of the extruded ones, in the recipe's colour or another. */
+export function OutlineEditor({
+  style,
+  styles,
+  stroke,
+  choices,
+}: {
+  style: OutlineStyle;
+  styles: OutlineStyle[];
+  stroke: string;
+  choices: OutlineChoices | null;
+}) {
+  const even = style === 'flat' || style === 'double';
   const ownColor = choices?.rows[choices.rows.length - 1]?.color ?? '';
   return (
     <div class="outline-editor" data-outline-editor data-outline-style-default={style} data-stroke-default={stroke}>
       <div class="outline-stroke" data-outline-style data-value={style}>
-        <span class="outline-stroke-label">形</span>
-        {OUTLINE_STYLES.map(([value, label]) => (
+        <span class="outline-stroke-label">スタイル</span>
+        {styles.map((value) => (
           <button type="button" class={`wb-pill${value === style ? ' wb-pill-on' : ''}`} data-style-value={value}>
-            {label}
+            {OUTLINE_STYLE_LABELS[value]}
           </button>
         ))}
       </div>
@@ -64,7 +68,7 @@ export function OutlineEditor({ style, stroke, choices }: { style: OutlineStyle;
         </div>
       ) : null}
       {choices ? (
-        <div class="outline-stroke" role="group" aria-label="影の長さ" data-outline-shadow={String(choices.shadowDefault)} hidden={style === 'flat'}>
+        <div class="outline-stroke" role="group" aria-label="影の長さ" data-outline-shadow={String(choices.shadowDefault)} hidden={even}>
           <span class="outline-stroke-label">影の長さ</span>
           {choices.shadowLengths.map((length) => (
             <button type="button" class="wb-pill" data-shadow-length={String(length)} aria-pressed="false">
@@ -73,7 +77,7 @@ export function OutlineEditor({ style, stroke, choices }: { style: OutlineStyle;
           ))}
         </div>
       ) : null}
-      <div class="outline-stroke" data-outline-stroke hidden={style === 'flat'}>
+      <div class="outline-stroke" data-outline-stroke hidden={even}>
         <span class="outline-stroke-label">光の向き</span>
         <div class="outline-stroke-compass">
           <Compass name="stroke" value={stroke} />

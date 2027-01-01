@@ -36,6 +36,7 @@ import {
   findDeliverDefaults,
   findMatte,
   findOutlineChoices,
+  findOutlineStyles,
   findWhiteBand,
   findDof,
   findSaturation,
@@ -50,7 +51,6 @@ import { TrainsPage } from '../ui/pages/Trains';
 import type { RecipeCatalogDoc } from '../schemas/catalogs';
 import type { AppEnv, GenerationRow, RequestRow } from '../types';
 import type { GenerationCardData } from '../ui/components/GenerationCard';
-import type { OutlineStyle } from '../ui/components/OutlineEditor';
 
 export const pages = new Hono<AppEnv>();
 
@@ -487,7 +487,8 @@ pages.get('/work/:shortId', async (c) => {
   const deliverDefaults = doc && recipe ? findDeliverDefaults(doc, recipe) : null;
   const catalogStroke = typeof deliverDefaults?.stroke_light === 'string' ? deliverDefaults.stroke_light : 'n';
   const strokeDefault = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'].includes(catalogStroke) ? catalogStroke : 'n';
-  const outlineStyle: OutlineStyle = deliverDefaults?.outline_style === 'flat' ? 'flat' : 'extruded';
+  const outlineStyles = findOutlineStyles(doc, recipe);
+  const outlineStyle = outlineStyles.find((style) => style === deliverDefaults?.outline_style) ?? 'extruded';
 
   const data: WorkbenchData = {
     root: { id: generation.id, short_id: generation.short_id },
@@ -497,6 +498,7 @@ pages.get('/work/:shortId', async (c) => {
     redrawDefaults: doc && recipe ? findRedrawDefaults(doc, recipe) : null,
     deliverDefaults,
     outlineStyle,
+    outlineStyles,
     strokeDefault,
     outlineChoices: doc && recipe ? findOutlineChoices(doc, recipe) : null,
     matte: doc && recipe ? findMatte(doc, recipe) : null,
