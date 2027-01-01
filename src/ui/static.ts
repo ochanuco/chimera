@@ -1653,6 +1653,10 @@ body:has(#compare-bar:not(.hidden)) main:has(> .gd) { padding-bottom: var(--comp
 .outline-actions .wb-pill { flex: 1 1 0; }
 .outline-stroke { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: var(--text-dim); }
 .outline-stroke-compass { flex-basis: 100%; }
+.outline-stroke[data-outline-shadow] .outline-stroke-label { flex-basis: 100%; }
+.outline-swatch { display: inline-flex; align-items: center; gap: 0.35rem; }
+.outline-swatch-dot { width: 0.9rem; height: 0.9rem; flex: none; border: 1px solid var(--border); border-radius: 50%; }
+.outline-stroke input[type=color] { width: var(--ctl-h); height: var(--ctl-h); flex: none; padding: 0.15rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-elevated); cursor: pointer; }
 .dof-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.9rem; margin: 0.3rem 0; padding: 0; border: 0; font-size: 0.85rem; }
 .dof-scope legend { float: left; padding: 0; margin-right: 0.5rem; color: var(--text-dim); }
 .dof-viewfinder, .ref-pose-follow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0.3rem 0; font-size: 0.85rem; }
@@ -2595,9 +2599,35 @@ export const appJs = `
     return qs('[data-compass="stroke"]', editor).getAttribute('data-value') || 'n';
   }
 
-  // e.g. 「立体 · 光 n」 or 「平ら」.
+  // The colour and shadow rows exist only when the catalog publishes their choices.
+  function outlineColorInput(editor) {
+    return qs('[data-color-input]', editor);
+  }
+
+  function outlineShadowRow(editor) {
+    return qs('[data-outline-shadow]', editor);
+  }
+
+  function outlineShadowValue(editor) {
+    var on = qs('[data-shadow-length][aria-pressed="true"]', editor);
+    return Number(on ? on.getAttribute('data-shadow-length') : outlineShadowRow(editor).getAttribute('data-outline-shadow'));
+  }
+
+  function setPressed(button, on) {
+    button.classList.toggle('wb-pill-on', on);
+    button.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+
+  // e.g. 「立体 · 光 n · 紺 · 影 1.5倍」 or 「平ら · 紫」.
   function outlineSummaryText(editor) {
-    return outlineStyleValue(editor) === 'flat' ? '平ら' : '立体 · 光 ' + outlineStrokeValue(editor);
+    var flat = outlineStyleValue(editor) === 'flat';
+    var parts = flat ? ['平ら'] : ['立体', '光 ' + outlineStrokeValue(editor)];
+    if (outlineColorInput(editor)) {
+      var preset = qs('[data-color-value][aria-pressed="true"]', editor);
+      parts.push(preset ? preset.textContent.trim() : outlineColorInput(editor).value);
+      if (!flat) parts.push('影 ' + outlineShadowValue(editor) + '倍');
+    }
+    return parts.join(' · ');
   }
 
   function refreshOutlineEditor(editor) {
@@ -2606,6 +2636,11 @@ export const appJs = `
       b.classList.toggle('wb-pill-on', b.getAttribute('data-style-value') === style);
     });
     qs('[data-outline-stroke]', editor).hidden = style === 'flat';
+    if (outlineColorInput(editor)) {
+      var color = outlineColorInput(editor).value.toLowerCase();
+      qsa('[data-color-value]', editor).forEach(function (b) { setPressed(b, b.getAttribute('data-color-value') === color); });
+      outlineShadowRow(editor).hidden = style === 'flat';
+    }
     var summary = editor.closest('details') ? qs('[data-wb-outline-summary]', editor.closest('details')) : null;
     if (summary) summary.textContent = outlineSummaryText(editor);
   }
@@ -2620,10 +2655,30 @@ export const appJs = `
     refreshOutlineEditor(editor);
   }
 
-  // The deliver options the editor stands for: extruded from a light direction, or the recipe's rows flat.
+  function setOutlineColor(editor, value) {
+    outlineColorInput(editor).value = value;
+    refreshOutlineEditor(editor);
+  }
+
+  function setOutlineShadow(editor, value) {
+    qsa('[data-shadow-length]', editor).forEach(function (b) { setPressed(b, b.getAttribute('data-shadow-length') === value); });
+    refreshOutlineEditor(editor);
+  }
+
+  // The deliver options the editor stands for: extruded from a light direction, or the rows flat.
+  // The recipe's own colour is left for the worker to fill in.
   function outlineOptionsFrom(editor) {
-    if (outlineStyleValue(editor) === 'flat') return { outline_style: 'flat', stroke_light: 'even' };
-    return { outline_style: 'extruded', stroke_light: outlineStrokeValue(editor) };
+    var flat = outlineStyleValue(editor) === 'flat';
+    var options = flat ? { outline_style: 'flat', stroke_light: 'even' } : { outline_style: 'extruded', stroke_light: outlineStrokeValue(editor) };
+    if (!outlineColorInput(editor)) return options;
+    var row = qs('[data-outline-color]', editor);
+    var color = outlineColorInput(editor).value.toLowerCase();
+    if (color !== row.getAttribute('data-outline-color')) {
+      options.outlines = JSON.parse(row.getAttribute('data-outline-rows'));
+      options.outlines[options.outlines.length - 1].color = color;
+    }
+    if (!flat) options.shadow_length = outlineShadowValue(editor);
+    return options;
   }
 
   function setCompassValue(compass, value) {
@@ -2635,8 +2690,20 @@ export const appJs = `
     });
   }
 
+  function resetOutlineChoices(editor) {
+    setOutlineColor(editor, qs('[data-outline-color]', editor).getAttribute('data-outline-color'));
+    setOutlineShadow(editor, outlineShadowRow(editor).getAttribute('data-outline-shadow'));
+  }
+
   function initOutlineEditors() {
-    qsa('[data-outline-editor]').forEach(refreshOutlineEditor);
+    qsa('[data-outline-editor]').forEach(function (editor) {
+      if (outlineColorInput(editor)) resetOutlineChoices(editor);
+      refreshOutlineEditor(editor);
+    });
+    document.addEventListener('input', function (ev) {
+      var editor = ev.target.closest && ev.target.closest('[data-color-input]') ? ev.target.closest('[data-outline-editor]') : null;
+      if (editor) refreshOutlineEditor(editor);
+    });
     document.addEventListener('click', function (ev) {
       var t = ev.target.closest ? ev.target : null;
       if (!t) return;
@@ -2645,6 +2712,11 @@ export const appJs = `
       if (t.closest('[data-outline-reset]')) {
         setOutlineStyle(editor, editor.getAttribute('data-outline-style-default') || 'extruded');
         setOutlineStroke(editor, editor.getAttribute('data-stroke-default') || 'n');
+        if (outlineColorInput(editor)) resetOutlineChoices(editor);
+      } else if (t.closest('[data-color-value]')) {
+        setOutlineColor(editor, t.closest('[data-color-value]').getAttribute('data-color-value'));
+      } else if (t.closest('[data-shadow-length]')) {
+        setOutlineShadow(editor, t.closest('[data-shadow-length]').getAttribute('data-shadow-length'));
       } else if (t.closest('[data-style-value]')) {
         setOutlineStyle(editor, t.closest('[data-style-value]').getAttribute('data-style-value'));
       } else if (t.closest('[data-compass="stroke"] [data-compass-dir]')) {
@@ -2698,9 +2770,7 @@ export const appJs = `
 
     var editor = qs('[data-outline-editor]', form);
     if (editor) {
-      var outlineOptions = outlineOptionsFrom(editor);
-      options.outline_style = outlineOptions.outline_style;
-      options.stroke_light = outlineOptions.stroke_light;
+      Object.assign(options, outlineOptionsFrom(editor));
     }
 
     // A light scene given here carries its own direction.

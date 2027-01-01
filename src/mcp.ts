@@ -404,6 +404,7 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
         'on a deliver output made with saturation 0 it compresses figure and outline layers; refused on a delivery that already compressed and on stage / trail / lighting / dof / lens / photo / saturation outputs; ' +
         '"deliver" payload also takes profile {name, version?} (a deliver Preset, list_presets; options override it), options? {backdrop (pattern name, #RRGGBB, "random", or null = transparent), ' +
         'transparent?, outlines? (up to 6 {color: "#rrggbb", width: % of long side, 0 < width <= 5}, innermost first; [] = none), outline_style? ("extruded" default without outlines, "flat" with), ' +
+        'shadow_length? (1 | 1.5 | 2 | 3, default 1: the extruded shadow in rim widths; to recolour the rim pass the recipe\'s two rows with the last color changed and outline_style "extruded", ready-made colors in deliver.outline_colors), ' +
         'matte? ("rmbg3" opens the narrow gaps between hair and body but can drop white fur or frills, "birefnet" keeps those and leaves the gaps closed; default what a saturation or cut redraw source was cut with, else the catalog deliver default), ' +
         'stroke_light? (n..nw or "even"), saturation? (0..1), see_through? (1..5), keep_scene?, light? {scene: "sunset" | "moon", from?}}; omitted fields take the catalog deliver defaults; takes a raw, redrawn or saturation output, not a delivered one; a LayerDiffuse-derived picture is refused; ' +
         '"stage" options? {photo? (a photo Generation) with place? [x, y] (bottom-middle of the figure, default [0.5, 0.95]) and height? (0.05-1.5, default 0.7), or backdrop? (pattern, #RRGGBB or "random") with shadow_from? (n..nw or null) and light?; ' +
@@ -683,7 +684,7 @@ export function createChimeraMcpServer(env: Bindings, origin: string, executionC
         'has them, per-recipe parameters, `angles` / `framings` (the words generation.parameters.angle / .framing ' +
         'accept, with Japanese `angle_labels` / `framing_labels`), the patches vocabulary, `dials` (word -> number maps for deliver ' +
         'dial-able options, keyed by the option name — the word vocabulary a deliver request accepts ' +
-        'in place of a number), `deliver` (defaults, outline_style, outlines, stroke_light, backdrop_color: what a deliver request resolves ' +
+        'in place of a number), `deliver` (defaults, outline_style, shadow_length, outlines, outline_colors, stroke_light, backdrop_color: what a deliver request resolves ' +
         'omitted options to), the top-level `dof` section (F-number range, scope and viewfinder defaults), the top-level `lens` section (strength range and default, center default, shape choices, sphere radius range), the top-level `photo` section (placement, height, stand, nearer, focus, F-number and focal_length defaults) and `redraw` (the hires default denoise), the top-level `backdrops` ' +
         'name/label list (a deliver / stage request\'s backdrop pattern ' +
         'choices, each with its `set` (a `deliver.backdrop_sets` name) and `paper` (the frame paper colour a stage uses when ' +

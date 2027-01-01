@@ -121,7 +121,7 @@ options の語彙と既定値は [worker-protocol.md](worker-protocol.md) の「
 redraw は同じ seed で大きく描き直します。受ける method は `hires` だけで、長辺を `hires`（64 以上の整数、必須。ワークベンチは 2048 / 2560 / 3072）で渡します。`denoise` は省略すると 0.45 です。
 入力は Anima の generate の出力だけで、納品済みの絵は受けません。
 
-deliver は切り抜いて背景・フチのリスト・光源などを付けます。フチの形は `outline_style` で、省略すると `outlines` が無ければ `extruded`（光の反対側へ押し出した立体のフチと影）、あれば `flat`（行どおり）です。`outlines` は内側から外側へ最大 6 本の `{color, width}` で、省略は catalog の既定、`[]` はフチも影もなしです。切り抜き方は `matte`（`rmbg3` / `birefnet`、[deliver](worker-protocol-payload.md#deliver)）で選びます。ボケは dof request が別に付けます。
+deliver は切り抜いて背景・フチのリスト・光源などを付けます。フチの形は `outline_style` で、省略すると `outlines` が無ければ `extruded`（光の反対側へ押し出した立体のフチと影）、あれば `flat`（行どおり）です。`extruded` の影の長さは `shadow_length`（1 / 1.5 / 2 / 3）で選びます。`outlines` は内側から外側へ最大 6 本の `{color, width}` で、省略は catalog の既定、`[]` はフチも影もなしです。切り抜き方は `matte`（`rmbg3` / `birefnet`、[deliver](worker-protocol-payload.md#deliver)）で選びます。ボケは dof request が別に付けます。
 切り抜きの asset（alpha / depth / cut）は最初の deliver が作って入力の Generation に付け、同じ絵への次の deliver は使い回します。
 `light` を省略すると、系譜でいちばん近い `light` method の redraw の光源を引き継ぎ、紫縁の向きもそれに揃います。
 `backdrop: null` は透過納品（`transparent: false` なら除く）で、`transparent: true` はその明示形です。

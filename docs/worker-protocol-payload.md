@@ -217,6 +217,7 @@ chimera の WebUI フォームのプリセットもここから取っていま�
 | transparent | null \| bool（`true` は背景なしで切り抜いた透過納品の明示形。`false` は `backdrop` が null でも背景を敷く） |
 | backdrop | null \| string（catalog `backdrops` の模様名か `#RRGGBB`、または `"random"`（[worker-protocol-payload-finish.md「柄のランダム」](worker-protocol-payload-finish.md#柄のランダム)）。`null` は透過納品、ただし `transparent: false` なら除く。既定 `"dots"`） |
 | outline_style | null \| "extruded" \| "flat"（フチの形。`extruded` は細い白を一周させ、外側の色を `stroke_light` の向きの反対側へ押し出し、境目に細い線を引き、先で薄れる影を付ける。影は outline レイヤーに入るので stage は影を足さない。`flat` は `outlines` の行どおりに描く。省略は、`outlines` が無ければ `extruded`、あれば `flat`） |
+| shadow_length | null \| 1 \| 1.5 \| 2 \| 3（`extruded` の影の長さ。外側のフチの太さの何倍か。省略または `null` は catalog の `recipes[].deliver.defaults.shadow_length`。`flat` と一緒に渡すと失敗する） |
 | matte | null \| "rmbg3" \| "birefnet"（切り抜き方。`rmbg3` は髪と体のあいだの狭い隙間まで抜くが、白いファーやフリルを落とすことがある。`birefnet` はそれらを残し、狭い隙間は塞がったままになる。省略すると、入力が saturation の出力か切り抜き済みの描き直しならそれと同じ方式、それ以外は catalog の `recipes[].deliver.defaults.matte`） |
 | outlines | null \| [{color: "#rrggbb", width}]（フチのリスト、内側から外側へ 0〜6 本。`width` は長辺に対する %で 0 < width <= 5。`extruded` は 2 本の色だけを使う。省略または `null` は catalog の `recipes[].deliver.outlines.default`、`[]` はフチも影もなし） |
 | stroke_light | null \| "even" \| "n".."nw"（フチを描く光の向き。`"even"`（`null` も同じ）はレシピのフチを一定の太さで描く。`flat` で方位のときは一番外のフチを光源側で細く影側で太くし、落ち影も付ける。既定 `"n"`。`"none"` は 400 で、フチなしは `outlines: []`） |
@@ -256,13 +257,13 @@ dof が読みます。
 これらを含む保存済みの payload は読めるままで、保存済みの deliver profile の本文は読むときにこれらのキーを除いて使います
 （profile の展開、`promote-profile`、`get_preset`、profile の一覧）。catalog は既定を
 `recipes[].deliver.defaults`、フチの既定と上限を `recipes[].deliver.outlines`（`{default: [{color, width}], max_count, max_width}`）、
-`stroke_light` の選択肢を `recipes[].deliver.stroke_light`、`outline_style` の選択肢を `recipes[].deliver.outline_style`、`matte` の選択肢を `recipes[].deliver.matte`、`white_band` のフチを `recipes[].deliver.white_band`（`{color, width}`）、単色の初期値を
+`stroke_light` の選択肢を `recipes[].deliver.stroke_light`、`outline_style` の選択肢を `recipes[].deliver.outline_style`、`shadow_length` の選択肢を `recipes[].deliver.shadow_length`、フチの色の候補を `recipes[].deliver.outline_colors`（`[{name, label, color}]`）、`matte` の選択肢を `recipes[].deliver.matte`、`white_band` のフチを `recipes[].deliver.white_band`（`{color, width}`）、単色の初期値を
 `recipes[].deliver.backdrop_color`（`#RRGGBB`）として公開し、WebUI のフォームのプリセットもここから取っています。
 catalog の envelope の `schema_version` は 1・2・3 を受けます（3 は `deliver.dof` を持たず、最上位の `dof` 節を持つ）。
 
 GUI が積む deliver は `backdrop` に加えて、フチの形が `立体` なら `outline_style: "extruded"` と `光の向き` の方位を
-`stroke_light` に、`平ら` なら `outline_style: "flat"` と `stroke_light: "even"` を積みます。`outlines` は積まず、
-worker がレシピの既定から解決します。`光源` を選んだときだけ `light: {scene, from}` を積みます
+`stroke_light` に、`影の長さ` を `shadow_length` に、`平ら` なら `outline_style: "flat"` と `stroke_light: "even"` を積みます。
+`outlines` は、フチの色がレシピの既定と違うときだけ、既定の行の一番外の色を替えて積みます。既定の色のときは worker が解決します。`光源` を選んだときだけ `light: {scene, from}` を積みます
 （`from` は `光の向き` の値）。`backdrop` は選んだカードの模様名 → その文字列、`透過 PNG` → `null`、`単色` → 入力した
 `#RRGGBB` です。
 
