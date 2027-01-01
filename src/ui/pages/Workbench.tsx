@@ -1,7 +1,7 @@
 import { Layout } from '../layout';
 import type { WorkbenchPicks } from '../../schemas/workbenches';
 import type { WorkbenchTree } from '../../lib/workbench';
-import type { DeliverDefaults, DofCatalog, MatteChoice, RedrawDefaults, TrailCatalog, WhiteBand } from '../../lib/catalogs';
+import type { DeliverDefaults, DofCatalog, MatteChoice, OutlineChoices, RedrawDefaults, TrailCatalog, WhiteBand } from '../../lib/catalogs';
 import { Compass, OutlineEditor, type OutlineStyle } from '../components/OutlineEditor';
 import { DofFields, FALLBACK_DOF } from '../components/DofFields';
 import { CapActions } from '../components/CapActions';
@@ -21,6 +21,7 @@ export interface WorkbenchData {
   deliverDefaults: DeliverDefaults | null;
   outlineStyle: OutlineStyle;
   strokeDefault: string;
+  outlineChoices: OutlineChoices | null;
   /** The recipe's cut-out models; null hides the switch. */
   matte: MatteChoice | null;
   /** The recipe's thin white band; null hides its switch. */
@@ -138,7 +139,7 @@ function DeliverForm({ data }: { data: WorkbenchData }) {
           <summary>
             フチ <span class="wb-acc-sub" data-wb-outline-summary></span>
           </summary>
-          <OutlineEditor style={data.outlineStyle} stroke={data.strokeDefault} />
+          <OutlineEditor style={data.outlineStyle} stroke={data.strokeDefault} choices={data.outlineChoices} />
         </details>
 
         <p class="wb-note">同じ切り抜き方なら 2 回目から使い回します</p>

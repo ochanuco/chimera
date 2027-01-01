@@ -355,6 +355,32 @@ export function findWhiteBand(doc: RecipeCatalogDoc, recipeName: string): WhiteB
   return typeof band?.color === 'string' && typeof band.width === 'number' ? { color: band.color, width: band.width } : null;
 }
 
+export interface OutlineChoices {
+  /** The recipe's own rows, innermost first; the last one is the outer band the colour applies to. */
+  rows: { color: string; width: number }[];
+  colors: { name: string; label: string; color: string }[];
+  shadowLengths: number[];
+  shadowDefault: number;
+}
+
+/** What the outline editor can adjust: `deliver.outline_colors` and `deliver.shadow_length`. null when the catalog lacks either. */
+export function findOutlineChoices(doc: RecipeCatalogDoc, recipeName: string): OutlineChoices | null {
+  const deliver = plainObject(findRecipe(doc, recipeName)?.deliver);
+  const list = (value: unknown): Record<string, unknown>[] =>
+    Array.isArray(value) ? value.map(plainObject).filter((v): v is Record<string, unknown> => v !== null) : [];
+  const hex = (value: unknown): value is string => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+  const rows = list(plainObject(deliver?.outlines)?.default).flatMap(({ color, width }) =>
+    hex(color) && typeof width === 'number' ? [{ color: color.toLowerCase(), width }] : [],
+  );
+  const colors = list(deliver?.outline_colors).flatMap(({ name, label, color }) =>
+    typeof name === 'string' && typeof label === 'string' && hex(color) ? [{ name, label, color: color.toLowerCase() }] : [],
+  );
+  const shadowLengths = Array.isArray(deliver?.shadow_length) ? deliver.shadow_length.filter((v): v is number => typeof v === 'number') : [];
+  const shadowDefault = findDeliverDefaults(doc, recipeName)?.shadow_length;
+  if (rows.length === 0 || colors.length === 0 || typeof shadowDefault !== 'number' || !shadowLengths.includes(shadowDefault)) return null;
+  return { rows, colors, shadowLengths, shadowDefault };
+}
+
 export type RedrawDefaults = Record<string, Record<string, unknown>>;
 
 /** `recipes[].redraw.defaults` for one recipe name — per-method initial values (`hires`: hires_denoise). null when absent. */

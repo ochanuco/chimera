@@ -153,6 +153,13 @@ describe('matte', () => {
   });
 });
 
+describe('shadow_length', () => {
+  it('takes the four published lengths or null', () => {
+    for (const shadow_length of [1, 1.5, 2, 3, null]) expect(validate(deliverOptionsSchema, { shadow_length }).ok).toBe(true);
+    for (const shadow_length of [0, 2.5, '1']) expect(validate(deliverOptionsSchema, { shadow_length }).ok).toBe(false);
+  });
+});
+
 describe('white_band', () => {
   it('is a switch of the cut redraw', () => {
     const options = { method: 'hires', hires: 2048, cut: true };

@@ -217,8 +217,10 @@ promptをpass 1のpositiveに対して差分表示したチップ）を追加し
 #### フチのリスト
 
 ワークベンチの納品フェーズの編集欄（`OutlineEditor`）です。`形`の`立体`（`outline_style: "extruded"`）と`平ら`（`"flat"`）を選び、
-`立体`のときだけ`光の向き`（8方向のコンパス、向きが`stroke_light`）を出します。フチの色と太さはレシピの既定で、ここでは変えません。
-初期値はcatalogの`deliver.defaults.outline_style`と`deliver.defaults.stroke_light`（向きのときだけ。それ以外は`n`）で、`既定に戻す`でそこへ戻します。
+`立体`のときだけ`光の向き`（8方向のコンパス、向きが`stroke_light`）と`影の長さ`（`shadow_length`）を出します。
+`色`は一番外のフチの色で、catalogの`deliver.outline_colors`のボタンと、微調整するカラーピッカーから選びます。白いフチの色と、フチの太さはレシピの既定のままです。
+`色`と`影の長さ`は、catalogが`outline_colors`と`shadow_length`を公開しているときだけ出します。
+初期値はレシピのフチの色と、catalogの`deliver.defaults`の`outline_style` / `shadow_length` / `stroke_light`（向きのときだけ。それ以外は`n`）で、`既定に戻す`でそこへ戻します。
 
 #### Requests
 

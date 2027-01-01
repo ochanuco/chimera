@@ -229,10 +229,9 @@ describe('GET /work/:shortId', () => {
     expect(form).toMatch(/data-style-value="flat">\s*平ら/);
     expect(form).toMatch(/data-compass="stroke" data-value="n"/);
     expect(form).toContain('既定に戻す');
-    for (const gone of ['data-outline-row', 'data-outline-add', 'data-shadow-value', 'data-outline-lean']) expect(form).not.toContain(gone);
-    expect(appJs).toContain('options.outline_style = outlineOptions.outline_style;');
+    for (const gone of ['data-outline-row=', 'data-outline-add', 'data-outline-color', 'data-outline-shadow', 'data-shadow-value', 'data-outline-lean']) expect(form).not.toContain(gone);
+    expect(appJs).toContain('Object.assign(options, outlineOptionsFrom(editor));');
     expect(appJs).not.toContain('options.stroke_shadow');
-    expect(appJs).not.toContain('options.outlines = ');
     expect(form).not.toContain('name="repin"');
     for (const name of ['recolor', 'skin', 'keep_legwear', 'wb_deliver_size']) expect(form).not.toContain(`name="${name}"`);
     expect(appJs).not.toMatch(/recolor|keep_legwear|deliver_size|name="skin"/);
@@ -266,6 +265,31 @@ describe('GET /work/:shortId', () => {
     expect(html).toContain('data-wb-white-band="{&quot;color&quot;:&quot;#ffffff&quot;,&quot;width&quot;:0.3}"');
     expect(html).toMatch(/data-wb-white-band-value="off" aria-pressed="true"/);
     expect(await pageWith({ defaults: {} })).not.toContain('data-wb-white-band');
+  });
+
+  it('offers the outline colours and shadow lengths the catalog publishes, starting from the recipe and the default', async () => {
+    const recipe = `wb-outline-${crypto.randomUUID()}`;
+    const pageWith = async (deliver: Record<string, unknown>) => {
+      const catalog = { schema_version: 3, recipes: [{ name: recipe, poses: [], deliver }], patches: {} };
+      expect((await postJson('/api/v1/catalogs/production', catalog, 'PUT')).status).toBe(200);
+      const { generation: root } = await createGeneration({ requestOverrides: { recipe } });
+      return (await req(`/work/${root.short_id}`)).text();
+    };
+    const deliver = {
+      outlines: { default: [{ color: '#ffffff', width: 0.8 }, { color: '#F48E00', width: 1.04 }] },
+      outline_colors: [{ name: 'purple', label: '紫', color: '#815f82' }, { name: 'orange', label: '橙', color: '#f48e00' }],
+      shadow_length: [1, 1.5, 2, 3],
+      defaults: { shadow_length: 1 },
+    };
+    const html = await pageWith(deliver);
+    expect(html).toContain('data-outline-color="#f48e00"');
+    expect(html).toMatch(/data-color-value="#815f82"[^>]*>[\s\S]*?紫/);
+    expect(html).toMatch(/type="color" value="#f48e00"/);
+    expect(html).toContain('data-outline-shadow="1"');
+    for (const length of [1, 1.5, 2, 3]) expect(html).toMatch(new RegExp(`data-shadow-length="${length}"[^>]*>\\s*${length}倍`));
+    const bare = await pageWith({ ...deliver, shadow_length: undefined });
+    expect(bare).not.toContain('data-outline-color');
+    expect(bare).not.toContain('data-outline-shadow');
   });
 
   it('phase 2 compresses saturation with a strength slider defaulting to the catalog value', async () => {
@@ -545,7 +569,7 @@ describe('GET /work/:shortId', () => {
 
   it('summarises the outline style in the フチ summary', () => {
     expect(appJs).toContain('function outlineSummaryText(editor)');
-    expect(appJs).toContain("return outlineStyleValue(editor) === 'flat' ? '平ら' : '立体 · 光 ' + outlineStrokeValue(editor);");
+    expect(appJs).toContain("var parts = flat ? ['平ら'] : ['立体', '光 ' + outlineStrokeValue(editor)];");
   });
 
   it('phase 7 has the F-number slider over the catalog stops, the three scope boxes, the viewfinder choices and the photo dials', async () => {
